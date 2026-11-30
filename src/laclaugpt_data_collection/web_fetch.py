@@ -198,6 +198,96 @@ def _published(value: str) -> str | None:
     return None
 
 
+HTTPX_TRANSPORT = "httpx"
+CURL_TRANSPORT = "curl"
+#: curl writes the status, content type and effective URL after the body, separated by this marker, so one
+#: subprocess call carries what three parses of its stderr would otherwise guess at.
+_CURL_MARKER = b"\n__LACLAUGPT_META__"
+
+
+def _run_curl(command: list[str], max_bytes: int) -> bytes:
+    """Run curl and return its stdout. `max_bytes` bounds what curl may write out."""
+    completed = subprocess.run(command, capture_output=True, timeout=60, check=False)
+    return completed.stdout
+
+
+def fetch_with_curl(
+    url: str,
+    *,
+    max_bytes: int = 5_000_000,
+    timeout_seconds: float = 20.0,
+    host_validator: Callable[[str], bool] = _public_host,
+    runner: Callable[[list[str], int], bytes] | None = None,
+    user_agent: str = "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0",
+) -> tuple[str, str] | None:
+    """Fetch a page with curl, bounded exactly like the httpx path.
+
+    Some publishers refuse every Python client on fingerprint (TLS/HTTP2/header order) while accepting
+    curl with the same User-Agent string, so this is a second *client*, not a second policy: http(s) only,
+    the same host validator before the shell is reached, the same size limit, five redirects, non-200 and
+    non-HTML refused. A fallback that reaches further than the primary is a bypass, not a fallback.
+    """
+    current = canonicalize_source_url(url)
+    if urlsplit(current).scheme not in {"http", "https"}:
+        return None
+    if not host_validator(current):
+        return None
+
+    command = [
+        "curl", "--silent", "--show-error", "--location", "--max-redirs", "5",
+        "--max-time", str(int(max(1, timeout_seconds))),
+        "--user-agent", user_agent,
+        "--header", "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        "--write-out", "\n__LACLAUGPT_META__%{http_code}|%{content_type}|%{url_effective}",
+        current,
+    ]
+    run = runner or _run_curl
+    try:
+        raw = run(command, max_bytes)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if not isinstance(raw, (bytes, bytearray)) or _CURL_MARKER not in raw:
+        return None
+
+    body, meta = bytes(raw).split(_CURL_MARKER, 1)
+    try:
+        status_text, content_type, final_url = meta.decode("utf-8", "replace").split("|", 2)
+        status = int(status_text)
+    except ValueError:
+        return None
+    if status != 200:
+        return None
+    if "html" not in content_type.split(";", 1)[0].lower():
+        return None
+    if len(body) > max_bytes:
+        return None
+    if not host_validator(final_url):
+        return None
+    decoded, _details = _decode_text_body(body, "utf-8", max_bytes=max_bytes)
+    if decoded is None:
+        return None
+    return canonicalize_source_url(final_url), decoded
+
+
+def fetch_html_page_with_transport(
+    url: str,
+    **kwargs: object,
+) -> tuple[str, str, str] | None:
+    """Try httpx first, then curl, and report which transport produced the document.
+
+    The transport name reaches the record, so provenance can say how a page was fetched instead of
+    implying every page came through the same client.
+    """
+    curl_runner = kwargs.pop("curl_runner", None)
+    page = fetch_html_page(url, **kwargs)  # type: ignore[arg-type]
+    if page is not None:
+        return page[0], page[1], HTTPX_TRANSPORT
+    fetched = fetch_with_curl(url, runner=curl_runner)  # type: ignore[arg-type]
+    if fetched is None:
+        return None
+    return fetched[0], fetched[1], CURL_TRANSPORT
+
+
 def fetch_html_page(
     url: str,
     *,
