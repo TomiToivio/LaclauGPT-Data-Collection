@@ -222,7 +222,7 @@ def test_attributed_fieldnote_is_persisted_separately_from_its_reading():
         "source_registrations": [], "limitations": [],
         "observations": [{
             "interpretation": "The delegate rejects a claim.",
-            "evidence_urls": [source], "evidence_spans": [span],
+            "evidence_urls": [source], "attributed_passages": [span],
             "alternative_readings": ["The objection may concern feasibility."],
             "finding": "abstain", "uncertainty": "The quoted claim is missing.",
         }],
@@ -230,6 +230,6 @@ def test_attributed_fieldnote_is_persisted_separately_from_its_reading():
     store = Store()
     save_report(report, store)
     saved = store.document["observations"][0]
-    assert saved["evidence_spans"] == [{**span, "time_context": None}]
+    assert saved["attributed_passages"] == [{**span, "time_context": None}]
     assert saved["finding"] == "abstain"
     assert saved["alternative_readings"] == report.observations[0].alternative_readings
