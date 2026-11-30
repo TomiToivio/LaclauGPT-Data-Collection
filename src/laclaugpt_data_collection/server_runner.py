@@ -260,6 +260,7 @@ def collect_rss_records(
             [feed_url],
             max_items_per_feed=per_feed_limit,
             source_name=str(feed.get("name") or ""),
+            **({"safe_agent_feed": True} if feed.get("agent_registered") else {}),
         ).collect()
         warnings.extend(result.warnings)
         for record in result.records:
@@ -432,6 +433,10 @@ def run_phase1_rss(
         return bool(published and published < policy.publication_date_floor)
 
     manifest_feeds = load_feed_manifest(source_manifest)
+    if settings.ai26_hermes_enabled and routed_collection == "ai26":
+        from .integrations.cyborg_anthropologist import registered_feeds
+
+        manifest_feeds = registered_feeds(settings, manifest_feeds)
     feeds = select_feed_window(
         manifest_feeds,
         max_feeds=max_feeds,

@@ -98,6 +98,8 @@ class Settings(BaseSettings):
     arango_url: str = ""
     arango_database: str = "laclaugpt"
 
+    ai26_hermes_enabled: bool = False
+
     rag_enabled: bool = False
     rag_backend: Literal["none", "neo4j", "queue", "custom"] = "none"
     rag_dataset: str = ""

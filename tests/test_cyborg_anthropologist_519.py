@@ -1,0 +1,232 @@
+import sys
+from types import SimpleNamespace
+
+import httpx
+import pytest
+
+from laclaugpt_data_collection.config import Settings
+from laclaugpt_data_collection.integrations.cyborg_anthropologist import (
+    Register,
+    Report,
+    Submit,
+    merge_registered_feeds,
+    register_feed,
+    registered_feeds,
+    save_report,
+    submit_urls,
+)
+from laclaugpt_data_collection.models import CanonicalRecord
+from laclaugpt_data_collection.web_fetch import WebFetchOutcome, fetch_web_child
+
+
+class MemoryCollection:
+    def __init__(self):
+        self.docs = {}
+
+    def find_one(self, query):
+        return self.docs.get(query["_id"])
+
+    def count_documents(self, query):
+        return len(self.docs)
+
+    def update_one(self, query, update, *, upsert):
+        key = query["_id"]
+        inserted = key not in self.docs
+        self.docs.setdefault(key, update["$setOnInsert"])
+        return SimpleNamespace(upserted_id=key if inserted else None)
+
+    def find(self, query):
+        return SimpleNamespace(
+            limit=lambda _: [
+                row
+                for row in self.docs.values()
+                if all(row.get(key) == value for key, value in query.items())
+            ]
+        )
+
+
+class Sink:
+    def __init__(self):
+        self.saved = {}
+        self.settings = SimpleNamespace(run_id="fixture")
+        self.records = SimpleNamespace(contains=lambda url, **_: url in self.saved)
+
+    def ingest_with_status(self, data):
+        record = CanonicalRecord.model_validate(
+            {k: v for k, v in data.items() if k in CanonicalRecord.model_fields}
+        )
+        self.saved[record.source_url] = data
+        return record, True
+
+
+def test_submit_real_canonical_record_and_skip_duplicate():
+    sink = Sink()
+    request = Submit.model_validate(
+        {
+            "operation": "collection.submit_urls",
+            "task_id": "fixture",
+            "candidates": [
+                {
+                    "url": "https://example.invalid/post",
+                    "discovered_via": "https://example.invalid/news",
+                    "arena": "grassroots",
+                    "reason": "Previously unseen labour claim",
+                }
+            ],
+        }
+    )
+
+    def fetch(url, parent, **kwargs):
+        assert kwargs["text_only"]
+        record = CanonicalRecord(
+            source_url=url,
+            content={"text": "AI and workers' rights."},
+            source={"platform": "web", "created_at": "2026-10-01T00:00:00Z"},
+        )
+        return WebFetchOutcome(url, record)
+
+    result = submit_urls(request, sink, fetch=fetch)
+    assert result[0]["status"] == "inserted"
+    assert result[0]["handoff_key"]
+    assert sink.saved["https://example.invalid/post"]["source"]["raw_metadata"]["discovered_by"]
+    assert submit_urls(request, sink, fetch=fetch)[0]["status"] == "already_present"
+
+
+def test_undated_candidate_not_submitted():
+    sink = Sink()
+    request = Submit.model_validate(
+        {
+            "operation": "collection.submit_urls",
+            "task_id": "fixture",
+            "candidates": [
+                {
+                    "url": "https://example.invalid/post",
+                    "discovered_via": "https://example.invalid/news",
+                    "arena": "grassroots",
+                    "reason": "Fixture",
+                }
+            ],
+        }
+    )
+    result = submit_urls(
+        request,
+        sink,
+        fetch=lambda url, *args, **kwargs: WebFetchOutcome(
+            url, CanonicalRecord(source_url=url, content={"text": "AI."})
+        ),
+    )
+    assert result[0]["status"] == "unavailable"
+    assert not sink.saved
+
+
+def test_verified_feed_registration_and_scraper_overlay(monkeypatch):
+    registry = MemoryCollection()
+    request = Register(
+        operation="collection.register_source",
+        task_id="fixture",
+        homepage="https://example.invalid/",
+        feed_url="https://example.invalid/rss.xml",
+        arena="elites",
+        reason="Missing source family",
+    )
+    monkeypatch.setitem(
+        sys.modules, "feedparser", SimpleNamespace(parse=lambda _: SimpleNamespace(version="rss20"))
+    )
+    kwargs = {
+        "fetch": lambda url: (
+            url,
+            '<link rel="alternate" type="application/rss+xml" href="/rss.xml">',
+        ),
+        "host_validator": lambda _: True,
+        "feed_fetch": lambda _: b"<rss/>",
+    }
+    assert register_feed(request, registry, **kwargs)["status"] == "registered"
+    assert register_feed(request, registry, **kwargs)["status"] == "already_registered"
+    merged = merge_registered_feeds([], registry)
+    assert merged[0]["feed_url"] == request.feed_url
+    assert merged[0]["agent_registered"] is True
+    assert len(merge_registered_feeds(merged, registry)) == 1
+    assert registered_feeds(Settings(ai26_hermes_enabled=False), []) == []
+    with pytest.raises(ValueError, match="not advertised"):
+        register_feed(
+            request.model_copy(update={"feed_url": "https://example.invalid/other.xml"}),
+            registry,
+            **kwargs,
+        )
+
+
+def test_report_idempotency_and_separation():
+    store = MemoryCollection()
+    report = Report.model_validate(
+        {
+            "operation": "collection.field_report",
+            "task_id": "fixture",
+            "window_start": "2026-10-01T00:00:00Z",
+            "window_end": "2026-10-02T00:00:00Z",
+            "paper_revision": "fixture",
+            "searches": [],
+            "observations": [],
+            "coverage_gaps": [],
+            "ingestion_outcomes": [],
+            "source_registrations": [],
+            "limitations": ["No new source found"],
+        }
+    )
+    key = save_report(report, store)
+    assert save_report(report, store) == key
+    assert store.docs[key]["kind"] == "ethnographic_fieldnote"
+    assert store.docs[key]["review_status"] == "provisional"
+
+
+def test_text_only_fetch_rejects_binary_before_parsing():
+    transport = httpx.MockTransport(
+        lambda _: httpx.Response(
+            200, headers={"content-type": "application/pdf"}, content=b"%PDF-1.5"
+        )
+    )
+    result = fetch_web_child(
+        "https://example.invalid/document",
+        CanonicalRecord(source_url="https://example.invalid/"),
+        transport=transport,
+        host_validator=lambda _: True,
+        text_only=True,
+    )
+    assert result.record is None
+    assert (
+        result.error == "unsupported_content_type:application/pdf"
+        or result.error == "non_text_response"
+    )
+
+
+def test_registered_feed_used_by_ordinary_rss_collector(monkeypatch):
+    from laclaugpt_data_collection.server_runner import collect_rss_records
+
+    class Entry(dict):
+        def __getattr__(self, key):
+            return self.get(key, "")
+
+    feed = {
+        "name": "hermes_fixture",
+        "feed_url": "https://example.invalid/rss.xml",
+        "arena": "grassroots",
+        "agent_registered": True,
+    }
+    entry = Entry(
+        id="fixture",
+        link="https://example.invalid/new",
+        title="AI discussion",
+        summary="AI policy and labour discourse",
+        published="Thu, 01 Oct 2026 10:00:00 GMT",
+    )
+    monkeypatch.setattr(
+        "laclaugpt_data_collection.integrations.agent_feed.fetch_feed_bytes",
+        lambda url: b"<rss/>",
+    )
+    monkeypatch.setitem(
+        sys.modules,
+        "feedparser",
+        SimpleNamespace(parse=lambda body: SimpleNamespace(entries=[entry], feed={})),
+    )
+    records, _ = collect_rss_records([feed], collection_id="ai26", worker_id="fixture")
+    assert records[0].source_url == entry.link
+    assert records[0].source.raw_metadata["arena"] == "grassroots"
