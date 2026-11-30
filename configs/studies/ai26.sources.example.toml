@@ -697,6 +697,21 @@ priority = "P2"
 # Record their source identities in the audited plan, not only ignored runtime data.
 # This is a sampling declaration, not an ideological classification. Keep audio
 # downloads disabled under the AI26 text-first collection policy (#450).
+# --- #494: podcast transcripts with a published archive ------------------------------------
+# A show with a hundred published transcripts cannot be one manifest row per episode, and hand-listing
+# the archive goes stale on the next upload. This row names the series INDEX; the collector discovers the
+# transcript pages it links to, bounded by the per-source limit, so a backfill spreads over cycles
+# instead of flooding one tick.
+[[web_source]]
+name = "lex_fridman_podcast"
+homepage = "https://lexfridman.com/podcast/"
+transcript = true
+transcript_index = true
+arena = "elites"
+source_family = "long-form AI / science / philosophy interview discourse"
+sampling_rationale = "Lex Fridman Podcast publishes a transcript for most episodes, including historical ones, and is one of the highest-reach long-form venues where frontier-lab, safety, accelerationist and critical voices argue in the same room. Added for #494 as a priority text source. Episodes are NOT filtered by title or topic: all published transcripts are in scope and relevance is resolved at analysis, which is why the row names the index rather than a hand-picked list. Verified live 2026-11-30: index HTTP 200, 125 same-host `-transcript` pages discovered, and a two-episode probe produced dated records (e.g. 2026-11-19, 208,409 characters of transcript) with no audio or video fetched. Collection is bounded per tick, so the archive backfills incrementally across cycles rather than in one burst."
+priority = "P1"
+
 [[web_source]]
 name = "network_school_podcast"
 homepage = "https://ns.com/podcast"

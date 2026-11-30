@@ -357,8 +357,12 @@ def _records_for_job(
             # homepage to crawl. No audio or video is fetched -- the owner decision is
             # text-first -- and an absent transcript yields a warning, never a
             # synthesised stand-in.
+            # #494: a show with a published transcript archive cannot be one row per episode, so a row
+            # may name an index page instead of an episode. The discovery is bounded by the same
+            # per-source limit as every other collector: a backfill must not flood a tick.
+            index_limit = per_source_limit if row.get("transcript_index") else 0
             result = _call_with_retry(
-                lambda: PodcastTranscriptCollector(url).collect(),
+                lambda: PodcastTranscriptCollector(url, index_limit=index_limit).collect(),
                 policy=retry_policy or RetryPolicy(),
                 is_retryable=lambda exc: _retryable_http_status(exc) in (429, 500, 502, 503, 504),
             )
