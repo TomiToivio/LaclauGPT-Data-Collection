@@ -133,3 +133,34 @@ existing distributed namespace's `media/attachments/<sha256>` layout.
 Do not run both implementations as production workers. Run only one canonical
 worker at a time until cross-host leasing is implemented. Host smoke validation
 and public snapshot exclusion must be confirmed before enabling scheduled runs.
+
+### #539 deployment safety gate
+
+The canonical worker now requires the shared, project-scoped Redis service.
+Each attachment URL and each content digest receives an atomic, expiring lease
+with a unique owner token. Workers re-read the latest record after claiming,
+renew before upload and persistence, and cannot release another worker's lease.
+An expired worker leaves pending attachments eligible for a later scan. Allas
+conditional creation (`If-None-Match: *`) prevents overwriting an object even if
+a worker lost its lease during upload. Existing objects must pass both SHA-256
+metadata and byte readback verification; older objects lacking metadata require
+operator remediation rather than an unconditional overwrite.
+
+On an authorized collector only, with its established private Mongo, Redis,
+Allas and approved CDN settings, select an existing unarchived attachment and run:
+
+```bash
+LACLAUGPT_AI26_ATTACHMENT_ARCHIVE=1 python -m laclaugpt_data_collection.ai26_attachment_archive \
+  --smoke-source "$SOURCE_URL" --smoke-attachment "$ATTACHMENT_URL"
+```
+
+Expected output: one archived, zero failed, zero skipped. The worker verifies
+the S3 HEAD `x-amz-meta-sha256` and SHA-256 of GET bytes; inspect the private
+record to confirm `analysis_state: deferred`, unchanged handoff and no new
+analysis job. Do not put the URLs, credentials or raw record in issue comments.
+Run the same fixture concurrently from both authorized hosts, then repeat
+after an interrupted worker's lease expires. Record only counts and pass/fail.
+The export/snapshot exclusion test is maintained in Data-Visualization's
+`tests/test_issue366_export_security.py`. A synthetic test is not proof of live
+deployment. Keep the schedule disabled until the deployed exporter, two-host
+run and real attachment smoke all pass, including Allas conditional PUT support.
