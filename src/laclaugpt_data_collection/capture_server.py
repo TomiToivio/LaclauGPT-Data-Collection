@@ -30,6 +30,7 @@ from .config import Settings
 from .media import CaptureTimeMediaHandoff, is_tiktok_media_host
 from .models import CanonicalRecord, CollectionProvenance, MediaReference, NormalizedRecord
 from .normalize import normalise
+from .publisher_capture import publisher_record, publisher_rows
 from .store import CollectionStore, utc_stamp
 from .study import StudyConfig, load_config
 from .web_fetch import external_urls_for_record, fetch_web_child
@@ -220,6 +221,7 @@ def status_payload(server: Any) -> dict[str, Any]:
         "active": server.active(),
         "date": str(server.local_today()),
         "stats": dict(server.stats),
+        "publisher_outcomes": dict(getattr(server, "publisher_outcomes", {})),
         "seen_total": server.store.seen_count(),
         "capture_media_inline": server.capture_media_inline,
         "capture_media_max_bytes": server.capture_media_max_bytes,
@@ -272,6 +274,8 @@ class CaptureServer(ThreadingHTTPServer):
         }
         self.run_id = utc_stamp()
         self.project_id = project_id.strip()
+        self.publishers = publisher_rows(Settings(_env_file=None).ai26_source_inventory_path) if self.project_id == "ai26" else {}
+        self.publisher_outcomes = {}
         self.machine = machine if machine is not None else Settings(_env_file=None).machine
         self.lock = threading.RLock()
         self._tz = self._load_timezone(self.cfg.timezone)
@@ -300,6 +304,8 @@ class CaptureServer(ThreadingHTTPServer):
             urls = [tpl.format(handle=account["handle"]) for tpl in templates] or [""]
             for url in urls:
                 rows.append({**account, "url": url})
+        for name, row in self.publishers.items():
+            rows.append({"platform": "publisher", "name": name, "url": row["homepage"]})
         return rows
 
 
@@ -332,6 +338,34 @@ class Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length") or 0)
         if path == "/media-capture":
             self._capture_media(length)
+            return
+        if path == "/publisher":
+            origin = self.headers.get("Origin", "")
+            if (self.headers.get("X-LaclauGPT-Publisher") != "1"
+                    or (origin and not origin.startswith("moz-extension://"))
+                    or not self.server.active()):
+                self._json(403, {"error": "active Firefox collection required"})
+                return
+            if not 0 < length <= 1_500_000:
+                self._json(413, {"error": "invalid capture length"})
+                return
+            try:
+                data = json.loads(self.rfile.read(length))
+                name = data["name"]
+                row = self.server.publishers[name]
+                outcome = data.get("outcome")
+                with self.server.lock:
+                    if outcome == "article":
+                        record = publisher_record(row, data, self.server.machine)
+                        inserted = self.server.store.upsert_post(record.model_dump(mode="json"), "")
+                        self.server.stats["posts"] += int(inserted)
+                        outcome = "stored" if inserted else "already_stored"
+                    elif outcome not in {"access_constrained", "no_dated_article"}:
+                        raise ValueError("unknown outcome")
+                    self.server.publisher_outcomes[name] = outcome
+                self._json(200, {"outcome": outcome})
+            except (AttributeError, KeyError, TypeError, ValueError) as exc:
+                self._json(400, {"error": str(exc)[:200]})
             return
         raw = self.rfile.read(length) if length else b"{}"
 

@@ -70,10 +70,22 @@ class Register(StrictModel):
     reason: str = Field(min_length=1, max_length=2000)
 
 
+class EvidenceSpan(StrictModel):
+    source_url: str = Field(min_length=1, max_length=4096)
+    passage: str = Field(min_length=1, max_length=4000)
+    speaker: str | None = Field(default=None, min_length=1, max_length=500)
+    time_context: str | None = Field(default=None, min_length=1, max_length=500)
+
+
 class Observation(StrictModel):
+    attributed_passages: list[EvidenceSpan] = Field(default_factory=list, max_length=20)
+    finding: Literal["provisional", "not_detected", "abstain"] = "provisional"
     interpretation: str = Field(min_length=1, max_length=4000)
     evidence_urls: list[str] = Field(max_length=20)
     uncertainty: str = Field(min_length=1, max_length=2000)
+    alternative_readings: list[str] = Field(default_factory=list, max_length=10)
+    evidence_spans: list[str] = Field(default_factory=list, max_length=20)
+    attributed_speakers: list[str] = Field(default_factory=list, max_length=20)
 
 
 class Report(StrictModel):
@@ -83,6 +95,9 @@ class Report(StrictModel):
     window_end: datetime
     paper_revision: str = Field(min_length=1, max_length=128)
     searches: list[str] = Field(max_length=50)
+    research_questions: list[str] = Field(default_factory=list, max_length=10)
+    model_revision: str | None = Field(default=None, max_length=128)
+    prompt_revision: str | None = Field(default=None, max_length=128)
     observations: list[Observation] = Field(max_length=30)
     coverage_gaps: list[str] = Field(max_length=30)
     ingestion_outcomes: list[dict[str, Any]] = Field(max_length=100)
@@ -110,7 +125,9 @@ def submit_urls(request: Submit, sink: Any, *, fetch=fetch_web_child) -> list[di
             url = public_url(candidate.url)
             parent_url = public_url(candidate.discovered_via)
             if sink.records.contains(url, collection_id="ai26"):
-                outcomes.append({"source_url": url, "status": "already_present"})
+                outcomes.append(
+                    {"source_url": url, "status": "already_present", "handoff_status": "unknown"}
+                )
                 continue
             outcome = fetch(
                 url,
@@ -146,13 +163,21 @@ def submit_urls(request: Submit, sink: Any, *, fetch=fetch_web_child) -> list[di
                         "source_url": record.source_url,
                         "status": "unavailable",
                         "reason": handoff["reason"],
+                        "handoff_status": handoff["status"],
+                        "handoff_reason": handoff["reason"],
                     }
                 )
                 continue
             record.refresh_human_readable()
             payload = record.model_dump(mode="json")
             if sink.records.contains(record.source_url, collection_id="ai26"):
-                outcomes.append({"source_url": record.source_url, "status": "already_present"})
+                outcomes.append(
+                    {
+                        "source_url": record.source_url,
+                        "status": "already_present",
+                        "handoff_status": "unknown",
+                    }
+                )
                 continue
             saved, created = sink.ingest_with_status(
                 {
@@ -166,6 +191,8 @@ def submit_urls(request: Submit, sink: Any, *, fetch=fetch_web_child) -> list[di
                     "source_url": saved.source_url,
                     "status": "inserted" if created else "already_present",
                     "handoff_key": handoff["handoff_key"],
+                    "handoff_status": handoff["status"] if created else "unknown",
+                    "handoff_reason": handoff["reason"] if created else None,
                 }
             )
         except Exception as exc:
@@ -298,6 +325,8 @@ def save_report(report: Report, collection: Any) -> str:
     ):
         raise ValueError("valid timezone-aware report window required")
     for observation in report.observations:
+        for span in observation.attributed_passages:
+            public_url(span.source_url)
         for url in observation.evidence_urls:
             public_url(url)
     key = _identity("ai26:cyborg_anthropologist:" + report.task_id)

@@ -395,7 +395,11 @@ def _records_for_job(
         # carry article:published_time for the existing fetcher to read. Only when
         # neither route yields a dated document does the old single-snapshot behaviour
         # remain, and that snapshot is still excluded downstream rather than guessed at.
-        page = fetch_html_page(url)
+        # #528: a source may declare that its publisher refuses a plain HTTP client. The profile is
+        # read from the deployed row, never inferred from the URL, so no feed starts launching a
+        # browser because someone guessed.
+        profile = str(row.get("fetch_profile") or "http")
+        page = fetch_html_page(url, fetch_profile=profile)
         if page is not None:
             final_url, html = page
             feed_urls = discover_feed_urls(html, final_url)[:3]
@@ -420,6 +424,7 @@ def _records_for_job(
                     parent,
                     collection_id=collection_id,
                     arena=str(row.get("arena") or ""),
+                    fetch_profile=profile,
                 )
                 if child.record is not None and getattr(child.record.source, "created_at", None):
                     children.append(child.record)
@@ -434,8 +439,13 @@ def _records_for_job(
             parent,
             collection_id=collection_id,
             arena=str(row.get("arena") or ""),
+            fetch_profile=profile,
         )
         if outcome.record is None:
+            from .publisher_capture import supported_url
+
+            if supported_url(row.get("name"), url):
+                raise SourceJobError("access_constrained_firefox_fallback", status_code=outcome.status_code)
             raise SourceJobError("web_fetch_failed", status_code=outcome.status_code)
         return [_stamp(outcome.record, row, collection_id=collection_id, worker_id=worker_id)], []
 
@@ -751,7 +761,7 @@ def run_phase1_laskin(
                     created += 1
         except SourceJobError as exc:
             outcome.update(
-                status="blocked" if exc.status_code in (401, 403) else "error",
+                status="blocked" if exc.status_code in (401, 403) or exc.reason == "access_constrained_firefox_fallback" else "error",
                 reason=exc.reason,
                 http_status=exc.status_code,
             )

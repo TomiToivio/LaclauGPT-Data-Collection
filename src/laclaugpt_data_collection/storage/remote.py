@@ -77,6 +77,12 @@ def _carry_forward_media_state(
 
 def _preserve_ai26_raw_history(incoming: dict[str, Any], existing: Mapping[str, Any]) -> None:
     """Keep historical pending events and object references without mislabelling new raw JSON."""
+    previous_metadata = (existing.get("source") or {}).get("raw_metadata") or {}
+    incoming_metadata = incoming.setdefault("source", {}).setdefault("raw_metadata", {})
+    # Archive-only annotations are operational metadata, never analysis inputs.
+    for key in ("ai26_attachment_archive", "ai26_archive_checked_at"):
+        if key in previous_metadata:
+            incoming_metadata[key] = previous_metadata[key]
     old = existing.get("raw_capture") or {}
     new = incoming.get("raw_capture") or {}
     provenance = incoming.setdefault("provenance", [])

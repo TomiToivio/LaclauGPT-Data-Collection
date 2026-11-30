@@ -17,12 +17,18 @@
     "*://*.instagram.com/*",
     "*://*.x.com/*",
     "*://*.twitter.com/*",
-    "downloads"
+    "downloads",
+    "https://aflcio.org/*",
+    "https://left.eu/*",
+    "https://www.sanders.senate.gov/*",
+    "https://assembly.openfuture.eu/*",
+    "https://www.theideasletter.org/*"
   ],
   "background": {
     "scripts": [
       "background.js",
       "capture.js",
+      "publisher.js",
       "navigation.js"
     ],
     "persistent": true
