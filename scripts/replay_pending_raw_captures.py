@@ -47,7 +47,8 @@ def main() -> int:
         objects = None if args.dry_run else build_object_store(Settings())
         report = replay_pending(records, objects, project_id=args.project, limit=args.limit,
                                 dry_run=args.dry_run,
-                                classify_failure=classify_object_store_failure)
+                                classify_failure=classify_object_store_failure,
+                                text_only=Settings().ai26_text_only)
         report["pending_before"] = before
         report["pending_after"] = pending_count(records, project_id=args.project)
         print(json.dumps(report, indent=2))
