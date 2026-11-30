@@ -128,3 +128,50 @@ def test_worker_native_x_video_and_mastodon():
          "preview_url": "https://example.invalid/preview.png"}
     ]}}
     assert candidates(r) == ["https://example.invalid/full.png"]
+
+
+def test_two_workers_and_expiry():
+    import mongomock
+
+    from laclaugpt_data_collection.distributed import ProjectNamespace
+    from laclaugpt_data_collection.redis_control import RedisLeaseCoordinator
+    from tests.test_redis_control import FakeRedis
+
+    redis = FakeRedis()
+    first = RedisLeaseCoordinator(redis, ProjectNamespace("ai26"))
+    second = RedisLeaseCoordinator(redis, ProjectNamespace("ai26"))
+    c = mongomock.MongoClient().db.records
+    r = record()
+    c.insert_one(r)
+    uploads = []
+
+    class Store(Objects):
+        def put_bytes(self, *args, **kwargs):
+            uploads.append(args[0])
+            return super().put_bytes(*args, **kwargs)
+
+    def competing_fetch(_):
+        assert archive_record(r, c, Store(), fetcher=lambda _: None,
+                              leases=second, now=NOW)["skipped"] == 1
+        return b"%PDF-synthetic", "application/pdf"
+
+    assert archive_record(r, c, Store(), fetcher=competing_fetch,
+                          leases=first, now=NOW)["archived"] == 1
+    assert archive_record(r, c, Store(), fetcher=lambda _: None,
+                          leases=second, now=NOW)["skipped"] == 1
+    assert len(uploads) == 1
+
+    c.delete_many({})
+    c.insert_one(r)
+
+    def expired_fetch(_):
+        redis.values.clear()  # Simulate expiry during the first worker's fetch.
+        assert archive_record(r, c, Store(), fetcher=lambda _: (b"%PDF-synthetic", "application/pdf"),
+                              leases=second, now=NOW)["archived"] == 1
+        return b"%PDF-synthetic", "application/pdf"
+
+    assert archive_record(r, c, Store(), fetcher=expired_fetch,
+                          leases=first, now=NOW)["skipped"] == 1
+    assert len(uploads) == 2
+    assert c.find_one()["source"]["raw_metadata"]["ai26_attachment_archive"]
+    assert c.find_one()["handoff"] == r["handoff"]

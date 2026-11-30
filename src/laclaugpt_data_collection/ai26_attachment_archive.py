@@ -10,12 +10,14 @@ import socket
 import time
 from datetime import UTC, datetime, timedelta
 from urllib.parse import urljoin, urlsplit, urlunsplit
+from uuid import uuid4
 
 import httpx
 
 from .attachments.archive import ANALYSIS_STATE
 from .attachments import attachments_for
 from .config import Settings
+from .redis_control import RedisLeaseCoordinator, redis_client
 from .storage.remote import S3ObjectStore
 
 ARCHIVE = "source.raw_metadata.ai26_attachment_archive"
@@ -116,8 +118,35 @@ class VerifiedArchiveStore(S3ObjectStore):
     """Use the established Allas adapter and independently read back the checksum."""
 
     def put_bytes(self, key, payload, *, content_type="application/octet-stream", verify=True):
-        reference = super().put_bytes(key, payload, content_type=content_type, verify=True)
-        response = self._client.get_object(Bucket=self.bucket, Key=self._key(key))
+        from botocore.exceptions import ClientError
+
+        digest_hex = hashlib.sha256(payload).hexdigest()
+        resolved = self._key(key)
+        # Conditional creation fences even a worker whose lease expired during PUT.
+        # Never fall back to an unconditional overwrite on an unsupported gateway.
+        try:
+            self._client.head_object(Bucket=self.bucket, Key=resolved)
+        except ClientError as exc:
+            if exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 404:
+                raise
+        else:
+            return self._verify_existing(resolved, payload)
+        try:
+            self._client.put_object(Bucket=self.bucket, Key=resolved, Body=payload,
+                                    ContentType=content_type, Metadata={"sha256": digest_hex},
+                                    IfNoneMatch="*")
+        except ClientError as exc:
+            if exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 412:
+                raise
+        return self._verify_existing(resolved, payload)
+
+    def _verify_existing(self, resolved, payload):
+        digest_hex = hashlib.sha256(payload).hexdigest()
+        head = self._client.head_object(Bucket=self.bucket, Key=resolved)
+        if head.get("Metadata", {}).get("sha256") != digest_hex or head.get("ContentLength") != len(payload):
+            raise ValueError("Archive verification metadata mismatch")
+        reference = f"s3://{self.bucket}/{resolved}"
+        response = self._client.get_object(Bucket=self.bucket, Key=resolved)
         body = response["Body"]
         digest = hashlib.sha256()
         size = 0
@@ -134,54 +163,91 @@ class VerifiedArchiveStore(S3ObjectStore):
         return reference
 
 
-def archive_record(record, collection, objects, *, fetcher, now=None):
+def archive_record(record, collection, objects, *, fetcher, now=None, leases=None, only_url=None):
     """Archive by content digest; persist results without touching handoff or source text."""
     now = now or datetime.now(UTC)
     urls = candidates(record)
+    if only_url is not None:
+        urls = [url for url in urls if url == only_url]
     counts = {"archived": 0, "failed": 0, "skipped": 0}
     prior = ((record.get("source") or {}).get("raw_metadata") or {}).get(
         "ai26_attachment_archive", {}
     )
     for url in urls:
         attachment_id = hashlib.sha256(url.encode()).hexdigest()
-        old = prior.get(attachment_id, {})
-        attempts = int(old.get("attempts", 0))
-        if old.get("state") == "archived" or attempts >= 3:
+        task_id = f"attachment:{attachment_id}"
+        owner = uuid4().hex
+        if leases is not None and not leases.claim(task_id, owner, ttl_seconds=300):
             counts["skipped"] += 1
             continue
-        if old.get("next_attempt_at", "") > now.isoformat():
-            counts["skipped"] += 1
-            continue
-        entry = {"attachment_id": attachment_id, "source_url": url,
-                 "source_item_url": record.get("source_url"),
-                 "source_item_id": (record.get("source_native_ids") or {}).get("document_id"),
-                 "author": (record.get("source") or {}).get("author"),
-                 "collected_at": now.isoformat(), "attempts": attempts + 1,
-                 "analysis_state": ANALYSIS_STATE}
         try:
-            body, mime = fetcher(url)
-            if len(body) > MAX_BYTES or media_type(body) != mime:
-                raise ValueError("Invalid attachment")
-            digest = hashlib.sha256(body).hexdigest()
-            ref = objects.put_bytes(f"media/attachments/{digest}", body, content_type=mime,
-                                    verify=True)
-            entry.update(state="archived", checksum=digest, byte_size=len(body),
-                         mime_type=mime, object_ref=ref)
-        except Exception as exc:  # noqa: BLE001 - isolate attachment failure, never log source details
-            entry.update(state="failed", error_category=type(exc).__name__,
-                         next_attempt_at=(now + timedelta(hours=2**attempts)).isoformat())
-        # Compare against original source revision to avoid annotating replaced evidence.
-        query = {"_id": record["_id"], "project_id": "ai26",
-                 "handoff.revision": (record.get("handoff") or {}).get("revision")}
-        result = collection.update_one(query, {"$set": {f"{ARCHIVE}.{attachment_id}": entry}})
-        counts[entry["state"] if result.matched_count else "skipped"] += 1
+            if leases is not None:
+                current = collection.find_one({"_id": record["_id"], "project_id": "ai26",
+                                               "handoff.revision": (record.get("handoff") or {}).get("revision")})
+                if current is None:
+                    counts["skipped"] += 1
+                    continue
+                prior = ((current.get("source") or {}).get("raw_metadata") or {}).get(
+                    "ai26_attachment_archive", {})
+            old = prior.get(attachment_id, {})
+            attempts = int(old.get("attempts", 0))
+            if old.get("state") == "archived" or attempts >= 3:
+                counts["skipped"] += 1
+                continue
+            if old.get("next_attempt_at", "") > now.isoformat():
+                counts["skipped"] += 1
+                continue
+            entry = {"attachment_id": attachment_id, "source_url": url,
+                     "source_item_url": record.get("source_url"),
+                     "source_item_id": (record.get("source_native_ids") or {}).get("document_id"),
+                     "author": (record.get("source") or {}).get("author"),
+                     "collected_at": now.isoformat(), "attempts": attempts + 1,
+                     "analysis_state": "deferred"}
+            try:
+                body, mime = fetcher(url)
+                if len(body) > MAX_BYTES or media_type(body) != mime:
+                    raise ValueError("Invalid attachment")
+                digest = hashlib.sha256(body).hexdigest()
+                if leases is not None and not leases.renew(task_id, owner, ttl_seconds=300):
+                    counts["skipped"] += 1
+                    continue
+                digest_task = f"attachment-content:{digest}"
+                if leases is not None and not leases.claim(digest_task, owner, ttl_seconds=300):
+                    counts["skipped"] += 1
+                    continue
+                try:
+                    ref = objects.put_bytes(f"media/attachments/{digest}", body, content_type=mime,
+                                            verify=True)
+                finally:
+                    if leases is not None:
+                        leases.release(digest_task, owner)
+                entry.update(state="archived", checksum=digest, byte_size=len(body),
+                             mime_type=mime, object_ref=ref)
+            except Exception as exc:  # noqa: BLE001 - isolate attachment failure, never log source details
+                entry.update(state="failed", error_category=type(exc).__name__,
+                             next_attempt_at=(now + timedelta(hours=2**attempts)).isoformat())
+            # Compare against original source revision to avoid annotating replaced evidence.
+            query = {"_id": record["_id"], "project_id": "ai26",
+                     "handoff.revision": (record.get("handoff") or {}).get("revision")}
+            if leases is not None and not leases.renew(task_id, owner, ttl_seconds=300):
+                counts["skipped"] += 1
+                continue
+            result = collection.update_one(query, {"$set": {f"{ARCHIVE}.{attachment_id}": entry}})
+            counts[entry["state"] if result.matched_count else "skipped"] += 1
+        finally:
+            if leases is not None:
+                leases.release(task_id, owner)
     return counts
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit", type=int, default=25)
+    parser.add_argument("--smoke-source", help="exact existing AI26 source URL")
+    parser.add_argument("--smoke-attachment", help="exact approved attachment URL on that record")
     args = parser.parse_args()
+    if bool(args.smoke_source) != bool(args.smoke_attachment):
+        parser.error("both smoke arguments are required")
     if os.environ.get("LACLAUGPT_AI26_ATTACHMENT_ARCHIVE") != "1":
         print('{"status":"disabled"}')
         return 0
@@ -191,7 +257,7 @@ def main():
         "LACLAUGPT_AI26_ATTACHMENT_HOSTS", "").split(",") if h.strip())
     if (settings.project_id != "ai26" or not hosts or not 1 <= args.limit <= 100
             or settings.effective_mongodb_collection != namespace.mongo_collection("records")
-            or not settings.mongodb_uri or not settings.s3_bucket
+            or not settings.mongodb_uri or not settings.s3_bucket or not settings.redis_url
             or not settings.effective_s3_endpoint.startswith("https://")):
         raise SystemExit("AI26 archive requires private scoped Mongo, HTTPS Allas and host allowlist")
     from pymongo import MongoClient
@@ -203,6 +269,7 @@ def main():
                            prefix=namespace.s3_key("media").removesuffix("/media/"),
                            signature_version=settings.s3_signature_version,
                            addressing_style=settings.s3_addressing_style)
+    leases = RedisLeaseCoordinator(redis_client(settings.redis_url), namespace)
     totals = {"archived": 0, "failed": 0, "skipped": 0}
     with MongoClient(settings.mongodb_uri, serverSelectionTimeoutMS=2000) as mongo:
         collection = mongo[settings.mongodb_database][settings.effective_mongodb_collection]
@@ -213,17 +280,21 @@ def main():
             {"source.platform": {"$in": ["x", "twitter", "bluesky", "mastodon"]},
              "raw_capture.payload": {"$type": "object"}},
         ]}
+        if args.smoke_source:
+            query["source_url"] = args.smoke_source
+            args.limit = 1
         for record in collection.find(query).sort(
                 "source.raw_metadata.ai26_archive_checked_at", 1).limit(args.limit):
             counts = archive_record(record, collection, objects,
-                                    fetcher=lambda url: fetch(url, hosts))
+                                    fetcher=lambda url: fetch(url, hosts), leases=leases,
+                                    only_url=args.smoke_attachment)
             collection.update_one({"_id": record["_id"], "project_id": "ai26"},
                                   {"$set": {"source.raw_metadata.ai26_archive_checked_at":
                                             datetime.now(UTC).isoformat()}})
             for key, value in counts.items():
                 totals[key] += value
     print(json.dumps(totals))
-    return int(totals["failed"] > 0)
+    return int(totals["failed"] > 0 or (args.smoke_source and totals["archived"] != 1))
 
 
 if __name__ == "__main__":
