@@ -1,0 +1,292 @@
+#!/usr/bin/env python3
+"""Cyborg Anthropologist: bounded CLI for discovery, ingestion, source registration, field reports.
+
+Every operation is idempotent and auditable; nothing here is free-form. The Hermes role skill calls
+these commands and reads their JSON, so the agent never writes to the corpus directly.
+
+    # what the registered sources are currently saying about a topic
+    python scripts/cyborg_anthropologist.py discover --topic "data centre" --arena grassroots
+
+    # ingest specific URLs into the canonical corpus (dry run first)
+    python scripts/cyborg_anthropologist.py submit --url https://example.org/statement --apply
+
+    # register a verified recurring source (dry run first)
+    python scripts/cyborg_anthropologist.py register --kind feed \
+        --field name=Example --field feed_url=https://example.org/feed.xml \
+        --field arena=elites --field source_family="policy analysis" --reason "..." --apply
+
+    # write today's field report from a JSON note file
+    python scripts/cyborg_anthropologist.py report --notes notes.json --apply
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import json
+import os
+import sys
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from laclaugpt_data_collection.agents.cyborg_anthropologist import (  # noqa: E402
+    CONTRACT_VERSION,
+    AgentToolError,
+    FieldReport,
+    build_markdown,
+    canonical_url,
+    discover,
+    inventory_snapshot,
+    register_source,
+)
+
+DEFAULT_INVENTORY = Path("data/config/ai26.sources.toml")
+FIELD_REPORTS = "ai26__field_reports"
+
+
+def _db() -> Any:
+    from pymongo import MongoClient
+
+    uri = os.environ.get("LACLAUGPT_MONGODB_URI")
+    database = os.environ.get("LACLAUGPT_MONGODB_DATABASE")
+    if not uri or not database:
+        raise SystemExit("LACLAUGPT_MONGODB_URI and LACLAUGPT_MONGODB_DATABASE must be set")
+    return MongoClient(uri)[database]
+
+
+def _statement_builder():
+    """The same canonical builder the #508 backfill uses: one identity rule for curated URLs."""
+    path = ROOT / "scripts" / "backfill_ai26_statements.py"
+    spec = importlib.util.spec_from_file_location("backfill_statements", path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    sys.modules["backfill_statements"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _cmd_discover(args: argparse.Namespace) -> int:
+    db = _db()
+    known = {
+        str(row.get("source_url") or "")
+        for row in db["ai26__records"].find(
+            {"project_id": args.project_id, "source.platform": "rss"}, {"source_url": 1}
+        )
+    }
+    candidates = discover(
+        inventory_path=args.inventory,
+        topics=args.topic,
+        arena=args.arena,
+        limit=args.limit,
+        known_urls=known,
+        max_age_days=args.max_age_days,
+    )
+    print(
+        json.dumps(
+            {
+                "contract_version": CONTRACT_VERSION,
+                "operation": "collection.discover",
+                "topics": args.topic,
+                "arena": args.arena,
+                "candidates": [candidate.to_dict() for candidate in candidates],
+                "counts": {
+                    "candidates": len(candidates),
+                    "new": sum(1 for candidate in candidates if not candidate.already_in_corpus),
+                    "already_in_corpus": sum(
+                        1 for candidate in candidates if candidate.already_in_corpus
+                    ),
+                },
+            },
+            ensure_ascii=False,
+            indent=2,
+        )
+    )
+    return 0
+
+
+def _fetch(url: str, workdir: Path) -> dict[str, Any]:
+    builder = _statement_builder()
+    return builder.extract(url, workdir)
+
+
+def _cmd_submit(args: argparse.Namespace) -> int:
+    builder = _statement_builder()
+    store = None
+    if args.apply:
+        from laclaugpt_data_collection.config import Settings
+        from laclaugpt_data_collection.factory import build_record_store
+
+        store = build_record_store(Settings())
+    workdir = Path(args.workdir or (ROOT / "data" / "ai26" / "statements"))
+    workdir.mkdir(parents=True, exist_ok=True)
+
+    results: list[dict[str, Any]] = []
+    for url in args.url:
+        target = canonical_url(url)
+        record: dict[str, Any] = {"url": target}
+        try:
+            fetched = _fetch(target, workdir)
+            if not fetched["text"].strip():
+                raise AgentToolError("fetched page had no extractable text")
+            published = str(fetched["page_meta"].get("published") or "")
+            if args.earliest and published and published[:10] < args.earliest:
+                record.update(
+                    status="background_only",
+                    reason=f"published {published[:10]} is before the AI26 date boundary {args.earliest}",
+                )
+                results.append(record)
+                continue
+            entry = {
+                "id": f"agent:{hashlib.sha256(target.encode()).hexdigest()[:16]}",
+                "url": target,
+                "title": str(fetched["page_meta"].get("title") or ""),
+                "actor": str(fetched["page_meta"].get("author") or ""),
+                "lang": args.lang,
+                "region": args.region,
+                "arena": args.arena,
+                "kind": args.kind,
+                "published": published,
+                "note": f"discovered_by={args.discovered_by}",
+            }
+            fetched["extra"] = {
+                **fetched.get("extra", {}),
+                "retrieval_method": "agent-submit",
+                "text_coverage": "full_text",
+                "discovered_by": args.discovered_by,
+            }
+            record.update(chars=len(fetched["text"]), title=entry["title"], published=published)
+            if store is None:
+                record["status"] = "dry-run"
+            else:
+                stored = builder.build_record(entry, fetched)
+                inserted = store.upsert(stored)
+                record["status"] = "inserted" if inserted else "present"
+                record["record_id"] = stored.source_native_ids.get("statement_id", "")
+        except Exception as exc:  # noqa: BLE001 - one bad URL must not stop the batch
+            record.update(status="failed", reason=f"{type(exc).__name__}: {str(exc)[:180]}")
+        results.append(record)
+        print(json.dumps(record, ensure_ascii=False))
+
+    summary = {
+        "operation": "collection.submit_urls",
+        "contract_version": CONTRACT_VERSION,
+        "targets": len(results),
+        "inserted": sum(1 for item in results if item["status"] == "inserted"),
+        "present": sum(1 for item in results if item["status"] == "present"),
+        "failed": sum(1 for item in results if item["status"] == "failed"),
+        "background_only": sum(1 for item in results if item["status"] == "background_only"),
+        "applied": bool(args.apply),
+    }
+    print(json.dumps({"summary": summary}, ensure_ascii=False))
+    return 0 if summary["failed"] == 0 else 1
+
+
+def _cmd_register(args: argparse.Namespace) -> int:
+    fields = {}
+    for pair in args.field:
+        if "=" not in pair:
+            raise SystemExit(f"--field expects key=value, got {pair!r}")
+        key, value = pair.split("=", 1)
+        fields[key.strip()] = value.strip()
+    result = register_source(
+        inventory_path=args.inventory,
+        audit_path=Path(args.audit),
+        kind=args.kind,
+        fields=fields,
+        reason=args.reason,
+        owned_by=args.owned_by,
+        apply=args.apply,
+    )
+    result["operation"] = "collection.register_source"
+    result["contract_version"] = CONTRACT_VERSION
+    result["inventory"] = str(args.inventory)
+    result["inventory_counts"] = inventory_snapshot(args.inventory)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 0
+
+
+def _cmd_report(args: argparse.Namespace) -> int:
+    notes = json.loads(Path(args.notes).read_text(encoding="utf-8"))
+    end = notes.get("window_end") or datetime.now(timezone.utc).isoformat(timespec="seconds")
+    start = notes.get("window_start") or (
+        datetime.fromisoformat(end.replace("Z", "+00:00")) - timedelta(days=1)
+    ).isoformat(timespec="seconds")
+    report = FieldReport(
+        project_id=args.project_id,
+        window_start=start,
+        window_end=end,
+        observations=list(notes.get("observations") or []),
+        candidates=list(notes.get("candidates") or []),
+        ingested=list(notes.get("ingested") or []),
+        registrations=list(notes.get("registrations") or []),
+        blind_spots=list(notes.get("blind_spots") or []),
+        searches=list(notes.get("searches") or []),
+        uncertainties=list(notes.get("uncertainties") or []),
+    )
+    document = report.to_document()
+    document["markdown"] = build_markdown(report)
+    document["inventory_counts"] = inventory_snapshot(args.inventory)
+    if args.apply:
+        db = _db()
+        db[FIELD_REPORTS].update_one({"id": document["id"]}, {"$set": document}, upsert=True)
+        document["stored"] = True
+    else:
+        document["stored"] = False
+    print(json.dumps(document, ensure_ascii=False, indent=2))
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--project-id", default="ai26")
+    parser.add_argument("--inventory", type=Path, default=DEFAULT_INVENTORY)
+    parser.add_argument("--audit", default=str(Path("data/config/ai26_agent_audit.jsonl")))
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    p_discover = sub.add_parser("discover", help="scan registered feeds for a topic")
+    p_discover.add_argument("--topic", action="append", required=True)
+    p_discover.add_argument("--arena", choices=["elites", "grassroots", "parliamentary"])
+    p_discover.add_argument("--limit", type=int, default=20)
+    p_discover.add_argument("--max-age-days", type=int, default=3)
+    p_discover.set_defaults(func=_cmd_discover)
+
+    p_submit = sub.add_parser("submit", help="ingest specific URLs into the canonical corpus")
+    p_submit.add_argument("--url", action="append", required=True)
+    p_submit.add_argument(
+        "--arena", default="", choices=["", "elites", "grassroots", "parliamentary"]
+    )
+    p_submit.add_argument("--region", default="")
+    p_submit.add_argument("--lang", default="")
+    p_submit.add_argument("--kind", default="web_page")
+    p_submit.add_argument("--earliest", default="", help="AI26 date boundary, ISO date")
+    p_submit.add_argument("--discovered-by", default="cyborg_anthropologist")
+    p_submit.add_argument("--workdir", default="")
+    p_submit.add_argument("--apply", action="store_true")
+    p_submit.set_defaults(func=_cmd_submit)
+
+    p_register = sub.add_parser("register", help="register a verified recurring source")
+    p_register.add_argument("--kind", required=True)
+    p_register.add_argument("--field", action="append", default=[], help="key=value (repeatable)")
+    p_register.add_argument("--reason", required=True)
+    p_register.add_argument("--owned-by", default="")
+    p_register.add_argument("--apply", action="store_true")
+    p_register.set_defaults(func=_cmd_register)
+
+    p_report = sub.add_parser("report", help="write the field report from a notes file")
+    p_report.add_argument("--notes", required=True)
+    p_report.add_argument("--apply", action="store_true")
+    p_report.set_defaults(func=_cmd_report)
+
+    args = parser.parse_args(argv)
+    return int(args.func(args))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
