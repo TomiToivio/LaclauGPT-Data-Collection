@@ -255,3 +255,15 @@ unique physical host IDs. The capture endpoint reports `machine`,
 `object_store`, and `s3_bucket` without exposing credentials. Verify an actual
 localhost with its own endpoint, enabled collection schedule, disabled media
 schedule, and a fresh attributable MongoDB write before calling it verified.
+
+## Public publisher fallback (#528)
+
+On the AI26 Firefox host, point `LACLAUGPT_AI26_SOURCE_INVENTORY` to the deployed
+source TOML (default `data/config/ai26.sources.toml`). Restart the backend and reload
+the add-on. Enabled entries for AFL-CIO, The Left, Sanders and Open Future appear
+in `/tour` as publisher visits. Each visit checks up to eight same-origin links
+for dated article text. Firefox uses HTTPS with normal certificate validation.
+
+Inspect `publisher_outcomes` in `/status`. A stored article is local until the
+distributed mirror succeeds. Verify the article URL, publication time, text,
+source name and arena in AI26 before counting a publisher as recovered.
