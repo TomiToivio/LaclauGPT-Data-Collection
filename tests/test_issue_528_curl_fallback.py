@@ -7,15 +7,26 @@ widen what may be fetched, and it must report which transport produced the docum
 
 from __future__ import annotations
 
+import httpx
 import pytest
 
 from laclaugpt_data_collection import web_fetch
+from laclaugpt_data_collection.models import NormalizedRecord
 from laclaugpt_data_collection.web_fetch import (
     CURL_TRANSPORT,
     HTTPX_TRANSPORT,
+    fetch_html_page,
     fetch_html_page_with_transport,
+    fetch_web_child,
     fetch_with_curl,
 )
+
+
+@pytest.fixture(autouse=True)
+def synthetic_dns(monkeypatch):
+    # All HTTP and curl responses are injected. Never require public DNS.
+    monkeypatch.setattr(web_fetch.socket, "getaddrinfo", lambda *a: [(0, 0, 0, "", ("93.184.216.34", 0))])
+
 
 MARKER = b"\n__LACLAUGPT_META__"
 HTML = "<html><body><p>Ministeri kommentoi tekoälyä.</p></body></html>".encode()
@@ -109,3 +120,58 @@ def test_a_runner_failure_is_a_refusal_not_an_exception() -> None:
 
 def test_malformed_curl_output_is_not_guessed_at() -> None:
     assert fetch_with_curl("https://example.org", runner=lambda c, m: HTML) is None
+
+
+def test_production_curl_profile_discovery_and_child():
+    transport = httpx.MockTransport(lambda request: httpx.Response(403))
+    calls = []
+
+    def curl(command, max_bytes):
+        calls.append(command)
+        return _curl()
+
+    kwargs = dict(transport=transport, fetch_profile="curl", curl_runner=curl)
+    url = "https://example.org/page"
+    assert fetch_html_page(url, **kwargs) == (url, HTML.decode())
+    parent = NormalizedRecord(document_id=url, platform="web", source_url=url, text="", raw_payload={})
+    outcome = fetch_web_child(url, parent, arena="elites", text_only=True, **kwargs)
+    assert outcome.record is not None
+    assert outcome.record.source.collection_method == CURL_TRANSPORT
+    assert outcome.record.source.raw_metadata["arena"] == "elites"
+    assert len(calls) == 2
+    assert all("--location" not in command and "--insecure" not in command for command in calls)
+    assert all("--max-filesize" in command for command in calls)
+
+
+def test_curl_redirect_checked_before_request():
+    calls = []
+
+    def curl(command, max_bytes):
+        calls.append(command[-1])
+        return _curl(status=302) + b"|http://127.0.0.1/admin"
+
+    assert fetch_with_curl("https://example.org/page", runner=curl) is None
+    assert calls == ["https://example.org/page"]
+
+
+def test_curl_redirect_to_private_https_is_not_requested():
+    calls = []
+
+    def curl(command, max_bytes):
+        calls.append(command[-1])
+        return _curl(status=302) + b"|https://127.0.0.1/admin"
+
+    assert fetch_with_curl("https://example.org/page", runner=curl,
+                           host_validator=lambda url: "127.0.0.1" not in url) is None
+    assert calls == ["https://example.org/page"]
+
+
+def test_curl_not_invoked_for_tls_failure():
+    def fail(request):
+        raise httpx.ConnectError("CERTIFICATE_VERIFY_FAILED", request=request)
+
+    def curl(*args):
+        pytest.fail("TLS errors must not invoke fallback")
+
+    assert fetch_html_page("https://example.org/page", fetch_profile="curl",
+                           transport=httpx.MockTransport(fail), curl_runner=curl) is None
