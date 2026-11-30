@@ -12,6 +12,7 @@ This pass finds those markers and uploads what was deferred. It is deliberately 
 * the marker is removed only after the object is confirmed written;
 * ``dry_run`` reports the backlog without touching the store.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -69,17 +70,32 @@ def replay_pending(
     limit: int = 100,
     dry_run: bool = False,
     classify_failure=None,
+    upload_disabled: bool = False,
 ) -> dict:
     """Upload deferred raw captures. Returns counts, never raises for a *store* failure."""
     query = {
         "project_id": project_id,
-        f'provenance.metadata.{PENDING_KEY}': {"$exists": True},
+        f"provenance.metadata.{PENDING_KEY}": {"$exists": True},
     }
-    counts = {"examined": 0, "replayed": 0, "deferred": 0, "skipped_no_payload": 0,
-              "errors": 0, "dry_run": dry_run}
+    counts = {
+        "examined": 0,
+        "replayed": 0,
+        "deferred": 0,
+        "skipped_no_payload": 0,
+        "errors": 0,
+        "dry_run": dry_run,
+        "skipped_text_only": 0,
+    }
+    if upload_disabled:
+        # #491: text-only AI26 must not retry uploads or write new pending markers. Existing markers are
+        # historical evidence gaps (#450) and are left exactly as they are; the count is reported so an
+        # operator can see that they were seen and deliberately not touched.
+        counts["examined"] = int(records.count_documents(query))
+        counts["skipped_text_only"] = counts["examined"]
+        return counts
     for doc in records.find(query).limit(limit):
         counts["examined"] += 1
-        payload = ((doc.get("raw_capture") or {}).get("payload"))
+        payload = (doc.get("raw_capture") or {}).get("payload")
         if payload is None:
             counts["skipped_no_payload"] += 1
             continue
@@ -112,7 +128,11 @@ def replay_pending(
 
 
 def pending_count(records, *, project_id: str = "ai26") -> int:
-    return int(records.count_documents({
-        "project_id": project_id,
-        f'provenance.metadata.{PENDING_KEY}': {"$exists": True},
-    }))
+    return int(
+        records.count_documents(
+            {
+                "project_id": project_id,
+                f"provenance.metadata.{PENDING_KEY}": {"$exists": True},
+            }
+        )
+    )

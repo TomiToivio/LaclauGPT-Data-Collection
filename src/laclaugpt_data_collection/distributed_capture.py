@@ -4,6 +4,7 @@ MongoDB is durable canonical record state, S3/Allas stores raw capture objects,
 and Redis carries only lightweight coordination references. Local CollectionStore
 persistence remains in place as a recovery/debug fallback during the pilot.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -21,6 +22,7 @@ from .storage.remote import (
     RedisCoordinator,
     S3ObjectStore,
 )
+from .text_only import text_only
 
 HOLLOW_RECORD_REASON = "hollow_record"
 
@@ -41,9 +43,7 @@ class HollowRecordError(ValueError):
     a source.
     """
 
-    def __init__(
-        self, *, source: str = "", source_url: str = "", collection_id: str = ""
-    ) -> None:
+    def __init__(self, *, source: str = "", source_url: str = "", collection_id: str = "") -> None:
         self.reason = HOLLOW_RECORD_REASON
         self.source = source or "<unnamed>"
         self.source_url = source_url
@@ -67,7 +67,16 @@ class DistributedCaptureSink:
     """Mirror one canonical collection record into the shared distributed plane."""
 
     def __init__(self, settings: Settings) -> None:
-        problems = validate_profile(settings)
+        # #491: AI26 is text-only. The check runs before validation because a profile that still carries
+        # S3 settings must not fail on credentials it is not going to use — and must not construct a client
+        # that would try to reach Allas at all.
+        self.text_only = text_only(project_id=settings.project_id)
+        validated = (
+            settings.model_copy(update={"object_backend": "filesystem"})
+            if self.text_only
+            else settings
+        )
+        problems = validate_profile(validated)
         if problems:
             raise ValueError("invalid distributed configuration: " + "; ".join(problems))
         if not settings.distributed_requested:
@@ -81,16 +90,22 @@ class DistributedCaptureSink:
             collection=namespace.mongo_collection("records"),
             project_id=settings.project_id,
         )
-        self.objects = S3ObjectStore(
-            bucket=settings.s3_bucket,
-            endpoint_url=settings.effective_s3_endpoint,
-            region_name=settings.s3_region,
-            access_key_id=settings.effective_s3_access_key,
-            secret_access_key=settings.effective_s3_secret_key,
-            prefix=f"{settings.s3_prefix_root}/{settings.project_id}",
-            signature_version=settings.s3_signature_version,
-            addressing_style=settings.s3_addressing_style,
-        ) if settings.object_backend == "s3" else None
+        self.objects = (
+            None
+            if self.text_only
+            else S3ObjectStore(
+                bucket=settings.s3_bucket,
+                endpoint_url=settings.effective_s3_endpoint,
+                region_name=settings.s3_region,
+                access_key_id=settings.effective_s3_access_key,
+                secret_access_key=settings.effective_s3_secret_key,
+                prefix=f"{settings.s3_prefix_root}/{settings.project_id}",
+                signature_version=settings.s3_signature_version,
+                addressing_style=settings.s3_addressing_style,
+            )
+            if (settings.object_backend == "s3" and not self.text_only)
+            else None
+        )
         self.redis = (
             RedisCoordinator(settings.redis_url, namespace)
             if settings.messaging_backend == "redis"
@@ -178,9 +193,7 @@ class DistributedCaptureSink:
         record, _ = self.ingest_with_status(record_data)
         return record
 
-    def ingest_with_status(
-        self, record_data: dict[str, Any]
-    ) -> tuple[CanonicalRecord, bool]:
+    def ingest_with_status(self, record_data: dict[str, Any]) -> tuple[CanonicalRecord, bool]:
         """Persist one record; return ``(record, created)``.
 
         ``created`` is True when the store held no document for this identity
@@ -191,9 +204,7 @@ class DistributedCaptureSink:
         collection_id = str(record_data.get("collection_id") or self.settings.project_id)
         arena = str(record_data.get("arena") or "")
         canonical_data = {
-            key: value
-            for key, value in record_data.items()
-            if key in CanonicalRecord.model_fields
+            key: value for key, value in record_data.items() if key in CanonicalRecord.model_fields
         }
         record = CanonicalRecord.model_validate(canonical_data)
         # #322: refuse URL-only placeholders before touching S3, Mongo or Redis.
@@ -270,13 +281,25 @@ class DistributedCaptureSink:
 
     def smoke_check(self) -> dict[str, str]:
         """Verify the control-plane dependencies without exposing credentials."""
+        if self.text_only:
+            return {
+                "project_id": self.settings.project_id,
+                "run_id": self.settings.run_id,
+                "text_only": "true",
+                "object_store": "disabled (text-only: no media, no Allas, no raw objects)",
+                "redis": "disabled"
+                if self.redis is None
+                else ("ok" if self.redis.ping() else "failed"),
+                "mongodb_collection": self.settings.distributed_namespace.mongo_collection(
+                    "records"
+                ),
+            }
         return {
             "project_id": self.settings.project_id,
             "run_id": self.settings.run_id,
+            "text_only": "false",
             "redis": (
-                "disabled"
-                if self.redis is None
-                else ("ok" if self.redis.ping() else "failed")
+                "disabled" if self.redis is None else ("ok" if self.redis.ping() else "failed")
             ),
             "mongodb_collection": self.settings.distributed_namespace.mongo_collection("records"),
             "s3_bucket": self.settings.s3_bucket,

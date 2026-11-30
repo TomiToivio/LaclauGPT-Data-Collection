@@ -100,6 +100,30 @@ def test_sink_accepts_study_config_below_private_root(tmp_path: Path, monkeypatc
     assert sink.assert_private_config(config) == config.resolve()
 
 
+def test_a_default_ai26_sink_keeps_the_raw_payload_in_mongo_and_uploads_nothing(
+    tmp_path: Path, monkeypatch
+) -> None:
+    monkeypatch.delenv("LACLAUGPT_AI26_TEXT_ONLY", raising=False)
+    sink = _sink(tmp_path, monkeypatch)
+    assert sink.objects is None
+
+    record = CanonicalRecord(
+        source_url="https://example.invalid/post/2",
+        raw_capture={
+            "payload": {"text": "synthetic raw payload"},
+            "content_type": "application/json",
+        },
+        content={"text": "synthetic"},
+    )
+    stored = sink.ingest(record.model_dump(mode="json"))
+
+    assert not stored.raw_capture.ref  # None or empty: no object was written and no URI invented
+    assert stored.raw_capture.checksum.startswith("sha256:")
+    assert stored.raw_capture.payload == {"text": "synthetic raw payload"}
+    assert sink.records.records[0].provenance[0].metadata.get("raw_capture_pending") is None
+    assert sink.pending_raw_uploads == 0
+
+
 def test_sink_accepts_study_config_below_ignored_data_config(tmp_path: Path, monkeypatch) -> None:
     sink = _sink(tmp_path, monkeypatch)
     config_dir = sink.settings.data_path("config")
@@ -117,12 +141,21 @@ def test_sink_rejects_study_config_outside_runtime_roots(tmp_path: Path, monkeyp
         sink.assert_private_config(outside)
 
 
-def test_sink_writes_raw_to_s3_record_to_mongo_and_reference_event(tmp_path: Path, monkeypatch) -> None:
+def test_sink_writes_raw_to_s3_record_to_mongo_and_reference_event(
+    tmp_path: Path, monkeypatch
+) -> None:
+    # #491: AI26 is text-only, so the object-store path only runs when an operator re-enables it
+    # explicitly. The dormant path stays proven here, which is what makes re-enabling it a decision
+    # rather than a rewrite.
+    monkeypatch.setenv("LACLAUGPT_AI26_TEXT_ONLY", "0")
     sink = _sink(tmp_path, monkeypatch)
 
     record = CanonicalRecord(
         source_url="https://example.invalid/post/1?utm_source=test",
-        raw_capture={"payload": {"text": "synthetic raw payload"}, "content_type": "application/json"},
+        raw_capture={
+            "payload": {"text": "synthetic raw payload"},
+            "content_type": "application/json",
+        },
         content={"text": "synthetic"},
     )
     stored = sink.ingest(record.model_dump(mode="json"))
