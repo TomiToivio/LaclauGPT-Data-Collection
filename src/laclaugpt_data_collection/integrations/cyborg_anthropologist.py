@@ -320,8 +320,6 @@ def save_report(report: Report, collection: Any) -> str:
 
 
 def main() -> int:
-    from pymongo import MongoClient
-
     try:
         settings = Settings()
         if (
@@ -345,6 +343,8 @@ def main() -> int:
         elif op == "collection.register_source":
             result = register_feed(Register.model_validate(request), registry_collection(settings))
         elif op == "collection.field_report":
+            from pymongo import MongoClient
+
             db = MongoClient(settings.mongodb_uri, serverSelectionTimeoutMS=2000)[
                 settings.mongodb_database
             ]
