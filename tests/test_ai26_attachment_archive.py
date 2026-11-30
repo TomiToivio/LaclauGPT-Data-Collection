@@ -89,3 +89,40 @@ class ArchiveTests(unittest.TestCase):
         _preserve_ai26_raw_history(incoming, old)
         self.assertEqual(incoming["source"]["raw_metadata"]["ai26_attachment_archive"],
                          {"synthetic-id": {"state": "archived"}})
+
+
+def test_worker_reads_native_capture_without_modifying_text():
+    r = record()
+    r["source"]["platform"] = "bluesky"
+    r["content"]["media_references"] = []
+    r["source"]["raw_metadata"] = {}
+    r["raw_capture"] = {"payload": {"post": {
+        "record": {"text": "Synthetic"},
+        "embed": {"images": [{"fullsize": "https://example.invalid/image.png"}],
+                  "external": {"thumb": "https://example.invalid/preview.png",
+                               "uri": URL, "mimeType": "application/pdf"}},
+    }}}
+    assert candidates(r) == ["https://example.invalid/image.png", URL]
+    assert r["content"]["text"] == "Synthetic text"
+
+
+def test_worker_native_x_video_and_mastodon():
+    r = record()
+    r["source"]["raw_metadata"] = {}
+    r["content"]["media_references"] = [
+        {"kind": "thumbnail", "url": "https://example.invalid/preview.png"}
+    ]
+    r["source"]["platform"] = "x"
+    r["raw_capture"] = {"payload": {"legacy": {"extended_entities": {"media": [
+        {"type": "video", "video_info": {"variants": [
+            {"bitrate": 100, "url": "https://example.invalid/low.mp4"},
+            {"bitrate": 200, "url": "https://example.invalid/high.mp4"},
+        ]}}
+    ]}}}}
+    assert candidates(r) == ["https://example.invalid/high.mp4"]
+    r["source"]["platform"] = "mastodon"
+    r["raw_capture"] = {"payload": {"media_attachments": [
+        {"type": "image", "url": "https://example.invalid/full.png",
+         "preview_url": "https://example.invalid/preview.png"}
+    ]}}
+    assert candidates(r) == ["https://example.invalid/full.png"]

@@ -13,6 +13,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
 
+from .attachments import attachments_for
 from .config import Settings
 from .storage.remote import S3ObjectStore
 
@@ -26,8 +27,21 @@ def candidates(record):
         raise ValueError("Not AI26")
     content = record.get("content") or {}
     urls = []
+    source = record.get("source") or {}
+    platform = source.get("platform", "")
+    payload = (record.get("raw_capture") or {}).get("payload")
+    # API feed responses wrap the actual post; extract only the current item.
+    if isinstance(payload, dict):
+        if platform == "bluesky" and isinstance(payload.get("post"), dict):
+            payload = payload["post"]
+        try:
+            urls.extend(ref.url for ref in attachments_for(platform, payload))
+        except (AttributeError, TypeError, ValueError):
+            # A malformed platform payload must not prevent archival of known refs.
+            pass
     for ref in (content.get("media_references") or []) + (content.get("file_references") or []):
-        if isinstance(ref, dict) and ref.get("url"):
+        if (isinstance(ref, dict) and ref.get("url")
+                and ref.get("kind") not in {"thumbnail", "preview", "quote_image", "quote_video"}):
             urls.append(ref["url"])
     metadata = (record.get("source") or {}).get("raw_metadata") or {}
     for url in metadata.get("external_urls") or []:
@@ -138,6 +152,9 @@ def archive_record(record, collection, objects, *, fetcher, now=None):
             counts["skipped"] += 1
             continue
         entry = {"attachment_id": attachment_id, "source_url": url,
+                 "source_item_url": record.get("source_url"),
+                 "source_item_id": (record.get("source_native_ids") or {}).get("document_id"),
+                 "author": (record.get("source") or {}).get("author"),
                  "collected_at": now.isoformat(), "attempts": attempts + 1,
                  "analysis_state": "deferred"}
         try:
@@ -192,6 +209,8 @@ def main():
             {"content.media_references.url": {"$exists": True}},
             {"content.file_references.url": {"$exists": True}},
             {"source.raw_metadata.external_urls": {"$exists": True}},
+            {"source.platform": {"$in": ["x", "twitter", "bluesky", "mastodon"]},
+             "raw_capture.payload": {"$type": "object"}},
         ]}
         for record in collection.find(query).sort(
                 "source.raw_metadata.ai26_archive_checked_at", 1).limit(args.limit):
