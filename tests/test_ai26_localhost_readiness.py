@@ -116,6 +116,10 @@ def test_blocked_alone_does_not_fail_the_run(monkeypatch, tmp_path, capsys):
     profiles = tmp_path / "profiles.ini"
     profiles.write_text("[Profile0]\nPath=abc.default\n", encoding="utf-8")
     monkeypatch.setattr(module, "PROFILE_PATTERNS", (str(profiles),))
+    # This runs on the laptop as well as in CI, so hide the real Windows profile that the laptop
+    # has: the test is about the exit contract on a machine with nothing to bridge (#494).
+    monkeypatch.setattr(module, "windows_firefox_profiles", list)
+    monkeypatch.setattr(module, "wsl_networking_mode", lambda: "nat")
     manifest = tmp_path / "manifest.json"
     manifest.write_text("{}", encoding="utf-8")
     monkeypatch.setenv("LACLAUGPT_MONGODB_URI", "mongodb://hidden.invalid")
