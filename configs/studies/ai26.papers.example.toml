@@ -1,0 +1,36 @@
+# AI26 scholarly layer — social science, humanities, and technical AI papers.
+#
+# Text only: a paper's evidence is its text plus its identity. The PDF is read, hashed and dropped;
+# `body_sha256` in the record names the bytes that produced the text. No object storage, no Allas.
+#
+# Coverage is recorded per record: `full_text` when an open-access PDF was reachable, otherwise
+# `abstract_only`. An abstract is not the article and the corpus says so.
+
+[[query]]
+name = "ssh_ai_political_economy"
+service = "openalex"
+query = "artificial intelligence political economy labour"
+region = "international"
+kind = "paper"
+year_from = 2025
+max_results = 5
+coverage = "full_text"
+
+[[query]]
+name = "ssh_ai_humanities_culture"
+service = "openalex"
+query = "artificial intelligence culture critique digital humanities"
+region = "international"
+kind = "paper"
+year_from = 2025
+max_results = 5
+coverage = "full_text"
+
+[[query]]
+name = "tech_ai_governance"
+service = "arxiv"
+query = 'all:"AI governance"'
+region = "international"
+kind = "paper"
+max_results = 5
+coverage = "full_text"

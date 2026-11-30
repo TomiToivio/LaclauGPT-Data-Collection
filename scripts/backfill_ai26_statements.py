@@ -19,6 +19,7 @@ Dry run by default: it prints what it would store and writes nothing. ``--apply`
 Re-running is safe: the document id is derived from the canonical URL, so a second run reports
 ``present`` rather than duplicating, and a changed page is reported as ``updated`` with both checksums.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -40,11 +41,15 @@ USER_AGENT = "LaclauGPT-AI26-statement-backfill/1.0 (+research; contact: tomi.to
 TIMEOUT = 45
 
 _META_PATTERNS = {
-    "title": (r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)',
-              r"<title[^>]*>([^<]+)</title>"),
+    "title": (
+        r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)',
+        r"<title[^>]*>([^<]+)</title>",
+    ),
     "site": (r'<meta[^>]+property=["\']og:site_name["\'][^>]+content=["\']([^"\']+)',),
-    "published": (r'<meta[^>]+property=["\']article:published_time["\'][^>]+content=["\']([^"\']+)',
-                  r'<time[^>]+datetime=["\']([^"\']+)'),
+    "published": (
+        r'<meta[^>]+property=["\']article:published_time["\'][^>]+content=["\']([^"\']+)',
+        r'<time[^>]+datetime=["\']([^"\']+)',
+    ),
     "author": (r'<meta[^>]+name=["\']author["\'][^>]+content=["\']([^"\']+)',),
 }
 
@@ -75,7 +80,12 @@ def _fetch(url: str) -> tuple[str, int, str, bytes]:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "*/*"})
     try:
         with urllib.request.urlopen(request, timeout=TIMEOUT) as response:  # noqa: S310 - manifest URLs
-            return response.geturl(), response.status, response.headers.get("Content-Type", ""), response.read()
+            return (
+                response.geturl(),
+                response.status,
+                response.headers.get("Content-Type", ""),
+                response.read(),
+            )
     except urllib.error.HTTPError as exc:
         raise RuntimeError(f"HTTP {exc.code} for {url}") from exc
     except urllib.error.URLError as exc:
@@ -96,8 +106,8 @@ def _meta(html: str) -> dict[str, str]:
 def _pdf_text(body: bytes, path: Path) -> tuple[str, dict[str, Any]]:
     import pymupdf  # imported lazily: HTML statements do not need it
 
-    path.write_bytes(body)
-    document = pymupdf.open(path)
+    # AI26 retains extracted text and page provenance, not PDF binaries.
+    document = pymupdf.open(stream=body, filetype="pdf")
     try:
         pages = [page.get_text() for page in document]
         meta = dict(document.metadata or {})
@@ -112,35 +122,16 @@ def _pdf_text(body: bytes, path: Path) -> tuple[str, dict[str, Any]]:
     return text, {"pages": len(pages), "page_map": page_map, "pdf_metadata": meta}
 
 
-def manual_fetch(path: Path) -> dict[str, Any]:
-    """A statement the owner copied by hand, because the site refuses automated requests.
-
-    The record is honest about it: method `manual-copy`, no HTTP status, and the digest is of the
-    pasted bytes so a reader can tell the copy apart from a fetch of the same page.
-    """
-    raw = path.read_bytes()
-    text = raw.decode("utf-8", errors="replace")
-    return {
-        "final_url": "",
-        "http_status": 0,
-        "content_type": "text/plain",
-        "text": text,
-        "sha256": hashlib.sha256(raw).hexdigest(),
-        "bytes": len(raw),
-        "is_pdf": False,
-        "page_meta": {"title": "", "author": "", "published": "", "site": ""},
-        "extra": {},
-        "manual_copy": str(path.name),
-    }
-
-
 def extract(url: str, workdir: Path) -> dict[str, Any]:
     """Fetch one target and return the text plus everything a reader needs to check it."""
     final_url, status, content_type, body = _fetch(url)
     is_pdf = "pdf" in content_type.casefold() or urlparse(final_url).path.lower().endswith(".pdf")
     if is_pdf:
         text, extra = _pdf_text(body, workdir / (document_id(url).replace(":", "_") + ".pdf"))
-        meta = {"title": extra.get("pdf_metadata", {}).get("title") or "", "author": extra.get("pdf_metadata", {}).get("author") or ""}
+        meta = {
+            "title": extra.get("pdf_metadata", {}).get("title") or "",
+            "author": extra.get("pdf_metadata", {}).get("author") or "",
+        }
     else:
         html = body.decode("utf-8", "replace")
         from laclaugpt_data_collection.rss_body_enrichment import extract_body_text
@@ -159,6 +150,56 @@ def extract(url: str, workdir: Path) -> dict[str, Any]:
     }
 
 
+def extract_file(entry: dict[str, Any], workdir: Path) -> dict[str, Any]:
+    """Read one target the operator supplied as a file instead of fetching a URL.
+
+    A publisher that answers 403 to every automated client is not a reason to drop a statement from
+    the manifest, and it is a reason not to hand-type its text into the corpus. The file is read
+    exactly as written, its checksum travels with the record, and the retrieval method says where the
+    text came from so a reader can tell it apart from a live fetch.
+    """
+    path = Path(str(entry["file"])).expanduser()
+    if not path.is_file():
+        raise FileNotFoundError(f"supplied statement file not found: {path}")
+    raw = path.read_bytes()
+    sha = hashlib.sha256(raw).hexdigest()
+    is_pdf = path.suffix.casefold() == ".pdf" or raw[:4] == b"%PDF"
+    extra: dict[str, Any] = {
+        "retrieval_method": "operator-supplied-file",
+        "file_path": str(path),
+        "file_sha256": sha,
+    }
+    if is_pdf:
+        text, pdf_extra = _pdf_text(
+            raw, workdir / (document_id(entry["url"]).replace(":", "_") + ".pdf")
+        )
+        extra.update(pdf_extra)
+        title = pdf_extra.get("pdf_metadata", {}).get("title") or ""
+        author = pdf_extra.get("pdf_metadata", {}).get("author") or ""
+    else:
+        body = raw.decode("utf-8", "replace")
+        first_heading = next(
+            (line.lstrip("#").strip() for line in body.splitlines() if line.strip()), ""
+        )
+        text, title, author = body.strip(), first_heading, ""
+    return {
+        "final_url": entry["url"],
+        "http_status": None,
+        "content_type": "application/pdf" if is_pdf else "text/markdown",
+        "is_pdf": is_pdf,
+        "text": text.strip(),
+        "page_meta": {
+            "title": entry.get("page_title") or title,
+            "author": entry.get("actor", "") or author,
+            "published": entry.get("page_published", ""),
+            "site": entry.get("site", ""),
+        },
+        "extra": extra,
+        "sha256": sha,
+        "bytes": len(raw),
+    }
+
+
 def build_record(entry: dict[str, Any], fetched: dict[str, Any]) -> Any:
     """A canonical record built directly, not through `normalise`.
 
@@ -174,7 +215,12 @@ def build_record(entry: dict[str, Any], fetched: dict[str, Any]) -> Any:
         RawCaptureSection,
         SourceSection,
     )
+    from laclaugpt_data_collection.realtime import parse_source_time
 
+    published = parse_source_time(fetched["page_meta"].get("published"))
+    arena = entry.get("arena", "")
+    if arena and arena not in {"elites", "parliamentary", "grassroots"}:
+        raise ValueError("invalid AI26 sampling arena")
     url = canonical_url(entry["url"])
     captured = datetime.now(timezone.utc).isoformat(timespec="seconds")
     metadata = {
@@ -183,6 +229,7 @@ def build_record(entry: dict[str, Any], fetched: dict[str, Any]) -> Any:
         "collection_id": "ai26",
         "issue": "508",
         "region": entry.get("region", ""),
+        "arena": arena,
         "actor": entry.get("actor", ""),
         "kind": entry.get("kind", ""),
         "language": entry.get("lang", ""),
@@ -198,9 +245,16 @@ def build_record(entry: dict[str, Any], fetched: dict[str, Any]) -> Any:
         "retrieved_at": captured,
         "body_sha256": fetched["sha256"],
         "bytes": fetched["bytes"],
-        "format": "pdf" if fetched["is_pdf"] else "html",
+        "format": "pdf"
+        if fetched["is_pdf"]
+        else ("markdown" if not fetched["content_type"].startswith("text/html") else "html"),
+        "retrieval_method": fetched["extra"].get("retrieval_method", "manifest-fetch"),
+        # A paper's abstract is not the article. When a caller knows which one it stored, the record
+        # has to say so — otherwise the corpus cannot tell a full text from a summary later.
+        "text_coverage": fetched["extra"].get("text_coverage", ""),
+        "supplied_file": fetched["extra"].get("file_path", ""),
+        "supplied_file_sha256": fetched["extra"].get("file_sha256", ""),
         "note": entry.get("note", ""),
-        "manual_copy": fetched.get("manual_copy", ""),
     }
     if fetched["is_pdf"]:
         metadata["pages"] = fetched["extra"].get("pages", 0)
@@ -218,9 +272,14 @@ def build_record(entry: dict[str, Any], fetched: dict[str, Any]) -> Any:
         ),
         source=SourceSection(
             platform="web",
+            created_at=published.isoformat() if published else None,
+            collected_at=captured,
             author=entry.get("actor", "") or fetched["page_meta"].get("author", ""),
             raw_ref=f"statement+sha256:{fetched['sha256']}",
-            raw_metadata={"site": fetched["page_meta"].get("site", ""), "kind": entry.get("kind", "")},
+            raw_metadata={
+                "site": fetched["page_meta"].get("site", ""),
+                "kind": entry.get("kind", ""),
+            },
         ),
         content=ContentSection(
             text=fetched["text"],
@@ -230,14 +289,21 @@ def build_record(entry: dict[str, Any], fetched: dict[str, Any]) -> Any:
         provenance=[
             CollectionProvenance(
                 collector="laclaugpt-data-collection",
-                method="manual-copy" if fetched.get("manual_copy") else "manifest-fetch",
+                method="manifest-fetch",
                 module="statement-backfill",
                 module_version="1.0",
                 captured_at=captured,
                 visited_url=entry["url"],
                 api_url=fetched["final_url"],
                 input_refs=[entry["url"]],
-                transformations=["http-fetch", "pdf-page-text" if fetched["is_pdf"] else "html-visible-text"],
+                transformations=(
+                    ["operator-file", "pdf-page-text" if fetched["is_pdf"] else "text-as-supplied"]
+                    if fetched["extra"].get("retrieval_method") == "operator-supplied-file"
+                    else [
+                        "http-fetch",
+                        "pdf-page-text" if fetched["is_pdf"] else "html-visible-text",
+                    ]
+                ),
                 metadata=metadata,
             )
         ],
@@ -245,18 +311,18 @@ def build_record(entry: dict[str, Any], fetched: dict[str, Any]) -> Any:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--manifest", required=True, type=Path)
-    parser.add_argument("--apply", action="store_true", help="write to the record store (default: dry run)")
-    parser.add_argument("--only", action="append", default=[], help="ingest only these manifest ids")
+    parser.add_argument(
+        "--apply", action="store_true", help="write to the record store (default: dry run)"
+    )
+    parser.add_argument(
+        "--only", action="append", default=[], help="ingest only these manifest ids"
+    )
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--workdir", type=Path, default=None, help="where fetched PDFs are kept")
-    parser.add_argument(
-        "--manual-text",
-        type=Path,
-        default=None,
-        help="directory of <id>.txt files copied by hand, used instead of fetching that id",
-    )
     args = parser.parse_args(argv)
 
     manifest = tomllib.loads(args.manifest.read_text(encoding="utf-8"))
@@ -278,18 +344,21 @@ def main(argv: list[str] | None = None) -> int:
         from laclaugpt_data_collection.config import Settings
         from laclaugpt_data_collection.factory import build_record_store
 
-        store = build_record_store(Settings())
+        settings = Settings()
+        if settings.project_id != "ai26" or not settings.mongodb_uri or not settings.ai26_text_only:
+            parser.error("AI26 text-only shared MongoDB configuration required")
+        store = build_record_store(settings)
 
     results: list[dict[str, Any]] = []
     exit_code = 0
     for entry in entries:
         record = {"id": entry["id"], "url": entry["url"], "region": entry.get("region", "")}
         try:
-            manual = args.manual_text / f"{entry['id']}.txt" if args.manual_text else None
-            if manual is not None and manual.is_file():
-                fetched = manual_fetch(manual)
-            else:
-                fetched = extract(entry["url"], workdir)
+            fetched = (
+                extract_file(entry, workdir)
+                if entry.get("file")
+                else extract(entry["url"], workdir)
+            )
             if not fetched["text"].strip():
                 raise RuntimeError("empty text after extraction")
             record.update(
@@ -305,7 +374,9 @@ def main(argv: list[str] | None = None) -> int:
                 # A file-backed store takes raw dicts + a ref, the shared Mongo store takes the
                 # canonical model; both answer "did this insert anything new".
                 if hasattr(store, "upsert_post"):
-                    inserted = store.upsert_post(stored.model_dump(mode="json"), stored.raw_ref or "")
+                    inserted = store.upsert_post(
+                        stored.model_dump(mode="json"), stored.raw_ref or ""
+                    )
                 else:
                     inserted = store.upsert(stored)
                 record["status"] = "inserted" if inserted else "present"

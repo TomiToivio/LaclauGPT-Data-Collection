@@ -25,12 +25,15 @@
 
   const DEFAULT_BACKEND_URL = "http://127.0.0.1:8765";
   let backendUrl = DEFAULT_BACKEND_URL;
+  let captureFileFallbackEnabled = false;
+  const MAX_FALLBACK_BYTES = 8 * 1024 * 1024;
   let inlineMediaEnabled = false;
   let inlineMediaMaxBytes = 64 * 1024 * 1024;
-  browser.storage.local.get({ backend_url: DEFAULT_BACKEND_URL })
+  browser.storage.local.get({ backend_url: DEFAULT_BACKEND_URL, capture_file_fallback: false })
     .then(item => {
       const stored = (item.backend_url || "").toString().trim();
       backendUrl = stored.startsWith("http") ? stored : DEFAULT_BACKEND_URL;
+      captureFileFallbackEnabled = item.capture_file_fallback === true;
       return refreshMediaConfig();
     })
     .catch(() => {});
@@ -59,23 +62,71 @@
     }
   }
 
-  async function postToBackend(payload) {
-    try {
-      const response = await fetch(`${backendUrl}/capture`, {
-        method: "POST",
-        credentials: "omit",
-        headers: {
-          "Accept": "application/json",
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
-      });
-      if (!response.ok) {
-        console.warn(`[laclaugpt-collector] backend ${backendUrl} returned ${response.status}`);
-      }
-    } catch (error) {
-      console.warn(`[laclaugpt-collector] backend unreachable at ${backendUrl}`, error);
+  // Opt-in only: raw response files can contain personal data before server-side redaction.
+  async function fileDropCapture(payload) {
+    if (!captureFileFallbackEnabled) return;
+    const serialized = JSON.stringify(payload);
+    if (new TextEncoder().encode(serialized).length > MAX_FALLBACK_BYTES) {
+      console.warn("[laclaugpt-collector] fallback payload exceeds 8 MiB");
+      return;
     }
+    const filename = `ai26-captures/${new Date().toISOString().replace(/[:.]/g, "-")}-${Math.random().toString(36).slice(2)}.json`;
+    const objectUrl = URL.createObjectURL(new Blob([serialized], {type: "application/json"}));
+    try {
+      await browser.downloads.download({
+        url: objectUrl, filename, saveAs: false, conflictAction: "uniquify",
+      });
+      console.warn("[laclaugpt-collector] capture saved to local fallback:", filename);
+    } catch (error) {
+      console.error("[laclaugpt-collector] file-drop failed", error);
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(objectUrl), 120000);
+    }
+  }
+
+  async function postToBackend(payload) {
+    // When AI26 fallback is enabled, probe both known loopback ports; never
+    // submit AI26 records to a Brazil26 server merely because it answers.
+    const candidates = captureFileFallbackEnabled
+      ? [...new Set([backendUrl, "http://127.0.0.1:8765", "http://127.0.0.1:8766"])]
+      : [backendUrl];
+    for (const candidate of candidates) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3500);
+      try {
+        if (captureFileFallbackEnabled) {
+          const status = await fetch(`${candidate}/status`, {
+            credentials: "omit", signal: controller.signal,
+          });
+          if (!status.ok || (await status.json()).study !== "ai26") continue;
+        }
+        const response = await fetch(`${candidate}/capture`, {
+          method: "POST",
+          credentials: "omit",
+          headers: {"Accept": "application/json", "Content-Type": "application/json"},
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        if (response.ok) {
+          backendUrl = candidate;
+          if (captureFileFallbackEnabled && browser.browserAction) {
+            void browser.browserAction.setBadgeText({text: "AI"});
+            void browser.browserAction.setBadgeBackgroundColor({color: "#008344"});
+          }
+          return;
+        }
+        console.warn(`[laclaugpt-collector] backend ${candidate} returned ${response.status}`);
+      } catch (error) {
+        console.warn(`[laclaugpt-collector] backend unreachable at ${candidate}`, error);
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    if (captureFileFallbackEnabled && browser.browserAction) {
+      void browser.browserAction.setBadgeText({text: "!"});
+      void browser.browserAction.setBadgeBackgroundColor({color: "#b42318"});
+    }
+    await fileDropCapture(payload);
   }
 
   async function refreshMediaConfig() {

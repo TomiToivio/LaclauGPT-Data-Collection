@@ -243,13 +243,26 @@ Install entries using your local absolute checkout path; keep the real path only
 17 * * * * cd <absolute-repo-path> && bash scripts/run_ai26_localhost_collect.sh >> data/logs/ai26-collect.log 2>&1
 ```
 
-Two entries, not three: AI26 is text-only until media collection is reauthorized (#502). The media
-cron that older installations carry is removed by `scripts/install_cron_ai26.sh`, which rewrites the
-whole marked block, and a text-only no-op launcher would not have satisfied that criterion anyway.
+The installer now configures only sync and collect. It removes the previously scheduled media job on reinstall; AI26 remains text-first until multimodal collection is explicitly reauthorized (#502).
 
 Do not put secrets directly in crontab. The wrappers load the ignored `data/config/ai26-localhost.env` file.
 
 Firefox itself is manual and must not be added to cron.
+
+### Optional Windows/WSL file-drop recovery (#494)
+
+The Firefox extension normally posts to the local backend. To opt in to file-drop recovery when Windows-to-WSL loopback fails, set `browser.storage.local.set({capture_file_fallback: true})` from the extension's background console and reload the extension. The extension probes AI26-only backends on the two documented loopback ports before using the fallback. It saves failed text payloads to `Downloads/ai26-captures/`.
+
+**Privacy:** fallback is disabled by default; local raw API payloads can contain personal information before server redaction. Secure the local downloads directory, disable cloud backup/sync of it and do not publish these files. The fallback does not authorize multimodal collection.
+
+Start a watcher on WSL with the real operator-configured path (never commit a personal absolute path):
+
+```sh
+python scripts/ai26_capture_watch.py --inbox "<shared-windows-downloads>/ai26-captures" --backend http://127.0.0.1:8765
+```
+
+Delivered files move to `processed/`. Temporary failures move to `failed/` and are retried automatically after a cooldown; malformed payloads move to `invalid/`. Run the watcher under an operator-managed service for persistence. Disable the extension fallback using `browser.storage.local.set({capture_file_fallback: false})`.
+
 
 After installing the crontab, verify the placeholder was replaced locally:
 

@@ -7,13 +7,14 @@ silent: the add-on sees a dead port and the study sees an empty day. The add-on 
 the payload as a file into `Downloads/ai26-captures/`, which both sides can see, and this watcher
 delivers those files to the same `/capture` endpoint the add-on would have used.
 
-One file is one capture. Files move to `processed/` when the backend accepted them and to `failed/`
-when it did not, so nothing is lost and nothing is retried forever.
+One file is one capture. Successful deliveries move to `processed/`, temporary errors to
+`failed/` for automatic retries, and malformed captures to `invalid/`.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import sys
 import time
@@ -21,7 +22,6 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-DEFAULT_INBOX = Path("/mnt/c/Users/totoivio/Downloads/ai26-captures")
 DEFAULT_BACKEND = "http://127.0.0.1:8765"
 
 
@@ -48,18 +48,28 @@ def deliver(path: Path, backend: str, timeout: float = 20.0) -> tuple[bool, str]
         return False, str(exc)[:200]
 
 
-def sweep(inbox: Path, backend: str, keep: bool = False) -> dict[str, int]:
+def sweep(inbox: Path, backend: str, keep: bool = False, retry_delay: float = 30.0) -> dict[str, int]:
+    """Deliver fresh captures and retry transient failures after a cooldown."""
     counts = {"delivered": 0, "failed": 0, "ignored": 0}
-    for path in sorted(inbox.glob("*.json")):
+    failed_dir = inbox / "failed"
+    candidates = [(path, False) for path in sorted(inbox.glob("*.json"))]
+    if failed_dir.is_dir():
+        candidates.extend((path, True) for path in sorted(failed_dir.glob("*.json")))
+    for path, is_retry in candidates:
         if path.name.startswith("."):
             counts["ignored"] += 1
             continue
+        if is_retry and time.time() - path.stat().st_mtime < retry_delay:
+            continue
         ok, detail = deliver(path, backend)
-        folder = inbox / ("processed" if ok else "failed")
+        invalid = detail.startswith(("unreadable:", "not a capture payload"))
+        folder = inbox / ("processed" if ok else "invalid" if invalid else "failed")
         folder.mkdir(parents=True, exist_ok=True)
         target = folder / path.name
         try:
-            if keep:
+            if target == path:
+                os.utime(path, None)
+            elif keep and not is_retry:
                 shutil.copy2(path, target)
                 if ok:
                     path.unlink()
@@ -75,7 +85,7 @@ def sweep(inbox: Path, backend: str, keep: bool = False) -> dict[str, int]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--inbox", type=Path, default=DEFAULT_INBOX)
+    parser.add_argument("--inbox", type=Path, required=True, help="operator-configured capture download directory")
     parser.add_argument("--backend", default=DEFAULT_BACKEND)
     parser.add_argument("--interval", type=float, default=5.0, help="seconds between sweeps; 0 = once")
     parser.add_argument("--keep", action="store_true", help="copy instead of moving (debugging)")

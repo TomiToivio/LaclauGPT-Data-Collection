@@ -78,9 +78,8 @@ def test_a_capture_survives_a_dead_backend_and_can_be_retried(tmp_path: Path) ->
     assert (inbox / "failed" / "capture.json").is_file()
 
     server, backend = _server()
-    retry = inbox / "failed" / "capture.json"
-    retry.replace(dropped)
-    counts = sweep(inbox, backend)
+    counts = sweep(inbox, backend, retry_delay=0)
+    assert not (inbox / "failed" / "capture.json").exists(), "successful retry must clear backlog"
     server.shutdown()
     assert counts["delivered"] == 1
     assert len(_Capture.received) >= 1
