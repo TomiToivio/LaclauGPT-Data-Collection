@@ -209,9 +209,10 @@ def fetch_html_page(
                 if requested in seen or not host_validator(requested):
                     return None
                 seen.add(requested)
-                response = client.get(requested)
+                response = client.send(client.build_request("GET", requested), stream=True)
                 location = response.headers.get("location")
                 if response.status_code in {301, 302, 303, 307, 308} and location:
+                    response.close()
                     requested = urljoin(requested, location)
                     current = canonicalize_source_url(requested)
                     continue
@@ -220,7 +221,12 @@ def fetch_html_page(
                 content_type = response.headers.get("content-type", "").split(";", 1)[0].lower()
                 if "html" not in content_type:
                     return None
-                body = response.content[: max_bytes + 1]
+                collected = bytearray()
+                for chunk in response.iter_bytes():
+                    collected.extend(chunk)
+                    if len(collected) > max_bytes:
+                        return None
+                body = bytes(collected)
                 if len(body) > max_bytes:
                     return None
                 decoded, _details = _decode_text_body(body, _declared_charset(response), max_bytes=max_bytes)
@@ -240,6 +246,7 @@ def fetch_web_child(
     max_bytes: int = 5_000_000,
     transport: httpx.BaseTransport | None = None,
     host_validator: Callable[[str], bool] = _public_host,
+    text_only: bool = False,
 ) -> WebFetchOutcome:
     """Fetch one public HTTP(S) target and map it to a canonical WEB child record."""
     current = canonicalize_source_url(url)
@@ -271,11 +278,12 @@ def fetch_web_child(
                 seen.add(requested)
                 if not host_validator(requested):
                     return WebFetchOutcome(current, None, "unsafe_or_unresolvable_host")
-                response = client.get(requested)
+                response = client.send(client.build_request("GET", requested), stream=True) if text_only else client.get(requested)
                 if response.status_code in {301, 302, 303, 307, 308}:
                     location = response.headers.get("location")
                     if not location:
                         return WebFetchOutcome(current, None, "redirect_without_location")
+                    response.close()
                     requested = urljoin(requested, location)
                     current = canonicalize_source_url(requested)
                     continue
@@ -286,7 +294,17 @@ def fetch_web_child(
             content_type = response.headers.get("content-type", "application/octet-stream").split(";", 1)[0].lower()
             if not any(content_type.startswith(value) for value in _ALLOWED_TYPES):
                 return WebFetchOutcome(current, None, f"unsupported_content_type:{content_type}")
-            body = response.content[: max_bytes + 1]
+            if text_only:
+                if not (content_type.startswith("text/") or content_type == "application/xhtml+xml"):
+                    return WebFetchOutcome(current, None, "non_text_response")
+                chunks = bytearray()
+                for chunk in response.iter_bytes():
+                    chunks.extend(chunk)
+                    if len(chunks) > max_bytes:
+                        return WebFetchOutcome(current, None, "response_too_large")
+                body = bytes(chunks)
+            else:
+                body = response.content[: max_bytes + 1]
             if len(body) > max_bytes:
                 return WebFetchOutcome(current, None, "response_too_large")
     except httpx.HTTPStatusError as exc:
@@ -299,6 +317,7 @@ def fetch_web_child(
     text = ""
     title = None
     published_at = None
+    author = ""
     media: list[MediaReference] = []
     diagnostics: dict[str, str | int | float] = {"byte_length": len(body), "replacement_count": 0}
     if content_type == "application/pdf":
@@ -311,7 +330,15 @@ def fetch_web_child(
         if "html" in content_type:
             title = _title(decoded)
             published_at = _published(decoded)
-            text = _html_text(decoded)[:200_000]
+            if text_only:
+                from .extraction.html import extract_visible_text
+
+                text = extract_visible_text(decoded).text[:200_000]
+                match = re.search(r'<meta[^>]+(?:name|property)=["\'](?:author|article:author)["\'][^>]+content=["\']([^"\']+)', decoded, re.I)
+                if match:
+                    author = unescape(match.group(1)).strip()[:500]
+            else:
+                text = _html_text(decoded)[:200_000]
         else:
             text = decoded[:200_000]
 
@@ -319,6 +346,7 @@ def fetch_web_child(
     source = SourceSection(
         platform="web",
         source_type="WEB",
+        author=author,
         created_at=published_at,
         collected_at=fetched_at,
         collector="external-link-fetcher",

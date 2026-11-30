@@ -4,6 +4,8 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
+import httpx
+
 from ..models import CollectionProvenance, NormalizedRecord
 from .base import CollectionResult
 
@@ -15,6 +17,7 @@ class RSSCollector:
         *,
         max_items_per_feed: int = 100,
         source_name: str = "",
+        safe_agent_feed: bool = False,
     ) -> None:
         self.feed_urls = feed_urls
         self.max_items_per_feed = max_items_per_feed
@@ -22,6 +25,7 @@ class RSSCollector:
         # collection runner are aggregated anonymously, so without this a
         # zero-item feed is indistinguishable from any other source.
         self.source_name = source_name
+        self.safe_agent_feed = safe_agent_feed
 
     def collect(self) -> CollectionResult:
         try:
@@ -34,8 +38,13 @@ class RSSCollector:
             result.requests_seen += 1
             label = f"{self.source_name}: " if self.source_name else ""
             try:
-                parsed = feedparser.parse(feed_url)
-            except OSError as exc:
+                if self.safe_agent_feed:
+                    from ..integrations.agent_feed import fetch_feed_bytes
+
+                    parsed = feedparser.parse(fetch_feed_bytes(feed_url))
+                else:
+                    parsed = feedparser.parse(feed_url)
+            except (OSError, ValueError, httpx.HTTPError) as exc:
                 result.warnings.append(f"{label}feed transport failure ({type(exc).__name__})")
                 continue
             status = getattr(parsed, "status", None)
