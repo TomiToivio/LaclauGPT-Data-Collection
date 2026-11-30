@@ -1,0 +1,407 @@
+[
+  {
+    "region": "Finland",
+    "attribution": "Vasemmistoliitto parliamentary group, 2026-08-27:",
+    "title": "Työelämälle uusi suunta tekoälyn aikakaudella",
+    "url": "https://vasemmisto.fi/vasemmistoliiton-eduskuntaryhma-tyoelamalle-uusi-suunta-tekoalyn-aikakaudella/",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Finland",
+    "attribution": "Jessi Jokelainen, 2026-01-07:",
+    "title": "Tekoälymurros tulee vaatimaan siirtymän perustuloon",
+    "url": "https://vasemmisto.fi/jessi-jokelainen-tekoalymurros-tulee-vaatimaan-siirtyman-perustuloon/",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Finland",
+    "attribution": "Jessi Jokelainen, 2026-03-23:",
+    "title": "Vasemmistolaisella politiikalla tekoälyn hyödyt kaikkien käyttöön",
+    "url": "https://vasemmisto.fi/jessi-jokelainen-vasemmistolaisella-politiikalla-tekoalyn-hyodyt-kaikkien-kayttoon/",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Finland",
+    "attribution": "Vasemmistoliitto:",
+    "title": "Tavoiteohjelma",
+    "url": "https://vasemmisto.fi/ohjelmat/tavoiteohjelma/",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": "— AI, public models, computing infrastructure, social ownership (record version/date)."
+  },
+  {
+    "region": "Finland",
+    "attribution": "Vasemmistoliitto:",
+    "title": "Työryhmät 2026–2028",
+    "url": "https://vasemmisto.fi/artikkelit/tyoryhmat/",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": "— AI working group mandate; context source."
+  },
+  {
+    "region": "Finland",
+    "attribution": "SDP:",
+    "title": "Puoluehallituksen esitys poliittiseksi ohjelmaksi 2026",
+    "url": "https://www.sdp.fi/app/uploads/sites/2/2026/04/puoluehallituksen-esitys-poliittiseksi-ohjelmaksi-2026.pdf",
+    "arena": "parliamentary",
+    "kind": "pdf",
+    "note": "— label as proposal; discover separately any final adopted version."
+  },
+  {
+    "region": "Finland",
+    "attribution": "SAK, 2026-01-26:",
+    "title": "Tekoälyä hyödynnetään vielä vähän työntekijäammateissa",
+    "url": "https://www.sak.fi/ajankohtaista/uutiset/sakn-jasenpaneeli-tekoalya-hyodynnetaan-viela-vahan-tyontekijaammateissa/",
+    "arena": "grassroots",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Finland",
+    "attribution": "Pia Lohikoski / KU, 2026-03-19:",
+    "title": "Syväväärennökset suututtavat",
+    "url": "https://www.ku.fi/artikkeli/5446006-syvavaarennokset-suututtavat-verkko-tayttyy-jo-tekijanoikeuksia-ja-jopa-ihmisarvoa-loukkaavista-sisalloista",
+    "arena": "elites",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Finland",
+    "attribution": "Veikka Lahtinen / KU, 2026-06-11:",
+    "title": "Vasemmistolaisten tekoälykritiikki kuulostaa tekoälyn kirjoittamalta",
+    "url": "https://www.ku.fi/artikkeli/5446312-vasemmistolaisten-tekoalykritiikki-kuulostaa-tekoalyn-kirjoittamalta",
+    "arena": "elites",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Finland",
+    "attribution": "STTK, 2026-06-26:",
+    "title": "Tekoälyllä ei voi korvata osaavaa henkilöstöä riskeeraamatta kansalaisten oikeusturvaa",
+    "url": "https://www.sttk.fi/2026/06/26/tekoalylla-ei-voi-korvata-osaavaa-henkilostoa-riskeeraamatta-kansalaisten-oikeusturvaa/",
+    "arena": "grassroots",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Finland",
+    "attribution": "STTK, 2026-09-24:",
+    "title": "Vastuullinen tekoälyn kehittäminen ja käyttö",
+    "url": "https://www.sttk.fi/2026/09/24/vastuullinen-tekoalyn-kehittaminen-ja-kaytto/",
+    "arena": "grassroots",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Finland",
+    "attribution": "Johannes Yrttiaho / KU, 2026-10-19:",
+    "title": "Suomessa varauduttava datakeskusyhtiöiden velkakuplan puhkeamiseen",
+    "url": "https://www.ku.fi/artikkeli/5446890-yrttiaho-suomessa-varauduttava-datakeskusyhtioiden-velkakuplan-puhkeamiseen",
+    "arena": "elites",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Finland",
+    "attribution": "Jessi Jokelainen / KU, 2026-11-13:",
+    "title": "Tekoäly-yhtiöitä on voitava verottaa",
+    "url": "https://www.ku.fi/artikkeli/5447045-tekoaly-yhtioita-on-voitava-verottaa-hyvinvointivaltion-kantokyvyn-turvaamiseksi-esittaa-jessi-jokelainen",
+    "arena": "elites",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Finland",
+    "attribution": "Jessi Jokelainen / KU, 2026-01-07:",
+    "title": "Tekoäly syö työt – nyt pitää puhua perustulosta",
+    "url": "https://www.ku.fi/artikkeli/5445599-tekoaly-syo-tyot-nyt-pitaa-puhua-perustulosta",
+    "arena": "elites",
+    "kind": "article",
+    "note": "— related coverage of earlier statement."
+  },
+  {
+    "region": "Finland",
+    "attribution": "Minja Koskela, 2026-10-13:",
+    "title": "Datakeskusten sääntelylle on laadittava kansallinen strategia",
+    "url": "https://vasemmisto.fi/artikkelit/minja-koskela-datakeskusten-saantelylle-on-laadittava-kansallinen-strategia/",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Finland",
+    "attribution": "Vihreät, 2026-05-24:",
+    "title": "Puolueohjelma 2027–2031",
+    "url": "https://www.vihreat.fi/vihreiden-puolueohjelma-2027-2031/",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Finland",
+    "attribution": "Vihreät, 2026-09-26:",
+    "title": "Ei datakeskuksia hinnalla millä hyvänsä",
+    "url": "https://www.vihreat.fi/ajankohtaista/ei-datakeskuksia-hinnalla-milla-hyvansa-vihreiden-reunaehdot-kestavalle-datakeskusrakentamiselle/",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Finland",
+    "attribution": "Mike Watson / Jacobin, 2026-11-07:",
+    "title": "In Finland, the Left Can Lead on Fair AI Policy",
+    "url": "https://jacobin.com/2026/11/finland-ai-google-data-centers-regulation",
+    "arena": "elites",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Finland",
+    "attribution": "Kulttuurivihkot:",
+    "title": "Tekoäly, ihmiskunnan kohtalo ja aseteknologian kehitys",
+    "url": "https://www.kulttuurivihkot.fi/blogit/kasparhauser/tekoaly-ihmiskunnan-kohtalo-ja-aseteknologian-kehitys/",
+    "arena": "elites",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Europe",
+    "attribution": "Party of the European Left, 2026-03-03:",
+    "title": "AI, Democracy, and the Question of Power",
+    "url": "https://www.european-left.org/ai-democracy-and-the-question-of-power/",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Europe",
+    "attribution": "European Left, 2026:",
+    "title": "Approved congress motions",
+    "url": "https://www.european-left.org/wp-content/uploads/2026/04/APPROVED-MOTIONS-EN-2.pdf",
+    "arena": "parliamentary",
+    "kind": "pdf",
+    "note": "— public digital capacity, workers' power and planned conference."
+  },
+  {
+    "region": "Europe",
+    "attribution": "The Left in the European Parliament, 2026-06-16:",
+    "title": "Don't deregulate AI before the rules even apply",
+    "url": "https://left.eu/dont-deregulate-ai-before-the-rules-even-apply/",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Europe",
+    "attribution": "ETUC, 2026-11-12:",
+    "title": "AI age needs a new social contract",
+    "url": "https://www.etuc.org/en/pressrelease/ai-age-needs-new-social-contract-unions-tell-eu-leaders",
+    "arena": "grassroots",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Europe",
+    "attribution": "Bundestag / Die Linke, June 2026:",
+    "title": "Anträge zur Künstlichen Intelligenz beraten",
+    "url": "https://www.bundestag.de/dokumente/textarchiv/2026/kw24-de-ki-zukunft-1181962",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": "— Donata Vogtschmidt statement, separate speaker attribution."
+  },
+  {
+    "region": "Europe",
+    "attribution": "La France insoumise, 2026-06-13:",
+    "title": "IA et souveraineté technologique",
+    "url": "https://lafranceinsoumise.fr/2026/06/13/ia-les-etats-unis-viennent-de-rappeler-au-monde-que-la-souverainete-technologique-nexiste-pas-sans-maitrise-des-infrastructures/",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Europe",
+    "attribution": "Open Future:",
+    "title": "Public Digital Infrastructure",
+    "url": "https://assembly.openfuture.eu/our-work/public-digital-infrastructure/",
+    "arena": "elites",
+    "kind": "article",
+    "note": "— discover individual linked statements."
+  },
+  {
+    "region": "Europe",
+    "attribution": "Democratic and Ecological Digital Sovereignty Coalition:",
+    "title": "Policy proposal",
+    "url": "https://alameda.institute/wp-content/uploads/2025/04/V5-LUT-digital-sovereignty-policy-design-1.pdf",
+    "arena": "elites",
+    "kind": "pdf",
+    "note": ""
+  },
+  {
+    "region": "USA",
+    "attribution": "Bernie Sanders / Alexandria Ocasio-Cortez, 2026-03-25:",
+    "title": "AI Data Center Moratorium Act announcement",
+    "url": "https://www.sanders.senate.gov/press-releases/news-sanders-ocasio-cortez-announce-ai-data-center-moratorium-act/",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "USA",
+    "attribution": "Sanders and labor leaders, 2026-04-17:",
+    "title": "AI risks for workers",
+    "url": "https://www.sanders.senate.gov/in-the-news/bernie-sanders-labor-leaders-warn-of-ai-risks-for-workers/",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "USA",
+    "attribution": "AFL-CIO, 2026-06-09:",
+    "title": "Resolution 7: We Want Good Jobs Today and Tomorrow",
+    "url": "https://aflcio.org/resolutions/resolution-7-we-want-good-jobs-today-and-tomorrow",
+    "arena": "grassroots",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "USA",
+    "attribution": "Sanders / Greg Casar, 2026-09-03:",
+    "title": "Ban Artificial Superintelligence Act announcement",
+    "url": "https://www.sanders.senate.gov/press-releases/news-sanders-casar-introduce-legislation-to-ban-artificial-superintelligence-and-temporarily-pause-advanced-ai-development/",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "USA",
+    "attribution": "Sanders, 2026-09-15:",
+    "title": "Pro-Human Assembly prepared remarks",
+    "url": "https://www.sanders.senate.gov/press-releases/prepared-remarks-sanders-regulating-ai-is-as-american-as-apple-pie/",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "USA",
+    "attribution": "Sanders, 2026-11-14:",
+    "title": "No more excuses; Democrats must deliver",
+    "url": "https://www.sanders.senate.gov/op-eds/no-more-excuses-democrats-must-deliver/",
+    "arena": "parliamentary",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "USA",
+    "attribution": "Liza Featherstone / Jacobin, Sep 2026:",
+    "title": "Socialists Can Lead in the Fight Against AI Data Centers",
+    "url": "https://jacobin.com/2026/09/data-centers-opposition-socialists-tech",
+    "arena": "elites",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "USA",
+    "attribution": "Leigh Phillips / Jacobin, 2026-09-17:",
+    "title": "AI Hype Is Real. So Is AI Risk",
+    "url": "https://jacobin.com/2026/09/ai-danger-sanders-data-centers",
+    "arena": "elites",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "USA",
+    "attribution": "AI Now Institute, Oct 2026:",
+    "title": "People's AI Assembly",
+    "url": "https://ainowinstitute.org/assembly",
+    "arena": "elites",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "USA",
+    "attribution": "AI Now Institute, Jun 2025:",
+    "title": "Landscape Report",
+    "url": "https://ainowinstitute.org/wp-content/uploads/2025/06/FINAL-20250609_AINowLandscapeReport_Full.pdf",
+    "arena": "elites",
+    "kind": "pdf",
+    "note": ""
+  },
+  {
+    "region": "Intellectual, academic and activist left (cross-regional)",
+    "attribution": "Evgeny Morozov, 2025-12-11:",
+    "title": "Socialism After AI essay",
+    "url": "https://www.theideasletter.org/essay/socialism-after-ai/",
+    "arena": "elites",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Intellectual, academic and activist left (cross-regional)",
+    "attribution": "Evgeny Morozov, 2026-10-05:",
+    "title": "Socialism after AI LSE lecture",
+    "url": "https://www.lse.ac.uk/lse-player/socialism-after-ai",
+    "arena": "elites",
+    "kind": "transcript",
+    "note": "— published text/transcript only, if available; never use audio download."
+  },
+  {
+    "region": "Intellectual, academic and activist left (cross-regional)",
+    "attribution": "Aaron Bastani, 2025-03-10:",
+    "title": "The left needs to abandon its miserable, irrational pessimism",
+    "url": "https://www.theguardian.com/commentisfree/ng-interactive/2025/mar/10/the-left-needs-to-abandon-its-miserable-irrational-pessimism",
+    "arena": "elites",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Intellectual, academic and activist left (cross-regional)",
+    "attribution": "Leigh Phillips, 2025-03-11:",
+    "title": "Where has the left's technological audacity gone?",
+    "url": "https://www.theguardian.com/commentisfree/ng-interactive/2025/mar/11/democrats-liberal-technology-innovation",
+    "arena": "elites",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Intellectual, academic and activist left (cross-regional)",
+    "attribution": "Dan McQuillan, 2026:",
+    "title": "AI, Decomputing and the Interregnum",
+    "url": "https://doi.org/10.5281/zenodo.18908529",
+    "arena": "elites",
+    "kind": "scholarly_document",
+    "note": ""
+  },
+  {
+    "region": "Intellectual, academic and activist left (cross-regional)",
+    "attribution": "Dan McQuillan, 2026-03-08:",
+    "title": "AI is a morbid symptom of the interregnum",
+    "url": "https://danmcquillan.org/",
+    "arena": "elites",
+    "kind": "resolve_permalink",
+    "note": "— resolve individual permalink before ingestion."
+  },
+  {
+    "region": "Intellectual, academic and activist left (cross-regional)",
+    "attribution": "Christian Fuchs, 2026:",
+    "title": "The TOXIC schema: How Nick Land's Dark Enlightenment works",
+    "url": "https://journals.sagepub.com/doi/full/10.1177/07255136261487456",
+    "arena": "elites",
+    "kind": "article",
+    "note": ""
+  },
+  {
+    "region": "Intellectual, academic and activist left (cross-regional)",
+    "attribution": "UK socialist debate:",
+    "title": "Data centres and AI: what the Socialist Party gets right, and what's missing",
+    "url": "https://redmole.org/p/data-centres-and-ai-what-the-socialist",
+    "arena": "grassroots",
+    "kind": "article",
+    "note": ""
+  }
+]
