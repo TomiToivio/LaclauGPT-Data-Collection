@@ -86,7 +86,7 @@ def x_attachments(payload: Mapping[str, Any]) -> list[AttachmentRef]:
 def bluesky_attachments(payload: Mapping[str, Any]) -> list[AttachmentRef]:
     """Bluesky: `embed.images[].fullsize`, `embed.video`, and the media half of a quote-with-media."""
     record = payload.get("record") if isinstance(payload.get("record"), Mapping) else payload
-    embed = (record or {}).get("embed") if isinstance(record, Mapping) else None
+    embed = payload.get("embed") or ((record or {}).get("embed") if isinstance(record, Mapping) else None)
     embeds: list[Mapping[str, Any]] = []
     if isinstance(embed, Mapping):
         embeds.append(embed)
@@ -113,7 +113,8 @@ def bluesky_attachments(payload: Mapping[str, Any]) -> list[AttachmentRef]:
             url = str(video.get("ref", {}).get("$link") or video.get("url") or "")
             if url.startswith("https://"):
                 found.append(AttachmentRef(url=url, mime_hint="video/mp4", kind="video"))
-        for external in _as_list(item.get("external")):
+        for external in ([item["external"]] if isinstance(item.get("external"), Mapping)
+                         else _as_list(item.get("external"))):
             # A link card is metadata; only an explicitly attached PDF is archived.
             if str(external.get("mimeType") or "").casefold() == "application/pdf":
                 url = str(external.get("uri") or "")
