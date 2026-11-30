@@ -208,6 +208,18 @@ class DistributedCaptureSink:
         canonical_data = {
             key: value for key, value in record_data.items() if key in CanonicalRecord.model_fields
         }
+        # #505 briefly wrote the markers outside the canonical metadata map.
+        # Migrate those JSONL envelopes in memory before strict model validation.
+        source = dict(canonical_data.get("source") or {})
+        if "unattributed" in source or "observed_handle" in source:
+            metadata = dict(source.get("raw_metadata") or {})
+            for key in ("unattributed", "observed_handle"):
+                if key in source:
+                    value = source.pop(key)
+                    if source.get("platform") == "x":
+                        metadata.setdefault(key, value)
+            source["raw_metadata"] = metadata
+            canonical_data["source"] = source
         record = CanonicalRecord.model_validate(canonical_data)
         # #322: refuse URL-only placeholders before touching S3, Mongo or Redis.
         has_text = bool((record.content.text or "").strip())
