@@ -252,6 +252,12 @@ def build_record(entry: dict[str, Any], fetched: dict[str, Any]) -> Any:
         # A paper's abstract is not the article. When a caller knows which one it stored, the record
         # has to say so — otherwise the corpus cannot tell a full text from a summary later.
         "text_coverage": fetched["extra"].get("text_coverage", ""),
+        # Which backend produced the text, and what selected it. Empty for the manifest fetcher,
+        # which is this script's own path and needs no such qualifier.
+        "backend": fetched["extra"].get("backend", ""),
+        "backend_version": fetched["extra"].get("backend_version", ""),
+        "seed": fetched["extra"].get("seed", ""),
+        "query": fetched["extra"].get("query", ""),
         "supplied_file": fetched["extra"].get("file_path", ""),
         "supplied_file_sha256": fetched["extra"].get("file_sha256", ""),
         "note": entry.get("note", ""),
