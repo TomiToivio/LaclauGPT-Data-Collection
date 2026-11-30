@@ -29,8 +29,8 @@ from .collectors.platforms import PARSERS, tiktok_extras
 from .config import Settings
 from .media import CaptureTimeMediaHandoff, is_tiktok_media_host
 from .models import CanonicalRecord, CollectionProvenance, MediaReference, NormalizedRecord
-from .publisher_capture import publisher_record, publisher_rows
 from .normalize import normalise
+from .publisher_capture import publisher_record, publisher_rows
 from .store import CollectionStore, utc_stamp
 from .study import StudyConfig, load_config
 from .web_fetch import external_urls_for_record, fetch_web_child

@@ -21,7 +21,8 @@
     "https://aflcio.org/*",
     "https://left.eu/*",
     "https://www.sanders.senate.gov/*",
-    "https://assembly.openfuture.eu/*"
+    "https://assembly.openfuture.eu/*",
+    "https://www.theideasletter.org/*"
   ],
   "background": {
     "scripts": [
