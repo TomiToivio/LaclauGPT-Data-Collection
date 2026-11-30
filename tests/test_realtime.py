@@ -1,8 +1,11 @@
+import pytest
+
 from laclaugpt_data_collection.realtime import (
     RealtimePolicy,
     analysis_eligibility,
     extract_external_urls,
     mark_realtime_metadata,
+    parse_source_time,
     prepare_analysis_candidates,
     web_child_record,
 )
@@ -81,6 +84,26 @@ def test_arenas_share_one_collection_id():
     parliament = mark_realtime_metadata({"source_url": "urn:c"}, collection_id="ai26", arena="parliamentary")
     assert {item["collection_id"] for item in (elites, grass, parliament)} == {"ai26"}
     assert {item["arena"] for item in (elites, grass, parliament)} == {"elites", "grassroots", "parliamentary"}
+
+
+def test_finnish_weekday_stamp_is_parseable() -> None:
+    """VTT's feed stamps "Ma, 09.11.2026 - 09:20"; %a is locale-dependent (#527)."""
+    parsed = parse_source_time("Ma, 09.11.2026 - 09:20")
+    assert parsed is not None
+    assert parsed.isoformat() == "2026-11-09T09:20:00+00:00"
+
+
+@pytest.mark.parametrize(
+    "stamp",
+    ["Ma, 09.11.2026 - 09:20", "Ti, 10.11.2026 - 10:05", "Su, 1.11.2026 - 06:00"],
+)
+def test_every_finnish_weekday_abbreviation_is_stripped(stamp: str) -> None:
+    assert parse_source_time(stamp) is not None
+
+
+def test_an_english_weekday_stamp_is_not_mistaken_for_a_finnish_one() -> None:
+    """Tue and Thu are not Finnish abbreviations; they must keep their existing behaviour."""
+    assert parse_source_time("Tue, 10/20/2026 - 17:23") is not None
 
 
 def test_etui_numeric_publication_date_is_parseable():
