@@ -437,6 +437,7 @@ def _records_for_job(
                     collection_id=collection_id,
                     arena=str(row.get("arena") or ""),
                     fetch_profile=profile,
+                    text_only=True,
                 )
                 if child.record is not None and getattr(child.record.source, "created_at", None):
                     children.append(child.record)
@@ -452,6 +453,7 @@ def _records_for_job(
             collection_id=collection_id,
             arena=str(row.get("arena") or ""),
             fetch_profile=profile,
+            text_only=True,
         )
         if outcome.record is None:
             reason = _web_access_reason(outcome)

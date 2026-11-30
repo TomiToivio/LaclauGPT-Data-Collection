@@ -229,22 +229,27 @@ def fetch_with_curl(
     non-HTML refused. A fallback that reaches further than the primary is a bypass, not a fallback.
     """
     current = canonicalize_source_url(url)
+    if urlsplit(current).scheme not in {"http", "https"}:
+        return None
+    if not host_validator(current):
+        return None
+
+    run = runner or _run_curl
     seen: set[str] = set()
     deadline = time.monotonic() + timeout_seconds
-    run = runner or _run_curl
     for _ in range(5):
-        if (urlsplit(current).scheme not in {"http", "https"}
-                or current in seen or not host_validator(current)):
-            return None
-        seen.add(current)
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             return None
-        # Never use --location: validate each redirect before requesting it.
+        parsed = urlsplit(current)
+        if (parsed.scheme not in {"http", "https"} or parsed.username or parsed.password
+                or current in seen or not host_validator(current)):
+            return None
+        seen.add(current)
+        # Never allow curl to follow an unchecked redirect or read local curlrc.
         command = [
-            "curl", "--disable", "--silent", "--show-error",
-            "--proto", "=http,https", "--max-filesize", str(max_bytes),
-            "--max-time", str(remaining),
+            "curl", "--disable", "--silent", "--show-error", "--proto", "=http,https",
+            "--max-filesize", str(max_bytes), "--max-time", str(remaining),
             "--user-agent", user_agent,
             "--header", "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
             "--write-out", "\n__LACLAUGPT_META__%{http_code}|%{content_type}|%{url_effective}|%{redirect_url}",
@@ -257,22 +262,18 @@ def fetch_with_curl(
         if not isinstance(raw, (bytes, bytearray)) or _CURL_MARKER not in raw:
             return None
         body, meta = bytes(raw).rsplit(_CURL_MARKER, 1)
-        if len(body) > max_bytes:
-            return None
         try:
-            fields = meta.decode("utf-8", "replace").split("|", 3)
-            status = int(fields[0])
-            content_type, final_url = fields[1:3]
-            redirect = fields[3] if len(fields) == 4 else ""
-        except (ValueError, IndexError):
+            status_text, content_type, final_url, *redirect = meta.decode("utf-8", "strict").split("|", 3)
+            status = int(status_text)
+        except (ValueError, UnicodeError):
             return None
-        if not host_validator(final_url):
+        if len(body) > max_bytes or not host_validator(final_url):
             return None
-        if status in {301, 302, 303, 307, 308} and redirect:
-            next_url = urljoin(current, redirect)
-            if urlsplit(current).scheme == "https" and urlsplit(next_url).scheme != "https":
+        if status in {301, 302, 303, 307, 308} and redirect and redirect[0]:
+            target = urljoin(current, redirect[0])
+            if urlsplit(current).scheme == "https" and urlsplit(target).scheme != "https":
                 return None
-            current = next_url
+            current = target
             continue
         if status != 200 or "html" not in content_type.split(";", 1)[0].lower():
             return None
@@ -299,10 +300,10 @@ def fetch_html_page_with_transport(
     page = fetch_html_page(url, **kwargs)  # type: ignore[arg-type]
     if page is not None:
         return page[0], page[1], HTTPX_TRANSPORT
-    curl_options = {k: v for k, v in kwargs.items() if k in {
-        "host_validator", "max_bytes", "timeout_seconds",
-    }}
-    fetched = fetch_with_curl(url, runner=curl_runner, **curl_options)  # type: ignore[arg-type]
+    fetched = fetch_with_curl(url, runner=curl_runner, **{
+        key: value for key, value in kwargs.items()
+        if key in {"host_validator", "max_bytes", "timeout_seconds"}
+    })  # type: ignore[arg-type]
     if fetched is None:
         return None
     return fetched[0], fetched[1], CURL_TRANSPORT
@@ -317,6 +318,7 @@ def fetch_html_page(
     host_validator: Callable[[str], bool] = _public_host,
     fetch_profile: str = "http",
     browser_fetch: Callable[..., object] | None = None,
+    curl_runner: Callable[[list[str], int], bytes] | None = None,
 ) -> tuple[str, str] | None:
     """Fetch a page for *discovery* only: ``(final_url, html)`` or ``None``.
 
@@ -360,10 +362,8 @@ def fetch_html_page(
                     continue
                 if response.status_code == 403 and fetch_profile == "curl":
                     response.close()
-                    return fetch_with_curl(
-                        requested, host_validator=host_validator, max_bytes=max_bytes,
-                        timeout_seconds=timeout_seconds,
-                    )
+                    return fetch_with_curl(current, max_bytes=max_bytes, timeout_seconds=timeout_seconds,
+                                           host_validator=host_validator, runner=curl_runner)
                 if response.status_code >= 400:
                     return None
                 content_type = response.headers.get("content-type", "").split(";", 1)[0].lower()
@@ -402,10 +402,14 @@ def _browser_page(
     """
     from . import browser_fetch as bridge
 
+    if not host_validator(url):
+        return "refused", None
     fetch = browser_fetch or bridge.firefox_fetch
     page = fetch(url, max_bytes=max_bytes, timeout=max(20.0, timeout_seconds))
     error = str(getattr(page, "error", "") or "")
     if error:
+        if any(marker in error.lower() for marker in ("certificate", "sec_error_", "ssl_error_")):
+            return "refused", None
         return "unavailable", None
     status = getattr(page, "status", None)
     if not isinstance(status, int) or status >= 400:
@@ -444,7 +448,7 @@ def _build_child(
     published_at = None
     author = ""
     media: list[MediaReference] = []
-    diagnostics: dict[str, str | int | float] = diagnostics or {
+    diagnostics = diagnostics or {
             "byte_length": len(body), "replacement_count": 0
         }
     if content_type == "application/pdf":
@@ -531,6 +535,7 @@ def fetch_web_child(
     text_only: bool = False,
     fetch_profile: str = "http",
     browser_fetch: Callable[..., object] | None = None,
+    curl_runner: Callable[[list[str], int], bytes] | None = None,
 ) -> WebFetchOutcome:
     """Fetch one public HTTP(S) target and map it to a canonical WEB child record."""
     current = canonicalize_source_url(url)
@@ -624,12 +629,10 @@ def fetch_web_child(
                 return WebFetchOutcome(current, None, "response_too_large")
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 403 and fetch_profile == "curl":
-            fetched = fetch_with_curl(
-                current, host_validator=host_validator, max_bytes=max_bytes,
-                timeout_seconds=timeout_seconds,
-            )
-            if fetched is not None:
-                final_url, html = fetched
+            page = fetch_with_curl(current, max_bytes=max_bytes, timeout_seconds=timeout_seconds,
+                                   host_validator=host_validator, runner=curl_runner)
+            if page is not None:
+                final_url, html = page
                 return _build_child(
                     current=final_url, original=original, parent=parent,
                     body=html.encode("utf-8"), content_type="text/html", encoding="utf-8",
