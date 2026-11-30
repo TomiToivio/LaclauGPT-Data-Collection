@@ -14,7 +14,6 @@ from types import SimpleNamespace
 import pytest
 
 from laclaugpt_data_collection.models import CanonicalRecord
-
 from scripts.backfill_ai26_publication_time import repair_one
 
 
