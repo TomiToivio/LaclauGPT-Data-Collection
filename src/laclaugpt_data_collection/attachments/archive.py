@@ -90,6 +90,11 @@ def safe_object_key(
     return f"{head}/{sha256[:2]}/{sha256}.{safe_ext}"
 
 
+#: The one value this package writes. A second spelling ("deferred") would let a downstream
+#: consumer that filters on "not_analysed" silently treat an archived file as already processed.
+ANALYSIS_STATE = "not_analysed"
+
+
 @dataclass(slots=True)
 class FetchedFile:
     path: str
@@ -122,7 +127,7 @@ class AttachmentRecord:
     attempts: int = 0
     last_error: str = ""
     deduplicated: bool = False
-    analysis_state: str = "not_analysed"
+    analysis_state: str = ANALYSIS_STATE
 
     def to_document(self) -> dict[str, Any]:
         return {
