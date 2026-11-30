@@ -69,6 +69,11 @@ _SITE_DATE_FORMATS: tuple[str, ...] = (
     # up and hands to this parser (#362). The month is spelled, so day-first and
     # month-first cannot be confused; ``%d`` accepts both "05" and "5".
     "%d %B %Y",
+    # "October 14, 2026" -- month-first with a comma, which US publishers and podcast hosts
+    # (buzzsprout) emit. Safe beside "%d %B %Y": the position of the number and the comma make
+    # the two unambiguous, and a stamp that matched neither before was being stored as "no date".
+    "%B %d, %Y",
+    "%b %d, %Y",
     # "09.11.2026 - 09:20" -- VTT's Finnish feed prefixes the dotted stamp with a Finnish
     # weekday ("Ma, 09.11.2026 - 09:20", issue #527); the weekday is stripped before this
     # list is tried, so only the remainder needs a format here.
@@ -114,6 +119,15 @@ def parse_source_time(value: object) -> datetime | None:
         text = str(value).strip()
         if not text:
             return None
+        if text.isdigit() and 10 <= len(text) <= 16:
+            # Epoch seconds or milliseconds from an API that hands over a bare integer
+            # (lmsys.org's blog feed emits milliseconds). The length bound is what keeps a year
+            # ("2026") or a numeric id from being read as a time.
+            seconds = int(text) / (1000 if len(text) >= 13 else 1)
+            try:
+                return datetime.fromtimestamp(seconds, UTC)
+            except (ValueError, OSError, OverflowError):
+                return None
         iso_text = text[:-1] + "+00:00" if text.endswith("Z") else text
         try:
             dt = datetime.fromisoformat(iso_text)

@@ -237,7 +237,7 @@ def fetch_with_curl(
     run = runner or _run_curl
     seen: set[str] = set()
     deadline = time.monotonic() + timeout_seconds
-    for _ in range(6):
+    for _ in range(5):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             return None
@@ -279,6 +279,9 @@ def fetch_with_curl(
             return None
         decoded, _details = _decode_text_body(body, "utf-8", max_bytes=max_bytes)
         if decoded is None:
+            return None
+        if re.search(r"just a moment|access denied|verify you are human|attention required",
+                     _title(decoded) or "", re.I):
             return None
         return canonicalize_source_url(final_url), decoded
     return None
@@ -359,7 +362,7 @@ def fetch_html_page(
                     continue
                 if response.status_code == 403 and fetch_profile == "curl":
                     response.close()
-                    return fetch_with_curl(requested, max_bytes=max_bytes, timeout_seconds=timeout_seconds,
+                    return fetch_with_curl(current, max_bytes=max_bytes, timeout_seconds=timeout_seconds,
                                            host_validator=host_validator, runner=curl_runner)
                 if response.status_code >= 400:
                     return None
@@ -626,7 +629,7 @@ def fetch_web_child(
                 return WebFetchOutcome(current, None, "response_too_large")
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 403 and fetch_profile == "curl":
-            page = fetch_with_curl(requested, max_bytes=max_bytes, timeout_seconds=timeout_seconds,
+            page = fetch_with_curl(current, max_bytes=max_bytes, timeout_seconds=timeout_seconds,
                                    host_validator=host_validator, runner=curl_runner)
             if page is not None:
                 final_url, html = page
