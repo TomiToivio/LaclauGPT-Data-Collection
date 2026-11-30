@@ -237,10 +237,13 @@ def run_backend(
     port: int,
     sync_interval: float,
 ) -> int:
-    if host not in _LOOPBACK:
-        raise ValueError("AI26 browser backend must bind to localhost/loopback")
-    study = _ensure_ai26_study(study_config)
     settings = _text_browser_settings()
+    if host not in _LOOPBACK and not settings.browser_allow_bridge:
+        raise ValueError(
+            "AI26 browser backend must bind to localhost/loopback "
+            "(set LACLAUGPT_BROWSER_ALLOW_BRIDGE=1 only to bridge a WSL2 guest to a Windows browser)"
+        )
+    study = _ensure_ai26_study(study_config)
     # #378: a host with no MongoDB/S3 credentials still has to be able to capture. Brazil26's
     # backend already degrades to local-only; AI26 used to construct the distributed sink
     # unconditionally and crashed at startup, which is why the Firefox path could not be
@@ -278,6 +281,7 @@ def run_backend(
         machine=settings.machine,
         capture_media_inline=getattr(settings, "capture_media_inline", False),
         capture_media_max_bytes=getattr(settings, "capture_media_max_bytes", 64 * 1024 * 1024),
+        allow_bridge=getattr(settings, "browser_allow_bridge", False),
     )
     # #378: /status reports what the mirror has done (or the error that stops it), so a host whose
     # captures never reach the shared plane cannot look healthy just because they are being written

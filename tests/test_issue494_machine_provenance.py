@@ -85,10 +85,21 @@ def test_the_store_stamps_a_missing_host() -> None:
     assert payload["provenance"][0]["metadata"]["machine"] == "linux-server"
 
 
-def test_an_existing_host_is_never_overwritten() -> None:
+def test_a_disagreeing_label_is_kept_beside_the_authoritative_one() -> None:
+    """#503: the runtime setting wins, the writer's claim survives as machine_reported."""
     store, collection = _store("linux-server")
-    payload = _payload(store, collection, _record(machine="laptop"))
-    assert payload["provenance"][0]["metadata"]["machine"] == "laptop"
+    payload = _payload(store, collection, _record(machine="custom"))
+    metadata = payload["provenance"][0]["metadata"]
+    assert metadata["machine"] == "linux-server"
+    assert metadata["machine_reported"] == "custom"
+
+
+def test_an_agreeing_label_does_not_grow_a_second_field() -> None:
+    store, collection = _store("linux-server")
+    payload = _payload(store, collection, _record(machine="linux-server"))
+    metadata = payload["provenance"][0]["metadata"]
+    assert metadata["machine"] == "linux-server"
+    assert "machine_reported" not in metadata
 
 
 def test_a_store_without_a_machine_leaves_the_record_alone() -> None:

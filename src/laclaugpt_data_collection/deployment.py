@@ -53,11 +53,11 @@ def apply_profile(settings: Settings, profile: DeploymentProfile) -> Settings:
 def validate_profile(settings: Settings) -> list[str]:
     """Return validation warnings/errors without contacting external services."""
     problems: list[str] = []
-    if settings.browser == "firefox-local" and settings.browser_host not in {
-        "127.0.0.1",
-        "localhost",
-        "::1",
-    }:
+    if (
+        settings.browser == "firefox-local"
+        and not settings.browser_allow_bridge
+        and settings.browser_host not in {"127.0.0.1", "localhost", "::1"}
+    ):
         problems.append("firefox-local browser capture must bind to localhost")
     if settings.record_backend == "mongodb" and not settings.mongodb_uri:
         problems.append("distributed records require a MongoDB URI")

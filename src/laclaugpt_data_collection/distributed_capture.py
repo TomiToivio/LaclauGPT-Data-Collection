@@ -72,7 +72,9 @@ def stamp_machine(metadata: dict[str, Any], machine: str) -> None:
     """
     recorded = metadata.get("machine")
     if recorded and recorded != machine:
-        metadata.setdefault("machine_as_recorded", recorded)
+        # One name for this evidence across the writers: the storage adapter keeps the same
+        # `machine_reported` key, so an audit reads one field and not two.
+        metadata.setdefault("machine_reported", recorded)
     metadata["machine"] = machine
 
 

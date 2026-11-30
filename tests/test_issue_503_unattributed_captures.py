@@ -65,14 +65,14 @@ def test_the_runtime_machine_label_wins_and_the_old_one_is_kept() -> None:
     metadata = {"machine": "laptop", "project_id": "ai26"}
     stamp_machine(metadata, "custom")
     assert metadata["machine"] == "custom"
-    assert metadata["machine_as_recorded"] == "laptop"
+    assert metadata["machine_reported"] == "laptop"
 
 
 def test_a_matching_machine_label_records_no_discrepancy() -> None:
     metadata = {"machine": "custom"}
     stamp_machine(metadata, "custom")
     assert metadata["machine"] == "custom"
-    assert "machine_as_recorded" not in metadata
+    assert "machine_reported" not in metadata
 
 
 def test_stamping_a_record_that_never_had_a_label_is_plain() -> None:

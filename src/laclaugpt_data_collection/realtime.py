@@ -207,9 +207,7 @@ def unparsed_source_time_warning(records: Iterable[Any]) -> str | None:
 def analysis_eligibility(record: dict, policy: RealtimePolicy) -> tuple[bool, str]:
     source = record.get("source") or {}
     metadata = source.get("raw_metadata") or {} if isinstance(source, dict) else {}
-    if isinstance(source, dict) and (
-        source.get("unattributed") or metadata.get("unattributed")
-    ):
+    if isinstance(source, dict) and (source.get("unattributed") or metadata.get("unattributed")):
         # Issue #503: a browser capture that matches no declared study account is evidence, but it
         # is not a sample from a declared source. Keeping it out of analysis is what stops an
         # undeclared handle entering the corpus as if the study had chosen it; the record and its

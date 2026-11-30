@@ -56,6 +56,11 @@ class Settings(BaseSettings):
     browser_host: str = "127.0.0.1"
     browser_port: int = 8765
     capture_media_inline: bool = False
+    #: Allow the capture backend to listen beyond loopback (#503 follow-up). Off by default: the
+    #: capture surface is meant to be reachable only from the machine that runs the browser. It is
+    #: needed on a WSL2 laptop in NAT mode, where the Windows Firefox and the backend are on two
+    #: different loopbacks; a listener on 0.0.0.0 is then forwarded to Windows' own localhost.
+    browser_allow_bridge: bool = False
     capture_media_max_bytes: int = 64 * 1024 * 1024
 
     # Empty by default so auto mode never sends data to an unconfigured service.
