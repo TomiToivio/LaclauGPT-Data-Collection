@@ -63,6 +63,21 @@ def _iso_day(value: str) -> str:
     return value
 
 
+def page_declared_time(record: dict) -> str:
+    """The publication time the page itself declared, which the backfill recorded but never used.
+
+    The first tranche kept `page_published` in the provenance entry and left `source.created_at` empty, so a
+    record that knew its own date was still ineligible. Promoting it is not an inference: it is the value the
+    source published, already stored beside the record.
+    """
+    for event in record.get("provenance") or []:
+        metadata = (event or {}).get("metadata") or {}
+        value = str(metadata.get("page_published") or "").strip()
+        if value:
+            return value
+    return ""
+
+
 def decide(record: dict, manifest: dict[str, dict[str, Any]]) -> Decision:
     """What to do with one stored record: it already has a date, it can be given one, or it cannot."""
     url = str(record.get("source_url") or "")
@@ -72,6 +87,9 @@ def decide(record: dict, manifest: dict[str, dict[str, Any]]) -> Decision:
         return Decision(
             url, "already_dated", existing.date().isoformat(), "eligible" if existing else ""
         )
+    declared = page_declared_time(record)
+    if declared:
+        return Decision(url, "would_set", declared, "missing_source_publication_time", "eligible")
     row = manifest.get(key)
     if row is None:
         return Decision(url, "no_manifest_date", "", "missing_source_publication_time")
@@ -79,9 +97,16 @@ def decide(record: dict, manifest: dict[str, dict[str, Any]]) -> Decision:
     return Decision(url, "would_set", date, "missing_source_publication_time", "eligible")
 
 
+def _normalise(value: str) -> str:
+    """A full timestamp stays as it is; a bare date becomes midnight UTC, and is marked coarse."""
+    if len(value) > 10:
+        return value
+    return f"{value}T00:00:00+00:00"
+
+
 def apply_date(record: dict, date: str) -> dict[str, Any]:
     """The `$set` payload that gives the record its publication time and says where it came from."""
-    published = f"{date}T00:00:00+00:00"
+    published = _normalise(date)
     return {
         "source.created_at": published,
         "provenance": [
@@ -89,7 +114,7 @@ def apply_date(record: dict, date: str) -> dict[str, Any]:
             {
                 "stage": "backfill",
                 "metadata": {
-                    "publication_time_source": ORIGIN,
+                    "publication_time_source": "page_declared" if len(date) > 10 else ORIGIN,
                     "publication_time_value": published,
                     "note": (
                         "publication date transcribed from the issue's statement manifest, not scraped from the "
@@ -118,6 +143,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--apply", action="store_true", help="write the dates; without it nothing changes"
     )
+    parser.add_argument(
+        "--from-provenance",
+        action="store_true",
+        help=(
+            "also promote a page-declared publication time the backfill stored but never used, for records that "
+            "are not in the manifest"
+        ),
+    )
     parser.add_argument("--json", action="store_true")
     parser.add_argument("--limit", type=int, default=0)
     args = parser.parse_args(argv)
@@ -137,7 +170,10 @@ def main(argv: list[str] | None = None) -> int:
     applied = 0
     for record in collection.find({"project_id": args.project}, projection):
         url = str(record.get("source_url") or "")
-        if canonicalize_source_url(url) not in manifest:
+        in_manifest = canonicalize_source_url(url) in manifest
+        if not in_manifest and not args.from_provenance:
+            continue
+        if not in_manifest and not page_declared_time(record):
             continue
         decision = decide(record, manifest)
         if decision.status == "would_set" and args.apply:
