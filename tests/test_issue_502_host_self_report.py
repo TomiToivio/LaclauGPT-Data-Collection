@@ -12,11 +12,12 @@ from types import SimpleNamespace
 from laclaugpt_data_collection.capture_server import status_payload
 from laclaugpt_data_collection.distributed_capture import stamp_machine
 
-
 _UNSET = object()
 
 
-def server(*, objects=None, bucket: str = "", machine: str = "custom", mirror=_UNSET) -> SimpleNamespace:
+def server(
+    *, objects=None, bucket: str = "", machine: str = "custom", mirror=_UNSET
+) -> SimpleNamespace:
     sink = SimpleNamespace(objects=objects, settings=SimpleNamespace(s3_bucket=bucket))
     return SimpleNamespace(
         machine=machine,
