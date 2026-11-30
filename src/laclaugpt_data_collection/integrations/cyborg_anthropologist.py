@@ -7,6 +7,7 @@ import json
 import logging
 import sys
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
@@ -24,6 +25,8 @@ from .hermes import stamp_agent_provenance
 logger = logging.getLogger(__name__)
 Arena = Literal["elites", "grassroots", "parliamentary"]
 MAX_REGISTERED_FEEDS = 100
+#: A discovery sweep is a bounded sample, not a crawl.
+MAX_DISCOVERY_CANDIDATES = 50
 
 
 class StrictModel(BaseModel):
@@ -35,6 +38,21 @@ class Candidate(StrictModel):
     discovered_via: str = Field(max_length=2048)
     arena: Arena
     reason: str = Field(min_length=1, max_length=2000)
+
+
+class Discover(StrictModel):
+    """Ask what the already-registered sources are currently saying about some topics.
+
+    Discovery reads the study's own inventory and nothing else: it cannot introduce a source, follow
+    an arbitrary link or fetch a page. Registering what it finds is a separate, validated call.
+    """
+
+    operation: Literal["collection.discover"]
+    task_id: str = Field(min_length=1, max_length=160)
+    topics: list[str] = Field(min_length=1, max_length=10)
+    arena: Arena | None = None
+    limit: int = Field(default=20, ge=1, le=MAX_DISCOVERY_CANDIDATES)
+    max_age_days: int = Field(default=3, ge=0, le=90)
 
 
 class Submit(StrictModel):
@@ -231,6 +249,29 @@ def merge_registered_feeds(feeds: list[dict[str, Any]], registry: Any) -> list[d
     return result
 
 
+def discover_candidates(request: Discover, settings: Settings) -> list[dict[str, Any]]:
+    """Sweep the registered feeds for topic matches, through the shared discovery core.
+
+    The inventory path comes from the deployment's private configuration, so an agent cannot point
+    discovery at a file it chose.
+    """
+    from ..agents.cyborg_anthropologist import discover as discover_feeds
+
+    inventory = Path(settings.ai26_source_inventory_path)
+    if not inventory.is_file():
+        raise ValueError("AI26 source inventory is not configured on this host")
+    return [
+        candidate.to_dict()
+        for candidate in discover_feeds(
+            inventory_path=inventory,
+            topics=request.topics,
+            arena=request.arena,
+            limit=min(request.limit, MAX_DISCOVERY_CANDIDATES),
+            max_age_days=request.max_age_days,
+        )
+    ]
+
+
 def registry_collection(settings: Settings) -> Any:
     from pymongo import MongoClient
 
@@ -279,8 +320,6 @@ def save_report(report: Report, collection: Any) -> str:
 
 
 def main() -> int:
-    from pymongo import MongoClient
-
     try:
         settings = Settings()
         if (
@@ -295,13 +334,17 @@ def main() -> int:
             raise ValueError("request too large")
         request = json.loads(raw)
         op = request.get("operation")
-        if op == "collection.submit_urls":
+        if op == "collection.discover":
+            result: Any = discover_candidates(Discover.model_validate(request), settings)
+        elif op == "collection.submit_urls":
             result: Any = submit_urls(
                 Submit.model_validate(request), DistributedCaptureSink(settings)
             )
         elif op == "collection.register_source":
             result = register_feed(Register.model_validate(request), registry_collection(settings))
         elif op == "collection.field_report":
+            from pymongo import MongoClient
+
             db = MongoClient(settings.mongodb_uri, serverSelectionTimeoutMS=2000)[
                 settings.mongodb_database
             ]
@@ -332,7 +375,9 @@ def main() -> int:
         print(json.dumps({"ok": True, "result": result}, ensure_ascii=False))
         return 0
     except Exception as exc:
-        print(json.dumps({"ok": False, "error": type(exc).__name__}))
+        # The agent has to be able to tell a refused request from a broken deployment, so the class
+        # name alone is not enough: it gets the message too, never a traceback or a private path.
+        print(json.dumps({"ok": False, "error": type(exc).__name__, "detail": str(exc)[:300]}))
         return 1
 
 

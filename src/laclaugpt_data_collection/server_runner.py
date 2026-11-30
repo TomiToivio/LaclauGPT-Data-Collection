@@ -4,6 +4,7 @@ The initial server worker deliberately starts with RSS/Atom because feeds are th
 highest-value, lowest-friction AI26 source family. It uses the same MongoDB,
 Redis and S3/Allas distributed sink as Firefox collection on the laptop.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -102,6 +103,7 @@ def phase0_document(record: Any, *, project_id: str = "") -> dict[str, Any]:
     across that boundary. The field set is deliberately small and explicit: it is the
     contract Phase 0 analysis reads, not a copy of the canonical model.
     """
+
     def as_mapping(value: Any) -> dict[str, Any]:
         if value is None:
             return {}
@@ -162,14 +164,10 @@ def load_feed_manifest(path: str | Path) -> list[dict[str, Any]]:
             raise ValueError(f"source manifest feed #{index} requires a name")
         parsed = urlsplit(feed_url)
         if parsed.scheme not in {"http", "https"} or not parsed.netloc:
-            raise ValueError(
-                f"source manifest feed {name!r} requires an http(s) feed_url"
-            )
+            raise ValueError(f"source manifest feed {name!r} requires an http(s) feed_url")
         priority = str(entry.get("priority") or "").strip()
         if priority and priority not in {"P1", "P2", "P3"}:
-            raise ValueError(
-                f"source manifest feed {name!r} priority must be P1, P2 or P3"
-            )
+            raise ValueError(f"source manifest feed {name!r} priority must be P1, P2 or P3")
         rows.append(dict(entry))
     return rows
 
@@ -292,9 +290,7 @@ def collect_rss_records(
 
 def _priority_rank(feed: dict[str, Any]) -> int:
     """Order feeds by declared sampling priority (unknown defaults to P2)."""
-    return {"P1": 1, "P2": 2, "P3": 3}.get(
-        str(feed.get("priority") or "").strip().upper(), 2
-    )
+    return {"P1": 1, "P2": 2, "P3": 3}.get(str(feed.get("priority") or "").strip().upper(), 2)
 
 
 def select_feed_window(
@@ -415,9 +411,7 @@ def run_phase1_rss(
 
     routed_collection = collection_id or settings.project_id
     if routed_collection != settings.project_id:
-        raise ValueError(
-            "Phase 1 worker must use the configured project_id as collection_id"
-        )
+        raise ValueError("Phase 1 worker must use the configured project_id as collection_id")
     if rotation is None:
         rotation = int(time.time() // 3600) * max_feeds
 
@@ -433,7 +427,9 @@ def run_phase1_rss(
         return bool(published and published < policy.publication_date_floor)
 
     manifest_feeds = load_feed_manifest(source_manifest)
-    if settings.ai26_hermes_enabled and routed_collection == "ai26":
+    # A deployment (or a test stub) that predates the agent flag must keep running the ordinary
+    # scheduled collection: absence of the opt-in is "off", not an AttributeError.
+    if getattr(settings, "ai26_hermes_enabled", False) and routed_collection == "ai26":
         from .integrations.cyborg_anthropologist import registered_feeds
 
         manifest_feeds = registered_feeds(settings, manifest_feeds)
@@ -559,6 +555,7 @@ def run_phase1_rss(
         "errors": errors,
         "notification_errors": notification_errors,
     }
+
 
 def main(argv: list[str] | None = None) -> int:
     """Phase 1 canonical RSS entry point used by `laclaugpt-server-rss`.

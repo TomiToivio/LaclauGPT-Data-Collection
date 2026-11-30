@@ -4,8 +4,10 @@ All runtime state lives below ``data/``. The whole tree is gitignored and may
 contain sensitive research material, credentials/config overlays, model caches,
 logs, databases, downloaded files, and intermediate artifacts.
 """
+
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Literal
 
@@ -14,9 +16,26 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from .distributed import ProjectNamespace
 
 DATA_SUBDIRS = (
-    "logs", "database", "config", "files", "csv", "jsonl", "codebooks", "sources",
-    "downloads", "media", "models/ollama", "models/whisper", "cache", "tmp", "exports",
-    "artifacts", "runs", "browser", "transcripts", "frames",
+    "logs",
+    "database",
+    "config",
+    "files",
+    "csv",
+    "jsonl",
+    "codebooks",
+    "sources",
+    "downloads",
+    "media",
+    "models/ollama",
+    "models/whisper",
+    "cache",
+    "tmp",
+    "exports",
+    "artifacts",
+    "runs",
+    "browser",
+    "transcripts",
+    "frames",
 )
 
 
@@ -136,6 +155,15 @@ class Settings(BaseSettings):
     @property
     def effective_mongodb_collection(self) -> str:
         return self.mongodb_collection or self.distributed_namespace.mongo_collection("records")
+
+    @property
+    def ai26_source_inventory_path(self) -> str:
+        """The operational source inventory this deployment actually collects from.
+
+        Discovery reads this file and nothing else, so an agent cannot point the study at a source
+        list of its own choosing. The path is deployment configuration, not a task parameter.
+        """
+        return os.environ.get("LACLAUGPT_AI26_SOURCE_INVENTORY", "data/config/ai26.sources.toml")
 
     @property
     def ai26_text_only(self) -> bool:
