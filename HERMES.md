@@ -6,7 +6,7 @@
 
 # HERMES.md
 
-**Active branch policy:** `main` is the only development branch and work targets it directly. `phase-N` branches are preserved historical snapshots: not mirrored, not synchronized, not development targets. Phases name papers, not software generations — see `AGENTS.md` and umbrella issue #82.
+**Active branch policy:** `main` is the only development branch and work targets it directly. `phase-N` branches are preserved historical snapshots: not mirrored, not synchronized, not development targets. The former paper phases are retired.md` and umbrella issue #82.
 
 Hermes-style agents must follow `AGENTS.md` as the canonical repository contract and `skills/laclaugpt-data-collection/SKILL.md` for the operational skill.
 
