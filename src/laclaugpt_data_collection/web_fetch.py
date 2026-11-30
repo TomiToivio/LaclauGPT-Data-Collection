@@ -11,6 +11,7 @@ import ipaddress
 import re
 import socket
 import subprocess
+import time
 import zlib
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -208,7 +209,7 @@ _CURL_MARKER = b"\n__LACLAUGPT_META__"
 def _run_curl(command: list[str], max_bytes: int) -> bytes:
     """Run curl and return its stdout. `max_bytes` bounds what curl may write out."""
     completed = subprocess.run(command, capture_output=True, timeout=60, check=False)
-    return completed.stdout
+    return completed.stdout if completed.returncode == 0 else b""
 
 
 def fetch_with_curl(
@@ -228,45 +229,61 @@ def fetch_with_curl(
     non-HTML refused. A fallback that reaches further than the primary is a bypass, not a fallback.
     """
     current = canonicalize_source_url(url)
-    if urlsplit(current).scheme not in {"http", "https"}:
-        return None
-    if not host_validator(current):
-        return None
-
-    command = [
-        "curl", "--silent", "--show-error", "--location", "--max-redirs", "5",
-        "--max-time", str(int(max(1, timeout_seconds))),
-        "--user-agent", user_agent,
-        "--header", "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "--write-out", "\n__LACLAUGPT_META__%{http_code}|%{content_type}|%{url_effective}",
-        current,
-    ]
+    seen: set[str] = set()
+    deadline = time.monotonic() + timeout_seconds
     run = runner or _run_curl
-    try:
-        raw = run(command, max_bytes)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if not isinstance(raw, (bytes, bytearray)) or _CURL_MARKER not in raw:
-        return None
-
-    body, meta = bytes(raw).split(_CURL_MARKER, 1)
-    try:
-        status_text, content_type, final_url = meta.decode("utf-8", "replace").split("|", 2)
-        status = int(status_text)
-    except ValueError:
-        return None
-    if status != 200:
-        return None
-    if "html" not in content_type.split(";", 1)[0].lower():
-        return None
-    if len(body) > max_bytes:
-        return None
-    if not host_validator(final_url):
-        return None
-    decoded, _details = _decode_text_body(body, "utf-8", max_bytes=max_bytes)
-    if decoded is None:
-        return None
-    return canonicalize_source_url(final_url), decoded
+    for _ in range(5):
+        if (urlsplit(current).scheme not in {"http", "https"}
+                or current in seen or not host_validator(current)):
+            return None
+        seen.add(current)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+        # Never use --location: validate each redirect before requesting it.
+        command = [
+            "curl", "--disable", "--silent", "--show-error",
+            "--proto", "=http,https", "--max-filesize", str(max_bytes),
+            "--max-time", str(remaining),
+            "--user-agent", user_agent,
+            "--header", "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "--write-out", "\n__LACLAUGPT_META__%{http_code}|%{content_type}|%{url_effective}|%{redirect_url}",
+            "--", current,
+        ]
+        try:
+            raw = run(command, max_bytes)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if not isinstance(raw, (bytes, bytearray)) or _CURL_MARKER not in raw:
+            return None
+        body, meta = bytes(raw).rsplit(_CURL_MARKER, 1)
+        if len(body) > max_bytes:
+            return None
+        try:
+            fields = meta.decode("utf-8", "replace").split("|", 3)
+            status = int(fields[0])
+            content_type, final_url = fields[1:3]
+            redirect = fields[3] if len(fields) == 4 else ""
+        except (ValueError, IndexError):
+            return None
+        if not host_validator(final_url):
+            return None
+        if status in {301, 302, 303, 307, 308} and redirect:
+            next_url = urljoin(current, redirect)
+            if urlsplit(current).scheme == "https" and urlsplit(next_url).scheme != "https":
+                return None
+            current = next_url
+            continue
+        if status != 200 or "html" not in content_type.split(";", 1)[0].lower():
+            return None
+        decoded, _details = _decode_text_body(body, "utf-8", max_bytes=max_bytes)
+        if decoded is None:
+            return None
+        if re.search(r"just a moment|access denied|verify you are human|attention required",
+                     _title(decoded) or "", re.I):
+            return None
+        return canonicalize_source_url(final_url), decoded
+    return None
 
 
 def fetch_html_page_with_transport(
@@ -282,7 +299,10 @@ def fetch_html_page_with_transport(
     page = fetch_html_page(url, **kwargs)  # type: ignore[arg-type]
     if page is not None:
         return page[0], page[1], HTTPX_TRANSPORT
-    fetched = fetch_with_curl(url, runner=curl_runner)  # type: ignore[arg-type]
+    curl_options = {k: v for k, v in kwargs.items() if k in {
+        "host_validator", "max_bytes", "timeout_seconds",
+    }}
+    fetched = fetch_with_curl(url, runner=curl_runner, **curl_options)  # type: ignore[arg-type]
     if fetched is None:
         return None
     return fetched[0], fetched[1], CURL_TRANSPORT
@@ -338,6 +358,12 @@ def fetch_html_page(
                     requested = urljoin(requested, location)
                     current = canonicalize_source_url(requested)
                     continue
+                if response.status_code == 403 and fetch_profile == "curl":
+                    response.close()
+                    return fetch_with_curl(
+                        requested, host_validator=host_validator, max_bytes=max_bytes,
+                        timeout_seconds=timeout_seconds,
+                    )
                 if response.status_code >= 400:
                     return None
                 content_type = response.headers.get("content-type", "").split(";", 1)[0].lower()
@@ -597,6 +623,19 @@ def fetch_web_child(
             if len(body) > max_bytes:
                 return WebFetchOutcome(current, None, "response_too_large")
     except httpx.HTTPStatusError as exc:
+        if exc.response.status_code == 403 and fetch_profile == "curl":
+            fetched = fetch_with_curl(
+                current, host_validator=host_validator, max_bytes=max_bytes,
+                timeout_seconds=timeout_seconds,
+            )
+            if fetched is not None:
+                final_url, html = fetched
+                return _build_child(
+                    current=final_url, original=original, parent=parent,
+                    body=html.encode("utf-8"), content_type="text/html", encoding="utf-8",
+                    collection_id=collection_id, arena=arena, text_only=text_only,
+                    max_bytes=max_bytes, collection_method=CURL_TRANSPORT,
+                )
         return WebFetchOutcome(current, None, "http_error", exc.response.status_code)
     except httpx.DecodingError:
         return WebFetchOutcome(

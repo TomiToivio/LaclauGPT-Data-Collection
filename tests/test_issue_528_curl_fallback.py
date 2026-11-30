@@ -7,9 +7,11 @@ widen what may be fetched, and it must report which transport produced the docum
 
 from __future__ import annotations
 
+import httpx
 import pytest
 
 from laclaugpt_data_collection import web_fetch
+from laclaugpt_data_collection.models import NormalizedRecord
 from laclaugpt_data_collection.web_fetch import (
     CURL_TRANSPORT,
     HTTPX_TRANSPORT,
@@ -50,7 +52,7 @@ def test_httpx_is_tried_first_and_its_transport_is_reported(
 def test_a_refused_primary_falls_back_to_curl(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(web_fetch, "fetch_html_page", lambda *a, **k: None)
     got = fetch_html_page_with_transport(
-        "https://example.org/page", curl_runner=lambda c, m: _curl()
+        "https://example.org/page", curl_runner=lambda c, m: _curl(), host_validator=lambda _: True
     )
     assert got is not None
     final_url, html, transport = got
@@ -109,3 +111,68 @@ def test_a_runner_failure_is_a_refusal_not_an_exception() -> None:
 
 def test_malformed_curl_output_is_not_guessed_at() -> None:
     assert fetch_with_curl("https://example.org", runner=lambda c, m: HTML) is None
+
+
+@pytest.mark.parametrize("target", ["http://example.org/plain", "https://127.0.0.1/secret"])
+def test_redirect_is_validated_before_next_request(target):
+    calls = []
+
+    def runner(command, max_bytes):
+        calls.append(command)
+        return MARKER + f"302|text/html|https://example.org/page|{target}".encode()
+
+    assert fetch_with_curl("https://example.org/page", runner=runner,
+                           host_validator=lambda u: "127.0.0.1" not in u) is None
+    assert len(calls) == 1
+    assert "--location" not in calls[0]
+    assert "--max-filesize" in calls[0]
+    assert "--insecure" not in calls[0]
+
+
+def test_declared_curl_profile_creates_canonical_child(monkeypatch):
+    parent = NormalizedRecord(source_url="https://example.org", platform="web", text="")
+    monkeypatch.setattr(web_fetch, "fetch_with_curl", lambda *a, **kw:
+                        ("https://example.org/page", HTML.decode()))
+    result = web_fetch.fetch_web_child(
+        "https://example.org/page", parent, fetch_profile="curl",
+        host_validator=lambda _: True,
+        transport=httpx.MockTransport(lambda _: httpx.Response(403)),
+        text_only=True,
+    )
+    assert result.record is not None
+    assert result.record.source.collection_method == "curl"
+    assert "Ministeri" in result.record.content.text
+
+
+def test_curl_profile_does_not_retry_certificate_failure(monkeypatch):
+    calls = []
+    parent = NormalizedRecord(source_url="https://example.org", platform="web", text="")
+    monkeypatch.setattr(web_fetch, "fetch_with_curl", lambda *a, **kw: calls.append(a))
+
+    def tls_error(request):
+        raise httpx.ConnectError("certificate verify failed: self-signed certificate", request=request)
+
+    result = web_fetch.fetch_web_child(
+        "https://example.org/page", parent, fetch_profile="curl",
+        host_validator=lambda _: True, transport=httpx.MockTransport(tls_error),
+    )
+    assert result.record is None
+    assert not calls
+
+
+def test_curl_profile_applies_to_discovery(monkeypatch):
+    monkeypatch.setattr(web_fetch, "fetch_with_curl", lambda *a, **kw:
+                        ("https://example.org/page", HTML.decode()))
+    result = web_fetch.fetch_html_page(
+        "https://example.org/page", fetch_profile="curl",
+        host_validator=lambda _: True,
+        transport=httpx.MockTransport(lambda _: httpx.Response(403)),
+    )
+    assert result == ("https://example.org/page", HTML.decode())
+
+
+def test_success_status_does_not_make_challenge_page_collectable():
+    assert fetch_with_curl(
+        "https://example.org/page", host_validator=lambda _: True,
+        runner=lambda c, m: _curl(body=b"<title>Just a moment...</title>"),
+    ) is None

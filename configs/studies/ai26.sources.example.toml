@@ -1565,6 +1565,7 @@ arena = "elites"
 source_family = "public AI political economy discourse"
 sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
 priority = "P3"
+fetch_profile = "curl"  # #528: confirmed HTTPX 403, curl 200 on Laskin; TLS remains verified
 
 [[web_source]]
 name = "dan_mcquillan"

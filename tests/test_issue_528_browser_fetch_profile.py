@@ -11,9 +11,22 @@ from __future__ import annotations
 import json
 import subprocess
 
+import pytest
+
 from laclaugpt_data_collection import browser_fetch
 from laclaugpt_data_collection.models import NormalizedRecord
 from laclaugpt_data_collection.web_fetch import fetch_html_page, fetch_web_child
+
+
+@pytest.fixture(autouse=True)
+def synthetic_dns(monkeypatch):
+    """Mock the DNS lookup so no transport test depends on external resolution."""
+    import socket
+
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, port: [
+        (None, None, None, None, ("127.0.0.1" if host == "127.0.0.1" else "93.184.216.34", 0))
+    ])
+
 
 PAGE = "<html><head><title>T</title></head><body><p>hello</p></body></html>"
 
@@ -121,7 +134,7 @@ def test_the_http_profile_never_launches_a_browser() -> None:
     import httpx
 
     def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, html=PAGE, headers={"content-type": "text/html"})
+        return httpx.Response(200, text=PAGE, headers={"content-type": "text/html"})
 
     result = fetch_html_page(
         "https://example.org", transport=httpx.MockTransport(handler), browser_fetch=browser
@@ -151,7 +164,7 @@ def test_the_browser_profile_falls_back_to_http_when_the_bridge_is_missing() -> 
         return FakePage(status=None, html="", error="playwright_unavailable")
 
     def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, html=PAGE, headers={"content-type": "text/html"})
+        return httpx.Response(200, text=PAGE, headers={"content-type": "text/html"})
 
     result = fetch_html_page(
         "https://example.org",
@@ -206,7 +219,7 @@ def test_an_http_fetched_child_still_says_http() -> None:
     import httpx
 
     def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, html=PAGE, headers={"content-type": "text/html"})
+        return httpx.Response(200, text=PAGE, headers={"content-type": "text/html"})
 
     outcome = fetch_web_child(
         "https://example.org/article", parent(), transport=httpx.MockTransport(handler)
