@@ -34,15 +34,19 @@ Measured on this workstation, 2026-11-30:
 | present in the shared store | 3,426 |
 | **missing from the shared store** | **9,723 (73.9%)** |
 
-## The trap in the obvious fix
+## What actually happens on the switch (corrected after doing it)
 
-`ai26_browser.scan_once()` re-reads the JSONL and ingests each row through the sink, advancing a per-file byte
-offset (`state.sqlite3`) **only after that row was accepted**. On a local-only host every row was accepted —
-by the local store. So switching the profile to a distributed one and restarting does **not** resend the
-backlog: the offsets already sit past those lines, and the scanner resumes where it left off.
+Two cases, and they behave differently — the first version of this note claimed only the second:
 
-That is why the profile switch and the backlog recovery are two steps, and why the second one is easy to
-believe you have done when you have not.
+- **The mirror has never run** (no `.ai26-distributed-offsets.json`): `scan_once()` starts at offset 0, so the
+  first pass after the switch replays the entire JSONL into the shared store. That is what happened on this
+  workstation: 13,149 rows, `synced_total: 13149`, `rejected_total: 0`.
+- **A mirror has run before** (offsets file present): the offsets advanced only after each row was accepted, so
+  a mirror that once wrote to a local sink leaves them past the backlog and a later switch resumes beyond it.
+  There, the profile switch and the backlog recovery are two steps, and the second one looks done when it is
+  not.
+
+Check for the file before assuming either.
 
 ## Procedure
 
@@ -51,8 +55,9 @@ believe you have done when you have not.
 3. **Point the profile at the shared store.** In the untracked runtime env, set the record/cache/messaging
    backends to the distributed ones and supply the database and Redis settings. Credentials stay in that file,
    never in the repository.
-4. **Reset the offsets** so the backlog is re-scanned — move the state file aside rather than editing it, and
-   keep the copy from step 2. Without this step the 9,723 identities are skipped as already ingested.
+4. **Check for `.ai26-distributed-offsets.json`.** Absent: the first pass replays everything, go to step 5.
+   Present: move it aside (keep the copy) so the backlog is re-scanned, or those identities are skipped as
+   already ingested.
 5. **Start the service** and watch the first pass: `journalctl --user -u ai26-capture.service -f`. The counters
    should show `scanned` rising and `synced` following it, not `rejected`.
 6. **Verify from the outside**, not from the log: run the reconcile command again. The gap should fall to zero
@@ -69,6 +74,6 @@ believe you have done when you have not.
 
 ## Status of this note
 
-The measurement above was run on this workstation. The profile switch, the offset reset and the backlog sync
-were **not** performed: they change a live capture host and its operating configuration, which is the study
-owner's call. Everything here is reproducible with the commands given.
+Measured and then performed on this workstation on 2026-11-30: the profile was switched, the service restarted,
+13,149 rows replayed with zero rejections, and the reconcile command reported a zero gap afterwards. The
+procedure below is the one that worked, with the offsets case corrected afterwards.
