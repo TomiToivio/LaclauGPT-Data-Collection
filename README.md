@@ -11,9 +11,9 @@
 
 [![CI](https://github.com/TomiToivio/LaclauGPT-Data-Collection/actions/workflows/ci.yml/badge.svg)](https://github.com/TomiToivio/LaclauGPT-Data-Collection/actions/workflows/ci.yml)
 
-> **Part of the [LaclauGPT](https://github.com/TomiToivio/LaclauGPT) project.** The main LaclauGPT repository is the **meta-repository** and project front door: it contains the scientific paper, theory, shared architecture, canonical data contract and complete-system documentation. This repository is only the **Data Collection** implementation stage.
+> **Part of the [LaclauGPT](https://github.com/TomiToivio/LaclauGPT) project.** The main LaclauGPT repository is the **meta-repository** and project front door: it contains Tomi's draft paper, theory, shared architecture, canonical data contract and complete-system documentation. This repository is only the **Data Collection** implementation stage.
 >
-> **Project map:** [LaclauGPT / paper + meta-repo](https://github.com/TomiToivio/LaclauGPT) → **Data Collection (you are here)** → [Data Analysis](https://github.com/TomiToivio/LaclauGPT-Data-Analysis) → [Data Visualization](https://github.com/TomiToivio/LaclauGPT-Data-Visualization)
+> **Project map:** [LaclauGPT / draft + meta-repo](https://github.com/TomiToivio/LaclauGPT) → **Data Collection (you are here)** → [Data Analysis](https://github.com/TomiToivio/LaclauGPT-Data-Analysis) → [Data Visualization](https://github.com/TomiToivio/LaclauGPT-Data-Visualization)
 
 **LaclauGPT** is an open social-science research framework for **LLM-assisted computational discourse analysis** of large textual and multimodal corpora. It combines computational methods with interpretive political research while keeping model outputs traceable to source evidence, uncertainty, provenance and human review.
 
@@ -81,7 +81,7 @@ Its theoretical concepts include nodal points, floating and empty signifiers, eq
 
 Important cautions include: **frequency is not hegemony; semantic similarity is not equivalence; negative sentiment is not antagonism; polysemy is not empty signification; and document-level evidence does not automatically establish corpus-level formations.** Abstention is a valid output when evidence is insufficient.
 
-See the **[scientific paper](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md)** and **[theory contract](https://github.com/TomiToivio/LaclauGPT/blob/main/THEORY.md)** for the full conceptual framework.
+See Tomi's **[draft paper](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md)** and **[theory contract](https://github.com/TomiToivio/LaclauGPT/blob/main/THEORY.md)** for the full conceptual framework.
 
 ## This repository
 
