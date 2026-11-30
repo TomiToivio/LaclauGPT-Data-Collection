@@ -14,6 +14,7 @@ from uuid import uuid4
 
 import httpx
 
+from .attachments.archive import ANALYSIS_STATE
 from .attachments import attachments_for
 from .config import Settings
 from .redis_control import RedisLeaseCoordinator, redis_client
