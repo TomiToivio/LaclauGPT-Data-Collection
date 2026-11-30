@@ -6,7 +6,7 @@
 
 # CODEX.md
 
-**Branch policy:** current work targets `main` directly through short-lived branches. The `phase-2`, `phase-1` and `phase-0` branches are preserved historical snapshots; research phases do not select branches and no `phase-N` branch is synchronized with `main`.
+**Branch policy:** current work targets `main` directly through short-lived branches. The `phase-2`, `phase-1` and `phase-0` branches are preserved historical snapshots; the retired paper phases do not govern development and no `phase-N` branch is synchronized with `main`.
 
 Codex and other coding agents must follow `AGENTS.md` as the canonical repository contract.
 
