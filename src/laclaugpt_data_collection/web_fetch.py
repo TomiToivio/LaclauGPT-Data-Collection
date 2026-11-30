@@ -4,11 +4,13 @@ The fetcher is deliberately small and synchronous. Callers invoke it only after 
 originating record is durably stored. Failures are returned as data and never invalidate
 the parent record.
 """
+
 from __future__ import annotations
 
 import ipaddress
 import re
 import socket
+import subprocess
 import zlib
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -72,7 +74,12 @@ def _compressed_magic(body: bytes) -> str | None:
         return "gzip"
     if body.startswith(b"\x28\xb5\x2f\xfd") or body.startswith(b"\x50\x2a\x4d\x18"):
         return "zstd"
-    if len(body) >= 2 and body[0] & 15 == 8 and (body[0] >> 4) <= 7 and (body[0] * 256 + body[1]) % 31 == 0:
+    if (
+        len(body) >= 2
+        and body[0] & 15 == 8
+        and (body[0] >> 4) <= 7
+        and (body[0] * 256 + body[1]) % 31 == 0
+    ):
         return "zlib"
     # Brotli has no reliable fixed magic header; the text plausibility test
     # below catches undecodable Brotli bodies without false positives on Unicode.
@@ -88,7 +95,9 @@ def _declared_charset(response: httpx.Response) -> str:
     return "utf-8"
 
 
-def _decode_text_body(body: bytes, encoding: str, *, max_bytes: int) -> tuple[str | None, dict[str, str | int | float]]:
+def _decode_text_body(
+    body: bytes, encoding: str, *, max_bytes: int
+) -> tuple[str | None, dict[str, str | int | float]]:
     details: dict[str, str | int | float] = {"byte_length": len(body)}
     magic = _compressed_magic(body)
     if magic:
@@ -96,7 +105,9 @@ def _decode_text_body(body: bytes, encoding: str, *, max_bytes: int) -> tuple[st
         if magic == "zstd":
             return None, {**details, "reason": "binary_body_rejected"}
         try:
-            inflater = zlib.decompressobj(16 + zlib.MAX_WBITS if magic == "gzip" else zlib.MAX_WBITS)
+            inflater = zlib.decompressobj(
+                16 + zlib.MAX_WBITS if magic == "gzip" else zlib.MAX_WBITS
+            )
             inflated = inflater.decompress(body, max_bytes + 1)
             if len(inflated) > max_bytes or not inflater.eof or inflater.unused_data:
                 return None, {**details, "reason": "binary_body_rejected"}
@@ -119,8 +130,17 @@ def _decode_text_body(body: bytes, encoding: str, *, max_bytes: int) -> tuple[st
     count = max(1, len(decoded))
     replacements = decoded.count("\ufffd")
     controls = sum(ord(char) < 32 and char not in "\n\r\t" or ord(char) == 127 for char in decoded)
-    details.update(replacement_count=replacements, replacement_share=round(replacements / count, 4), control_count=controls, control_share=round(controls / count, 4))
-    if replacements / count > _MAX_REPLACEMENT_SHARE or controls / count > _MAX_CONTROL_SHARE or controls >= 5:
+    details.update(
+        replacement_count=replacements,
+        replacement_share=round(replacements / count, 4),
+        control_count=controls,
+        control_share=round(controls / count, 4),
+    )
+    if (
+        replacements / count > _MAX_REPLACEMENT_SHARE
+        or controls / count > _MAX_CONTROL_SHARE
+        or controls >= 5
+    ):
         return None, {**details, "reason": "binary_body_rejected"}
     return decoded, details
 
@@ -229,7 +249,9 @@ def fetch_html_page(
                 body = bytes(collected)
                 if len(body) > max_bytes:
                     return None
-                decoded, _details = _decode_text_body(body, _declared_charset(response), max_bytes=max_bytes)
+                decoded, _details = _decode_text_body(
+                    body, _declared_charset(response), max_bytes=max_bytes
+                )
                 return (current, decoded) if decoded is not None else None
     except Exception:  # noqa: BLE001 - discovery must never fail collection
         return None
@@ -278,7 +300,11 @@ def fetch_web_child(
                 seen.add(requested)
                 if not host_validator(requested):
                     return WebFetchOutcome(current, None, "unsafe_or_unresolvable_host")
-                response = client.send(client.build_request("GET", requested), stream=True) if text_only else client.get(requested)
+                response = (
+                    client.send(client.build_request("GET", requested), stream=True)
+                    if text_only
+                    else client.get(requested)
+                )
                 if response.status_code in {301, 302, 303, 307, 308}:
                     location = response.headers.get("location")
                     if not location:
@@ -291,11 +317,17 @@ def fetch_web_child(
             if response is None:
                 return WebFetchOutcome(current, None, "no_response")
             response.raise_for_status()
-            content_type = response.headers.get("content-type", "application/octet-stream").split(";", 1)[0].lower()
+            content_type = (
+                response.headers.get("content-type", "application/octet-stream")
+                .split(";", 1)[0]
+                .lower()
+            )
             if not any(content_type.startswith(value) for value in _ALLOWED_TYPES):
                 return WebFetchOutcome(current, None, f"unsupported_content_type:{content_type}")
             if text_only:
-                if not (content_type.startswith("text/") or content_type == "application/xhtml+xml"):
+                if not (
+                    content_type.startswith("text/") or content_type == "application/xhtml+xml"
+                ):
                     return WebFetchOutcome(current, None, "non_text_response")
                 chunks = bytearray()
                 for chunk in response.iter_bytes():
@@ -310,7 +342,12 @@ def fetch_web_child(
     except httpx.HTTPStatusError as exc:
         return WebFetchOutcome(current, None, "http_error", exc.response.status_code)
     except httpx.DecodingError:
-        return WebFetchOutcome(current, None, "binary_body_rejected", diagnostics={"reason": "content_encoding_decode_failed"})
+        return WebFetchOutcome(
+            current,
+            None,
+            "binary_body_rejected",
+            diagnostics={"reason": "content_encoding_decode_failed"},
+        )
     except Exception as exc:  # noqa: BLE001
         return WebFetchOutcome(current, None, str(exc)[:300])
 
@@ -323,7 +360,9 @@ def fetch_web_child(
     if content_type == "application/pdf":
         media.append(MediaReference(kind="pdf", url=current, media_index=0))
     else:
-        decoded, diagnostics = _decode_text_body(body, response.encoding or "utf-8", max_bytes=max_bytes)
+        decoded, diagnostics = _decode_text_body(
+            body, response.encoding or "utf-8", max_bytes=max_bytes
+        )
         if decoded is None:
             diagnostics["http_content_type"] = content_type
             return WebFetchOutcome(current, None, "binary_body_rejected", diagnostics=diagnostics)
@@ -334,7 +373,11 @@ def fetch_web_child(
                 from .extraction.html import extract_visible_text
 
                 text = extract_visible_text(decoded).text[:200_000]
-                match = re.search(r'<meta[^>]+(?:name|property)=["\'](?:author|article:author)["\'][^>]+content=["\']([^"\']+)', decoded, re.I)
+                match = re.search(
+                    r'<meta[^>]+(?:name|property)=["\'](?:author|article:author)["\'][^>]+content=["\']([^"\']+)',
+                    decoded,
+                    re.I,
+                )
                 if match:
                     author = unescape(match.group(1)).strip()[:500]
             else:
@@ -389,3 +432,118 @@ def fetch_web_child(
     )
     child.refresh_human_readable()
     return WebFetchOutcome(current, child)
+
+
+#: Transport names recorded beside a fetched document. A publisher that refuses one client and serves
+#: another is a fact about the source, so which transport fetched it belongs in the record (#528).
+HTTPX_TRANSPORT = "httpx"
+CURL_TRANSPORT = "curl"
+
+#: curl's TLS/HTTP fingerprint differs from httpx's, which is the whole reason for the fallback: three of
+#: the #508 sources answer 403 to every User-Agent through httpx and 200 to curl with the same string.
+CURL_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:132.0) Gecko/20100101 Firefox/132.0 "
+    "LaclauGPT-research/0.1 (+https://github.com/TomiToivio/LaclauGPT-Data-Collection)"
+)
+
+_META_MARKER = b"\n__LACLAUGPT_META__"
+_META_RE = re.compile(rb"__LACLAUGPT_META__(\d{3})\|([^|]*)\|(.*)", re.S)
+
+
+def _run_curl(command: list[str], max_bytes: int) -> bytes:
+    completed = subprocess.run(  # noqa: S603 - argv list, no shell, constant binary
+        command, capture_output=True, timeout=60, check=False
+    )
+    return completed.stdout[: max_bytes + 4096]
+
+
+def fetch_with_curl(
+    url: str,
+    *,
+    timeout_seconds: float = 20.0,
+    max_bytes: int = 5_000_000,
+    host_validator: Callable[[str], bool] = _public_host,
+    runner: Callable[[list[str], int], bytes] | None = None,
+) -> tuple[str, str, str] | None:
+    """Fetch one public HTML page with curl, returning ``(final_url, html, CURL_TRANSPORT)``.
+
+    Bounded exactly like :func:`fetch_html_page` — same scheme rule, same host validator, same size cap,
+    same five redirects — because a fallback that reaches further than the primary transport is not a
+    fallback, it is a bypass. A non-200, a non-HTML content type or an oversized body is ``None``.
+    """
+    current = canonicalize_source_url(url)
+    if urlsplit(current).scheme not in {"http", "https"} or not host_validator(current):
+        return None
+    command = [
+        "curl",
+        "-sS",
+        "-L",
+        "--compressed",
+        "--max-time",
+        str(int(timeout_seconds)),
+        "--max-filesize",
+        str(max_bytes),
+        "--max-redirs",
+        "5",
+        "-A",
+        CURL_USER_AGENT,
+        "-H",
+        "Accept: text/html,application/xhtml+xml",
+        "-w",
+        _META_MARKER.decode() + "%{http_code}|%{content_type}|%{url_effective}",
+        current,
+    ]
+    try:
+        raw = (runner or _run_curl)(command, max_bytes)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    body, _, meta = raw.rpartition(_META_MARKER)
+    match = _META_RE.search(_META_MARKER + meta)
+    if match is None:
+        return None
+    status, content_type, effective = match.groups()
+    if status != b"200" or b"html" not in content_type.lower():
+        return None
+    if len(body) > max_bytes:
+        return None
+    decoded, _details = _decode_text_body(body, "utf-8", max_bytes=max_bytes)
+    if decoded is None:
+        return None
+    return (
+        canonicalize_source_url(effective.decode("utf-8", "replace") or current),
+        decoded,
+        CURL_TRANSPORT,
+    )
+
+
+def fetch_html_page_with_transport(
+    url: str,
+    *,
+    timeout_seconds: float = 20.0,
+    max_bytes: int = 5_000_000,
+    transport: httpx.BaseTransport | None = None,
+    host_validator: Callable[[str], bool] = _public_host,
+    curl_runner: Callable[[list[str], int], bytes] | None = None,
+) -> tuple[str, str, str] | None:
+    """``(final_url, html, transport)`` — httpx first, curl only when httpx refuses.
+
+    The fallback exists for publishers that block on client fingerprint rather than on User-Agent
+    (measured on the #508 sources), and it is opt-in by calling this function: existing callers of
+    :func:`fetch_html_page` keep exactly one transport and one set of failure semantics.
+    """
+    got = fetch_html_page(
+        url,
+        timeout_seconds=timeout_seconds,
+        max_bytes=max_bytes,
+        transport=transport,
+        host_validator=host_validator,
+    )
+    if got is not None:
+        return (got[0], got[1], HTTPX_TRANSPORT)
+    return fetch_with_curl(
+        url,
+        timeout_seconds=timeout_seconds,
+        max_bytes=max_bytes,
+        host_validator=host_validator,
+        runner=curl_runner,
+    )
