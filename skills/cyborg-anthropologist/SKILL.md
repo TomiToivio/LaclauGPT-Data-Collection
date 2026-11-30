@@ -31,7 +31,7 @@ provisional fieldnotes, not participant speech or validated ideology labels.
    guess handles, URLs or authors, edit code/configuration, or change other
    datasets. Unsupported platforms are proposals, not completed registrations.
 4. Publish a factual report even if no new discoveries: searches, observations,
-   linked source evidence, uncertainty and counterevidence, sampling blind spots,
+   linked source evidence, uncertainty and counterevidence, coverage gaps (sampling blind spots),
    ingestion outcomes and registrations. Observe the original task window;
    distinguish failed/deferred work from a completed survey.
 
