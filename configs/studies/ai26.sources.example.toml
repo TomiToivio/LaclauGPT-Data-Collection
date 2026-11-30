@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 24323)
-Total output lines: 1560
-
 # Public, bounded AI26 source manifest for the reference case.
 # Inclusion is a sampling decision, not an ideological classification.
 # `source_family` explains why material is sampled and MUST NOT be copied into
@@ -544,7 +541,397 @@ feed_url = "https://news.google.com/rss/search?q=%22data+center+pause%22&hl=en-U
 homepage = "https://news.google.com/"
 arena = "grassroots"
 source_family = "local data-centre conflict / pause wave / news coverage of campaigns"
-sampling_rationale = "Sampling decision 2026-10-21 (#296, option 3): the second and last query row of the local data-centre news layer. The moratorium vocabulary is not the only one the campaigns use -- Virginia Organizing's statewide campaign and Milwaukee's pause are argued as a 'pause' -- so this row covers that phrasing. This samples COVERAGE OF the campaigns, not the campaigns themselves: headline, timestamp and publisher only, never first-party campaign or municipal speech. It carries outlet duplication by construction. Inclusion is by TOPIC -- the phrase 'data center pause' -- never by actor ideology; no town, campaign or outlet is classified by its presumed position. Bounded: one of exactly two query rows in this group, verified live 2026-10-21 with 100 items, at most 5 records per cycle with per_source_limit=5, polled once per full manifest pass. Priority P2 for the same reason as the moratorium row. NOT a substitute for m…4323 tokens truncated…EVER an ideological classification of the actor; positions
+sampling_rationale = "Sampling decision 2026-10-21 (#296, option 3): the second and last query row of the local data-centre news layer. The moratorium vocabulary is not the only one the campaigns use -- Virginia Organizing's statewide campaign and Milwaukee's pause are argued as a 'pause' -- so this row covers that phrasing. This samples COVERAGE OF the campaigns, not the campaigns themselves: headline, timestamp and publisher only, never first-party campaign or municipal speech. It carries outlet duplication by construction. Inclusion is by TOPIC -- the phrase 'data center pause' -- never by actor ideology; no town, campaign or outlet is classified by its presumed position. Bounded: one of exactly two query rows in this group, verified live 2026-10-21 with 100 items, at most 5 records per cycle with per_source_limit=5, polled once per full manifest pass. Priority P2 for the same reason as the moratorium row. NOT a substitute for municipal ordinances/resolutions (option 1)."
+source_identity = "aggregator"
+aggregator = "google_news"
+priority = "P2"
+active = true
+
+[[feed]]
+name = "finland_datacentre_ai_news"
+feed_url = "https://news.google.com/rss/search?q=datakeskus&hl=fi&gl=FI&ceid=FI:fi"
+homepage = "https://news.google.com/"
+arena = "grassroots"
+source_family = "Finland / data-centre build-out, energy and environmental conflict / Finnish-language news coverage"
+sampling_rationale = "Sampling decision 2026-11-01, by the daily AI26 collection-ledger run. The paper's Finland component and the grassroots arena's declared [en, fi] scope and 'data centres, energy and environmental conflict' sampling_focus had NO Finnish-language news register at all: the manifest carries 112 rows and not one Finnish news outlet or Finnish-language query, and the Finnish grassroots stratum held 69 records in 61 days. The motivating case is the police criminal investigation opened 2026-10-29 into Tuike Finland (a Google subsidiary) over suspected Water Act breaches and environmental damage from forest clearing and drainage at the Muhos and Otanmaki data-centre sites -- reported by Reuters, Yle, HS, Ilta-Sanomat and Al Jazeera -- i.e. the single strongest Finnish AI-infrastructure articulation of the observation window, and the corpus had no channel to see it. This samples COVERAGE OF the conflict, not the actors in it: a record is a headline, timestamp and publisher, so it is evidence that a conflict was reported, not first-party campaign, municipal or regulator speech. Outlet duplication is present by construction. Inclusion is by TOPIC -- the Finnish word 'datakeskus' -- and never by actor ideology; no outlet, municipality or company is classified by its presumed position. Bounded: ONE query row, P2 so it cannot displace a first-party P1 source, default per_source_limit=5 per cycle and polled once per full manifest pass. This deliberately does not extend the 'exactly two query rows' bound set for the US moratorium/pause layer in #296: that bound was a volume control for one topical wave in one country, and a Finnish-language row is a different region answering a different declared scope requirement. A first-party public-broadcaster row was considered and rejected: Yle serves only site-wide feeds (https://yle.fi/rss/news and https://yle.fi/rss/uutiset/tuoreimmat both live, but /rss/uutiset/tekniikka, /tiede, /kotimaa all 404), which would have injected general Finnish news at ~5 records per cycle unrelated to the sampling_focus. Verified live 2026-11-01 16:20 EET: HTTP 200, 100 items, newest 2026-11-01T13:06 EET ('Naapuriin voi tulla iso aanekas jattilainen, jos asutat taalla'), covering Yle, HS, Ilta-Sanomat, Tivi, Verkkouutiset, Rakennuslehti. NOT all items are AI-related; lightweight relevance filtering stays at the analysis stage."
+source_identity = "aggregator"
+aggregator = "google_news"
+priority = "P2"
+active = true
+last_verified = "2026-11-01"
+
+# ---------------------------------------------------------------------------
+# Public web endpoints
+# ---------------------------------------------------------------------------
+
+# --- No-feed sources: web/article collector targets (see issue #4) ---
+
+[[feed]]
+name = "openai_news"
+feed_url = "https://openai.com/news/rss.xml"
+homepage = "https://openai.com/news/"
+arena = "elites"
+source_family = "frontier lab / deployment / governance / safety"
+sampling_rationale = "Major frontier-lab discourse around capabilities, products, safety and policy. Uses the official RSS feed because the news landing page blocks automated HTML collection."
+priority = "P1"
+
+[[web_source]]
+name = "anthropic_news"
+homepage = "https://www.anthropic.com/news"
+arena = "elites"
+source_family = "frontier lab / safety / policy"
+sampling_rationale = "Frontier-AI capability, safety, evaluation and governance discourse."
+priority = "P1"
+
+[[web_source]]
+name = "dario_amodei_essays"
+homepage = "https://darioamodei.com/"
+arena = "elites"
+source_family = "frontier AI / safety / capability futures"
+sampling_rationale = "Long-form arguments about capability, benefits, catastrophic risk and pacing."
+priority = "P1"
+
+[[feed]]
+name = "deepmind_blog_rss"
+feed_url = "https://deepmind.google/blog/rss.xml"
+homepage = "https://deepmind.google/blog/"
+arena = "elites"
+source_family = "frontier lab / science / capability / safety"
+sampling_rationale = "First-party Google DeepMind blog items (capability, safety, science and deployment announcements) as dated articles. Added 2026-10-22 because the paired [[web_source]] google_deepmind_blog stores one undated page snapshot, which the analysis handoff excludes for missing publication time, so the frontier-lab layer of the elites arena had no DeepMind material in analysis-grade form. Inclusion is a SAMPLING decision (frontier-lab and industry discourse is the elites arena's first sampling_focus), never an ideological classification of the actor. Verified live 2026-10-22 with the collector's feedparser: HTTP 200, 100 entries, newest 2026-10-15, article links on deepmind.google/blog/."
+priority = "P1"
+
+[[feed]]
+name = "google_ai_blog_rss"
+feed_url = "https://blog.google/technology/ai/rss/"
+homepage = "https://blog.google/technology/ai/"
+arena = "elites"
+source_family = "frontier lab / industry / product and policy"
+sampling_rationale = "First-party Google AI blog items (model releases, product and policy framing). Added 2026-10-22 as a SAMPLING decision for the elites arena's frontier-lab and industry discourse stratum: the corporate layer of Google's AI communication, distinct from the DeepMind research blog. Not an ideological classification. Verified live 2026-10-22 with the collector's feedparser: HTTP 200 after one redirect, 20 entries, newest 2026-10-21."
+priority = "P1"
+
+[[web_source]]
+name = "google_deepmind_blog"
+homepage = "https://deepmind.google/discover/blog/"
+arena = "elites"
+source_family = "frontier lab / science / capability / safety"
+sampling_rationale = "Research, capability and safety discourse from a major AI lab."
+priority = "P1"
+
+[[web_source]]
+name = "meta_ai"
+homepage = "https://ai.meta.com/blog/"
+arena = "elites"
+source_family = "frontier AI / open models / competition"
+sampling_rationale = "Open-model, competition, innovation and safety discourse from a major lab."
+priority = "P1"
+
+[[web_source]]
+name = "microsoft_ai_blog"
+homepage = "https://www.microsoft.com/en-us/ai/blog/"
+arena = "elites"
+source_family = "frontier lab / industry / deployment"
+sampling_rationale = "Microsoft is a frontier-adjacent industry actor and a co-signatory of the 29 Sep 2026 frontier accord; first-party AI blog with items inside the study window (issue #251)."
+priority = "P1"
+
+[[web_source]]
+name = "dair_blog"
+homepage = "https://www.dair-institute.org/blog/"
+arena = "elites"
+source_family = "Critical AI / power / labour / justice"
+sampling_rationale = "Critical AI research centred on power, labour, inequality and community interests."
+priority = "P1"
+
+[[web_source]]
+name = "pause_ai"
+homepage = "https://pauseai.info/"
+# Issue #337: retained for the sampling audit but disabled from rotation.
+# 30/30 candidate URLs were before the 2026-09-01 publication floor; zero records.
+# PauseAI Bluesky actor below supplies dated first-party evidence instead.
+active = false
+arena = "grassroots"
+source_family = "grassroots safety / pause mobilisation"
+sampling_rationale = "Mobilisation advocating slowing or pausing frontier AI development."
+priority = "P1"
+
+[[web_source]]
+name = "eu_ai_policy"
+homepage = "https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai"
+arena = "parliamentary"
+source_family = "EU governance / regulation"
+sampling_rationale = "Institutional AI-regulation anchor for parliamentary and policy discourse."
+priority = "P1"
+
+[[web_source]]
+name = "finland_government"
+homepage = "https://valtioneuvosto.fi/en"
+arena = "parliamentary"
+source_family = "Finland government / AI policy"
+sampling_rationale = "Finnish national-policy material for AI26's Finland component."
+priority = "P1"
+
+[[web_source]]
+name = "fcai"
+homepage = "https://fcai.fi/"
+arena = "elites"
+source_family = "Finland AI research / public-interest innovation"
+sampling_rationale = "Finnish research and innovation discourse connecting AI science and society."
+priority = "P2"
+
+[[web_source]]
+name = "food_water_watch_data_centers"
+homepage = "https://www.foodandwaterwatch.org/tag/data-center/"
+arena = "grassroots"
+source_family = "data-centre opposition / energy / water / environmental justice"
+sampling_rationale = "Dedicated stream of community, ratepayer, water, pollution and moratorium arguments around AI data-centre expansion."
+priority = "P1"
+
+[[web_source]]
+name = "humans_first_data_centers"
+homepage = "https://www.humansfirst.com/data-center-policy"
+arena = "grassroots"
+source_family = "data-centre opposition / local control / ratepayer politics"
+sampling_rationale = "A differently situated grassroots data-centre opposition source emphasizing local control, utility costs, land use and community consent."
+priority = "P2"
+
+# #456: These two Network School podcast pages are already live on Laskin.
+# Record their source identities in the audited plan, not only ignored runtime data.
+# This is a sampling declaration, not an ideological classification. Keep audio
+# downloads disabled under the AI26 text-first collection policy (#450).
+# --- #494: podcast transcripts with a published archive ------------------------------------
+# A show with a hundred published transcripts cannot be one manifest row per episode, and hand-listing
+# the archive goes stale on the next upload. This row names the series INDEX; the collector discovers the
+# transcript pages it links to, bounded by the per-source limit, so a backfill spreads over cycles
+# instead of flooding one tick.
+[[web_source]]
+name = "lex_fridman_podcast"
+homepage = "https://lexfridman.com/podcast/"
+transcript = true
+transcript_index = true
+arena = "elites"
+source_family = "long-form AI / science / philosophy interview discourse"
+sampling_rationale = "Lex Fridman Podcast publishes a transcript for most episodes, including historical ones, and is one of the highest-reach long-form venues where frontier-lab, safety, accelerationist and critical voices argue in the same room. Added for #494 as a priority text source. Episodes are NOT filtered by title or topic: all published transcripts are in scope and relevance is resolved at analysis, which is why the row names the index rather than a hand-picked list. Verified live 2026-11-30: index HTTP 200, 125 same-host `-transcript` pages discovered, and a two-episode probe produced dated records (e.g. 2026-11-19, 208,409 characters of transcript) with no audio or video fetched. Collection is bounded per tick, so the archive backfills incrementally across cycles rather than in one burst."
+priority = "P1"
+
+[[web_source]]
+name = "network_school_podcast"
+homepage = "https://ns.com/podcast"
+arena = "elites"
+source_family = "network state / technological governance / podcast discourse"
+sampling_rationale = "Network School's podcast landing page, tracked as a public source of extended technology and governance discourse (#456)."
+priority = "P2"
+
+[[web_source]]
+name = "network_state_podcast"
+homepage = "https://ns.com/podcast/roy"
+arena = "elites"
+source_family = "network state / technological governance / podcast discourse"
+sampling_rationale = "Network School podcast episode/page referenced by the deployed AI26 source roster, audited for text-first sampling (#456)."
+priority = "P2"
+
+# ---------------------------------------------------------------------------
+# Firefox/X browser-tour targets
+# ---------------------------------------------------------------------------
+# These rows intentionally cover contrasting discourse families. They do not
+# declare an actor's ideology. Handles should be periodically verified because
+# X usernames can change. The actual browser tour is generated from
+# configs/studies/ai26.example.yaml groups.accounts.x.
+
+[[x_account]]
+name = "OpenAI"
+handle = "OpenAI"
+arena = "elites"
+source_family = "frontier lab / capability / deployment"
+priority = "P1"
+
+[[x_account]]
+name = "Anthropic"
+handle = "AnthropicAI"
+arena = "elites"
+source_family = "frontier lab / safety / policy"
+priority = "P1"
+
+[[x_account]]
+name = "Google DeepMind"
+handle = "GoogleDeepMind"
+arena = "elites"
+source_family = "frontier lab / research / safety"
+priority = "P1"
+
+[[x_account]]
+name = "Meta AI"
+handle = "MetaAI"
+arena = "elites"
+source_family = "frontier lab / open models / competition"
+priority = "P1"
+
+[[x_account]]
+name = "NVIDIA AI"
+handle = "NVIDIAAI"
+arena = "elites"
+source_family = "AI infrastructure / industry"
+priority = "P2"
+
+[[x_account]]
+name = "Marc Andreessen"
+handle = "pmarca"
+arena = "elites"
+source_family = "market techno-optimism / acceleration-adjacent"
+priority = "P1"
+
+[[x_account]]
+name = "Yann LeCun"
+handle = "ylecun"
+arena = "elites"
+source_family = "open research / techno-optimism / capability debate"
+priority = "P1"
+
+[[x_account]]
+name = "Sam Altman"
+handle = "sama"
+arena = "elites"
+source_family = "frontier-lab leadership / abundance / deployment"
+priority = "P2"
+
+[[x_account]]
+name = "Eliezer Yudkowsky"
+handle = "ESYudkowsky"
+arena = "elites"
+source_family = "existential-risk / catastrophic-risk discourse"
+priority = "P1"
+
+[[x_account]]
+name = "Machine Intelligence Research Institute"
+# #475: intelligence.org names @MIRIBerkeley. @MIRI_AI is an unrelated Japanese personal
+# account, and the 218 records it brought are not MIRI's.
+handle = "MIRIBerkeley"
+arena = "elites"
+source_family = "alignment / catastrophic-risk discourse"
+priority = "P1"
+
+[[x_account]]
+name = "Future of Life Institute"
+handle = "FLI_org"
+arena = "elites"
+source_family = "AI safety / governance / catastrophic risk"
+priority = "P1"
+
+[[x_account]]
+name = "Timnit Gebru"
+handle = "timnitGebru"
+arena = "elites"
+source_family = "Critical AI / political economy"
+priority = "P1"
+
+[[x_account]]
+name = "Emily M. Bender"
+handle = "emilymbender"
+arena = "elites"
+source_family = "Critical AI / language-model critique"
+priority = "P1"
+
+[[x_account]]
+name = "AI Now Institute"
+handle = "AINowInstitute"
+arena = "elites"
+source_family = "Critical AI / political economy / governance"
+priority = "P1"
+
+[[x_account]]
+name = "Ada Lovelace Institute"
+handle = "AdaLovelaceInst"
+arena = "elites"
+source_family = "public-interest AI / Critical AI / governance"
+priority = "P2"
+
+[[x_account]]
+name = "SAG-AFTRA"
+handle = "sagaftra"
+arena = "grassroots"
+source_family = "labour / creative work / generative AI"
+priority = "P1"
+
+[[x_account]]
+name = "Writers Guild of America West"
+handle = "WGAWest"
+arena = "grassroots"
+source_family = "creative labour / generative AI / bargaining"
+priority = "P1"
+
+[[x_account]]
+name = "UNI Global Union"
+handle = "uniglobalunion"
+arena = "grassroots"
+source_family = "labour / automation / worker governance"
+priority = "P2"
+
+[[x_account]]
+name = "PauseAI"
+handle = "PauseAI"
+arena = "grassroots"
+source_family = "pause / safety mobilisation"
+priority = "P1"
+
+[[x_account]]
+name = "European Commission"
+handle = "EU_Commission"
+arena = "parliamentary"
+source_family = "EU governance / regulation / competitiveness"
+priority = "P1"
+
+[[x_account]]
+name = "European Parliament"
+handle = "Europarl_EN"
+arena = "parliamentary"
+source_family = "EU parliamentary governance"
+priority = "P1"
+
+[[x_account]]
+name = "OECD.AI"
+handle = "OECD_AI"
+arena = "parliamentary"
+source_family = "international AI policy / governance"
+priority = "P2"
+
+[[x_account]]
+name = "NIST"
+handle = "NIST"
+arena = "parliamentary"
+source_family = "standards / evaluation / public governance"
+priority = "P2"
+
+# ---------------------------------------------------------------------------
+# Other social targets
+# ---------------------------------------------------------------------------
+
+[[bluesky_account]]
+name = "Timnit Gebru"
+handle = "timnitgebru.blacksky.app"
+profile_url = "https://bsky.app/profile/timnitgebru.blacksky.app"
+arena = "elites"
+source_family = "Critical AI / political economy"
+priority = "P1"
+
+[[bluesky_account]]
+name = "Emily M. Bender"
+handle = "emilymbender.bsky.social"
+profile_url = "https://bsky.app/profile/emilymbender.bsky.social"
+arena = "elites"
+source_family = "Critical AI / language-model critique"
+priority = "P1"
+
+# ---- 2026-11-11: the existential-risk / evaluation sub-stratum had NO reachable
+# social source. Its three X handles (ESYudkowsky, MIRIBerkeley, FLI_org) are covered
+# only by the X replay bridge, and the X stratum is closed for Phase 1
+# (docs/ai26/X_STRATUM_DECISION_401.md, #401), so that half of the elites arena's
+# declared sampling_focus -- "AI safety, alignment, evaluation and pacing" -- was
+# absent from every platform the browser-free stage can actually collect.
+# Verified live 2026-11-11 via the public Bluesky API (getProfile +
+# getAuthorFeed, both read-only, public): handle metr.org resolves,
+# postsCount=323, followersCount=3447, and the 50 most recent posts run
+# 2026-10-15 .. 2026-11-06, i.e. active well inside the 2026-09-01 floor.
+# Inclusion is a SAMPLING decision -- institutional position (an evaluation
+# organisation whose measurements the surrounding discourse cites) and public
+# visibility -- and NEVER an ideological classification of the actor; positions
 # are inferred downstream from documents, not from source identity.
 #
 # Stated so the manifest is not read as coverage: this adds one institutional
