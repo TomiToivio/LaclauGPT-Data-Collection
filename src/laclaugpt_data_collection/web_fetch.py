@@ -185,6 +185,8 @@ def fetch_html_page(
     max_bytes: int = 5_000_000,
     transport: httpx.BaseTransport | None = None,
     host_validator: Callable[[str], bool] = _public_host,
+    fetch_profile: str = "http",
+    browser_fetch: Callable[..., object] | None = None,
 ) -> tuple[str, str] | None:
     """Fetch a page for *discovery* only: ``(final_url, html)`` or ``None``.
 
@@ -196,6 +198,16 @@ def fetch_html_page(
     current = canonicalize_source_url(url)
     if urlsplit(current).scheme not in {"http", "https"}:
         return None
+    if fetch_profile == "browser":
+        # #528: some publishers refuse any plain HTTP client; the browser profile is declared per source.
+        verdict, page = _browser_page(current, timeout_seconds=timeout_seconds, max_bytes=max_bytes,
+                                      host_validator=host_validator, browser_fetch=browser_fetch)
+        if verdict == "ok":
+            return page
+        if verdict == "refused":
+            # The browser answered and the answer was a refusal or an unsafe redirect: a plain HTTP
+            # retry would either fail the same way or follow a redirect the validator just rejected.
+            return None
     try:
         with httpx.Client(
             timeout=timeout_seconds,
@@ -236,6 +248,138 @@ def fetch_html_page(
     return None
 
 
+def _browser_page(
+    url: str,
+    *,
+    timeout_seconds: float,
+    max_bytes: int,
+    host_validator: Callable[[str], bool],
+    browser_fetch: Callable[..., object] | None,
+) -> tuple[str, tuple[str, str] | None]:
+    """Fetch through the Firefox bridge, validating both ends of the journey.
+
+    The verdict matters: `unavailable` means the host cannot run a browser and the caller should fall back
+    to plain HTTP; `refused` means the browser answered and the answer was a 4xx or an unsafe redirect, so a
+    plain retry would either fail identically or follow a hop the validator just rejected.
+    """
+    from . import browser_fetch as bridge
+
+    fetch = browser_fetch or bridge.firefox_fetch
+    page = fetch(url, max_bytes=max_bytes, timeout=max(20.0, timeout_seconds))
+    error = str(getattr(page, "error", "") or "")
+    if error:
+        return "unavailable", None
+    status = getattr(page, "status", None)
+    if not isinstance(status, int) or status >= 400:
+        return "refused", None
+    final_url = str(getattr(page, "final_url", url) or url)
+    if not host_validator(final_url):
+        return "refused", None
+    html = str(getattr(page, "html", "") or "")
+    if not html or len(html.encode("utf-8")) > max_bytes:
+        return "refused", None
+    return "ok", (canonicalize_source_url(final_url), html)
+
+
+def _build_child(
+    *,
+    current: str,
+    original: str,
+    parent: CanonicalRecord,
+    body: bytes,
+    content_type: str,
+    encoding: str,
+    collection_id: str,
+    arena: str,
+    text_only: bool,
+    max_bytes: int,
+    collection_method: str,
+    diagnostics: dict[str, str | int | float] | None = None,
+) -> WebFetchOutcome:
+    """Turn fetched bytes into a canonical WEB child.
+
+    Shared by the plain HTTP path and the browser path so the two cannot drift in what a record contains;
+    `collection_method` is the only thing the transport decides.
+    """
+    text = ""
+    title = None
+    published_at = None
+    author = ""
+    media: list[MediaReference] = []
+    diagnostics: dict[str, str | int | float] = diagnostics or {
+            "byte_length": len(body), "replacement_count": 0
+        }
+    if content_type == "application/pdf":
+        media.append(MediaReference(kind="pdf", url=current, media_index=0))
+    else:
+        decoded, diagnostics = _decode_text_body(body, encoding or "utf-8", max_bytes=max_bytes)
+        if decoded is None:
+            diagnostics["http_content_type"] = content_type
+            return WebFetchOutcome(current, None, "binary_body_rejected", diagnostics=diagnostics)
+        if "html" in content_type:
+            title = _title(decoded)
+            published_at = _published(decoded)
+            if text_only:
+                from .extraction.html import extract_visible_text
+
+                text = extract_visible_text(decoded).text[:200_000]
+                match = re.search(r'<meta[^>]+(?:name|property)=["\'](?:author|article:author)["\'][^>]+content=["\']([^"\']+)', decoded, re.I)
+                if match:
+                    author = unescape(match.group(1)).strip()[:500]
+            else:
+                text = _html_text(decoded)[:200_000]
+        else:
+            text = decoded[:200_000]
+
+    fetched_at = datetime.now(UTC).isoformat()
+    source = SourceSection(
+        platform="web",
+        source_type="WEB",
+        author=author,
+        created_at=published_at,
+        collected_at=fetched_at,
+        collector="external-link-fetcher",
+        collection_method=collection_method,
+        parent_source_url=parent.source_url,
+        raw_metadata={
+            "collection_id": collection_id,
+            "arena": arena,
+            "discovered_via": parent.source_url,
+            "original_link": original,
+            "final_url": current,
+            "http_content_type": content_type,
+            "text_decode": diagnostics,
+        },
+    )
+    child = CanonicalRecord(
+        source_url=current,
+        raw_capture=RawCaptureSection(
+            payload=None,
+            content_type=content_type,
+            captured_at=fetched_at,
+            metadata={"byte_size": len(body), "body_not_inlined": True, "text_decode": diagnostics},
+        ),
+        source=source,
+        content=ContentSection(text=text, title=title, media_references=media),
+        provenance=[
+            CollectionProvenance(
+                module="external-link-fetcher",
+                captured_at=fetched_at,
+                visited_url=original,
+                transformations=["follow-safe-redirects", "fetch-web-child"],
+                metadata={
+                    "collection_id": collection_id,
+                    "arena": arena,
+                    "parent_source_url": parent.source_url,
+                    "text_decode": diagnostics,
+                },
+            )
+        ],
+    )
+    child.refresh_human_readable()
+    return WebFetchOutcome(current, child)
+
+
 def fetch_web_child(
     url: str,
     parent: CanonicalRecord,
@@ -247,11 +391,34 @@ def fetch_web_child(
     transport: httpx.BaseTransport | None = None,
     host_validator: Callable[[str], bool] = _public_host,
     text_only: bool = False,
+    fetch_profile: str = "http",
+    browser_fetch: Callable[..., object] | None = None,
 ) -> WebFetchOutcome:
     """Fetch one public HTTP(S) target and map it to a canonical WEB child record."""
     current = canonicalize_source_url(url)
     if urlsplit(current).scheme not in {"http", "https"}:
         return WebFetchOutcome(current, None, "unsupported_scheme")
+
+    if fetch_profile == "browser":
+        verdict, page = _browser_page(current, timeout_seconds=timeout_seconds, max_bytes=max_bytes,
+                                      host_validator=host_validator, browser_fetch=browser_fetch)
+        if verdict == "ok" and page is not None:
+            final_url, html = page
+            return _build_child(
+                current=final_url,
+                original=current,
+                parent=parent,
+                body=html.encode("utf-8"),
+                content_type="text/html",
+                encoding="utf-8",
+                collection_id=collection_id,
+                arena=arena,
+                text_only=text_only,
+                max_bytes=max_bytes,
+                collection_method="browser",
+            )
+        if verdict == "refused":
+            return WebFetchOutcome(current, None, "browser_refused")
 
     try:
         with httpx.Client(
@@ -314,78 +481,16 @@ def fetch_web_child(
     except Exception as exc:  # noqa: BLE001
         return WebFetchOutcome(current, None, str(exc)[:300])
 
-    text = ""
-    title = None
-    published_at = None
-    author = ""
-    media: list[MediaReference] = []
-    diagnostics: dict[str, str | int | float] = {"byte_length": len(body), "replacement_count": 0}
-    if content_type == "application/pdf":
-        media.append(MediaReference(kind="pdf", url=current, media_index=0))
-    else:
-        decoded, diagnostics = _decode_text_body(body, response.encoding or "utf-8", max_bytes=max_bytes)
-        if decoded is None:
-            diagnostics["http_content_type"] = content_type
-            return WebFetchOutcome(current, None, "binary_body_rejected", diagnostics=diagnostics)
-        if "html" in content_type:
-            title = _title(decoded)
-            published_at = _published(decoded)
-            if text_only:
-                from .extraction.html import extract_visible_text
-
-                text = extract_visible_text(decoded).text[:200_000]
-                match = re.search(r'<meta[^>]+(?:name|property)=["\'](?:author|article:author)["\'][^>]+content=["\']([^"\']+)', decoded, re.I)
-                if match:
-                    author = unescape(match.group(1)).strip()[:500]
-            else:
-                text = _html_text(decoded)[:200_000]
-        else:
-            text = decoded[:200_000]
-
-    fetched_at = datetime.now(UTC).isoformat()
-    source = SourceSection(
-        platform="web",
-        source_type="WEB",
-        author=author,
-        created_at=published_at,
-        collected_at=fetched_at,
-        collector="external-link-fetcher",
+    return _build_child(
+        current=current,
+        original=original,
+        parent=parent,
+        body=body,
+        content_type=content_type,
+        encoding=response.encoding or "utf-8",
+        collection_id=collection_id,
+        arena=arena,
+        text_only=text_only,
+        max_bytes=max_bytes,
         collection_method="http",
-        parent_source_url=parent.source_url,
-        raw_metadata={
-            "collection_id": collection_id,
-            "arena": arena,
-            "discovered_via": parent.source_url,
-            "original_link": original,
-            "final_url": current,
-            "http_content_type": content_type,
-            "text_decode": diagnostics,
-        },
     )
-    child = CanonicalRecord(
-        source_url=current,
-        raw_capture=RawCaptureSection(
-            payload=None,
-            content_type=content_type,
-            captured_at=fetched_at,
-            metadata={"byte_size": len(body), "body_not_inlined": True, "text_decode": diagnostics},
-        ),
-        source=source,
-        content=ContentSection(text=text, title=title, media_references=media),
-        provenance=[
-            CollectionProvenance(
-                module="external-link-fetcher",
-                captured_at=fetched_at,
-                visited_url=original,
-                transformations=["follow-safe-redirects", "fetch-web-child"],
-                metadata={
-                    "collection_id": collection_id,
-                    "arena": arena,
-                    "parent_source_url": parent.source_url,
-                    "text_decode": diagnostics,
-                },
-            )
-        ],
-    )
-    child.refresh_human_readable()
-    return WebFetchOutcome(current, child)
