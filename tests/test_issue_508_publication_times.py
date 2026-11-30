@@ -87,3 +87,34 @@ class TestManifestLoading:
             module.decide(
                 {"source_url": "https://example.invalid/x", "source": {}, "provenance": []}, rows
             )
+
+
+class TestPageDeclaredTime:
+    """The backfill stored the page's own date in provenance and never promoted it."""
+
+    @staticmethod
+    def with_page_date(value: str) -> dict:
+        return {
+            "source_url": URL,
+            "source": {},
+            "provenance": [{"stage": "collection", "metadata": {"page_published": value}}],
+        }
+
+    def test_a_page_declared_timestamp_is_preferred_over_the_manifest(self):
+        decision = module.decide(self.with_page_date("2026-02-16T18:00:05+02:00"), MANIFEST)
+
+        assert decision.status == "would_set"
+        assert decision.date == "2026-02-16T18:00:05+02:00"
+
+    def test_a_full_timestamp_is_written_as_it_stands_and_labelled_page_declared(self):
+        payload = module.apply_date(
+            self.with_page_date("2026-02-16T18:00:05+02:00"), "2026-02-16T18:00:05+02:00"
+        )
+
+        assert payload["source.created_at"] == "2026-02-16T18:00:05+02:00"
+        assert payload["provenance"][-1]["metadata"]["publication_time_source"] == "page_declared"
+
+    def test_a_record_outside_the_manifest_falls_back_to_no_date_rather_than_a_guess(self):
+        record = self.with_page_date("")
+
+        assert module.decide(record, {}).status == "no_manifest_date"
