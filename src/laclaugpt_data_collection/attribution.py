@@ -43,6 +43,15 @@ def match_account(
     segments = _path_segments(platform_url)
     if not segments:
         return None
+    if platform.casefold() == "x":
+        # X account identity is the first path segment on an actual X host,
+        # not a matching string elsewhere in a search/API/unrelated URL.
+        parsed = urlparse(platform_url)
+        if parsed.scheme not in {"http", "https"} or parsed.hostname not in {
+            "x.com", "www.x.com", "twitter.com", "www.twitter.com", "mobile.twitter.com"
+        }:
+            return None
+        segments = segments[:1]
     for row in rows:
         if str(row.get("platform") or "").casefold() != platform.casefold():
             continue

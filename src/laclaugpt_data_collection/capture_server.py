@@ -25,6 +25,7 @@ from . import __version__
 from .attribution import match_account
 from .capture import BrowserCapture
 from .collectors.platforms import PARSERS, tiktok_extras
+from .config import Settings
 from .media import CaptureTimeMediaHandoff, is_tiktok_media_host
 from .models import CanonicalRecord, CollectionProvenance, MediaReference, NormalizedRecord
 from .normalize import normalise
@@ -176,6 +177,10 @@ def status_payload(server: Any) -> dict[str, Any]:
     }
 
 
+class UnattributedXCapture(ValueError):
+    """An AI26 X page is outside the declared account sampling frame."""
+
+
 class CaptureServer(ThreadingHTTPServer):
     """HTTP endpoints: /capture, /ping, /tour and /status."""
 
@@ -188,6 +193,7 @@ class CaptureServer(ThreadingHTTPServer):
         project_id: str = "",
         capture_media_inline: bool = False,
         capture_media_max_bytes: int = 64 * 1024 * 1024,
+        machine: str | None = None,
     ) -> None:
         if host not in {"127.0.0.1", "localhost", "::1"}:
             raise ValueError("Firefox local capture server must bind to localhost")
@@ -214,6 +220,7 @@ class CaptureServer(ThreadingHTTPServer):
         }
         self.run_id = utc_stamp()
         self.project_id = project_id.strip()
+        self.machine = machine if machine is not None else Settings(_env_file=None).machine
         self.lock = threading.RLock()
         self._tz = self._load_timezone(self.cfg.timezone)
         super().__init__((host, port), Handler)
@@ -316,6 +323,8 @@ class Handler(BaseHTTPRequestHandler):
                 "new_posts": new_posts,
                 "posts_total": self.server.stats["posts"],
             })
+        except UnattributedXCapture as exc:
+            self._json(200, {"ok": True, "new_posts": 0, "skipped": str(exc)})
         except Exception as exc:  # noqa: BLE001
             with self.server.lock:
                 self.server.stats["errors"] += 1
@@ -389,8 +398,15 @@ class Handler(BaseHTTPRequestHandler):
         if body in (None, ""):
             return 0
 
-        payload = _decode_platform_body(body)
         account_row = self._account_row(platform, platform_url)
+        study = self.server.cfg.study.casefold().replace("_", "-").replace(" ", "-")
+        if platform == "x" and (study == "ai26" or study.startswith("ai26-")) and account_row is None:
+            with self.server.lock:
+                self.server.stats["x_unattributed"] += 1
+                self.server.stats["skipped"] += 1
+            raise UnattributedXCapture("X page has no declared study account")
+
+        payload = _decode_platform_body(body)
         account = (
             f"{account_row['name']}:{account_row['handle']}"
             if account_row is not None
@@ -407,6 +423,7 @@ class Handler(BaseHTTPRequestHandler):
             "project_id": self.server.project_id,
             "collection_id": self.server.project_id,
             "account": account,
+            "machine": self.server.machine,
         }
         # Issue #336: carry the study's own actor→arena mapping into the record.
         # Before this, a browser-captured X post recorded its author but not the
@@ -414,7 +431,7 @@ class Handler(BaseHTTPRequestHandler):
         # every external-link child that inherits their arena -- were blank, and
         # could not enter the paper's arena stratification at all.
         meta.update(capture_meta_for_account(account_row))
-        if platform == "x" and not meta.get("arena"):
+        if platform == "x" and account_row is None:
             with self.server.lock:
                 self.server.stats["x_unattributed"] += 1
 
@@ -468,6 +485,8 @@ class Handler(BaseHTTPRequestHandler):
                     if self.server.cfg.link_fetch_failure_blocks_parent:
                         raise RuntimeError(f"WEB child fetch failed for {url}: {outcome.error}")
                     continue
+                for event in outcome.record.provenance:
+                    event.metadata["machine"] = self.server.machine
                 child = outcome.record.model_dump(mode="json")
                 with self.server.lock:
                     if self.server.store.upsert_post(child, ""):

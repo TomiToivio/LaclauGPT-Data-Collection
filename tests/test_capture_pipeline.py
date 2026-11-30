@@ -3,7 +3,13 @@ from __future__ import annotations
 
 import json
 
-from laclaugpt_data_collection.capture_server import CaptureServer, _decode_platform_body
+import pytest
+
+from laclaugpt_data_collection.capture_server import (
+    CaptureServer,
+    UnattributedXCapture,
+    _decode_platform_body,
+)
 from laclaugpt_data_collection.collectors.ingest import ingest_capture
 from laclaugpt_data_collection.store import CollectionStore
 from tests.fixtures import tiktok_synthetic as tfx
@@ -94,6 +100,7 @@ class _ServerFixture(CaptureServer):
         # The handler reads the study identity from the server when building
         # capture provenance, so the socket-free fixture must expose it too.
         self.project_id = "synthetic-study"
+        self.machine = "custom"
         self.lock = threading.RLock()
         self._tz = None
         # attributes the handler touches indirectly
@@ -158,3 +165,46 @@ def test_store_roundtrip_and_manifest(tmp_path) -> None:
     assert store.get_cursor("synthetic-account", "tiktok") == "c1"
     store.close()
 
+
+
+@pytest.mark.parametrize("page", [
+    "https://x.com/unknown",
+    "https://x.com/home",
+    "https://x.com/search/synthetic_handle",
+    "https://example.invalid/synthetic_handle",
+])
+def test_ai26_unmatched_x_page_never_enters_store(tmp_path, page) -> None:
+    fixture = _ServerFixture(tmp_path / "data", tmp_path)
+    fixture.cfg.study = "ai26"
+    fixture.stats["x_unattributed"] = 0
+    handler = _handler(fixture)
+    with pytest.raises(UnattributedXCapture, match="no declared study account"):
+        handler._process_capture({
+            "platform": "x",
+            "platform_url": page,
+            "api_url": "https://x.com/i/api/graphql/q/UserTweets",
+            "body": xfx.TIMELINE,
+        })
+    assert fixture.stats["x_unattributed"] == 1
+    assert fixture.stats["skipped"] == 1
+    assert fixture.store.seen_count("x") == 0
+    assert not list((tmp_path / "data" / "normalized").glob("*.jsonl"))
+    assert not list((tmp_path / "data" / "raw").rglob("*.ndjson"))
+
+
+def test_ai26_declared_x_page_keeps_runtime_machine(tmp_path) -> None:
+    fixture = _ServerFixture(tmp_path / "data", tmp_path)
+    fixture.cfg.study = "ai26"
+    fixture.stats["x_unattributed"] = 0
+    handler = _handler(fixture)
+    assert handler._process_capture({
+        "platform": "x",
+        "platform_url": "https://x.com/synthetic_handle",
+        "api_url": "https://x.com/i/api/graphql/q/UserTweets",
+        "body": xfx.TIMELINE,
+    }) == 1
+    path = next((tmp_path / "data" / "normalized").glob("*.jsonl"))
+    record = json.loads(path.read_text().splitlines()[0])
+    assert record["source"]["raw_metadata"]["source_name"] == "Synthetic Group"
+    assert record["provenance"][0]["metadata"]["machine"] == "custom"
+    assert fixture.stats["x_unattributed"] == 0

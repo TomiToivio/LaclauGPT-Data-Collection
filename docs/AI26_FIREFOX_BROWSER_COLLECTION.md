@@ -236,3 +236,28 @@ Allas quota. `scripts/start_ai26_x_capture.sh status` prints the same line.
 A failing startup replay no longer kills the backend either: the replay is attempted, its error goes
 to `last_error`, and the capture server still binds its loopback port, because a host must be able to
 capture while the remote plane is unavailable.
+
+### Unmatched X pages and host provenance (#503)
+
+AI26 accepts X browser responses only when the visited page resolves to a declared
+study X account. Unmatched pages are rejected before writing raw or normalized
+data; the capture response reports "X page has no declared study account" and
+both `x_unattributed` and `skipped` count the rejected response (not individual
+posts). A declared account without an arena remains a separate configuration
+problem; no arena is invented. The declared page is the sampling source, not
+necessarily the author of every item in its timeline.
+
+New capture provenance uses the runtime `LACLAUGPT_MACHINE` setting as
+`metadata.machine`. For replay of local JSONL, the mirror preserves the original
+capture label and also writes its runtime label as `metadata.mirror_machine`
+when provenance exists. For rows without provenance, the sink stamps the runtime
+machine as before. The verification matrix prefers `mirror_machine` for host
+delivery audits and falls back to `machine`. These are configured machine labels,
+not globally unique physical host IDs. No canonical schema version change is
+needed: both fields are within the existing provenance metadata map.
+
+Already-persisted unmatched records and historical provenance are not silently
+deleted or reclassified. Review historical rows separately before any corrective
+migration. Restart each AI26 Firefox backend from the updated checkout with its
+correct machine setting, verify an unmatched page is skipped and a declared
+page reaches the shared MongoDB, then check the verification matrix.

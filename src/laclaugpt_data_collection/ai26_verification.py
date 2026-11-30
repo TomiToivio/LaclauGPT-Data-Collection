@@ -130,10 +130,11 @@ def _record_time(record: Mapping[str, Any]) -> datetime | None:
 
 def _record_machine(record: Mapping[str, Any]) -> str:
     provenance = record.get("provenance") or []
-    for event in provenance:
-        machine = (event.get("metadata") or {}).get("machine")
-        if isinstance(machine, str) and machine.strip():
-            return machine.strip()
+    for key in ("mirror_machine", "machine"):
+        for event in provenance:
+            machine = (event.get("metadata") or {}).get(key)
+            if isinstance(machine, str) and machine.strip():
+                return machine.strip()
     return ""
 
 

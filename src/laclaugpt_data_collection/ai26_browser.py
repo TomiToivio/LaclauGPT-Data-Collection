@@ -157,6 +157,10 @@ class JsonlDistributedMirror:
                             f"AI26 mirror refuses collection_id={collection_id!r} in {path.name}"
                         )
                     record["collection_id"] = PROJECT_ID
+                    # Preserve historical capture labels; the runtime mirror label is
+                    # authoritative for the host that delivered this local JSONL row.
+                    for event in record.get("provenance") or []:
+                        event.setdefault("metadata", {})["mirror_machine"] = self.settings.machine
                     try:
                         self.sink.ingest(record)
                     except HollowRecordError as exc:
@@ -275,6 +279,7 @@ def run_backend(
         host=host,
         port=port,
         project_id=settings.project_id,
+        machine=settings.machine,
         capture_media_inline=getattr(settings, "capture_media_inline", False),
         capture_media_max_bytes=getattr(settings, "capture_media_max_bytes", 64 * 1024 * 1024),
     )

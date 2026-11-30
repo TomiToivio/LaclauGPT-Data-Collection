@@ -96,3 +96,33 @@ def test_text_browser_settings_disable_inline_media_and_allas(monkeypatch: pytes
     settings = ai26_browser._text_browser_settings()
     assert settings.object_backend == "filesystem"
     assert settings.capture_media_inline is False
+
+
+
+def test_mirror_records_runtime_machine_without_rewriting_capture_label(tmp_path, monkeypatch):
+    from laclaugpt_data_collection.ai26_verification import _record_machine
+
+    private = tmp_path / "private"
+    private.mkdir()
+    study = private / "ai26.yaml"
+    study.write_text("study: ai26\nwindow: {start: 2026-09-01, end: 2026-12-31}\n")
+    normalized = tmp_path / "normalized"
+    normalized.mkdir()
+    row = {
+        "collection_id": "ai26",
+        "provenance": [{"metadata": {"machine": "laptop"}}],
+    }
+    (normalized / "x.jsonl").write_text(json.dumps(row) + "\n")
+    ingested = []
+    monkeypatch.setattr(ai26_browser, "DistributedCaptureSink", lambda settings: SimpleNamespace(
+        assert_private_config=lambda path: None, ingest=ingested.append,
+    ))
+    mirror = ai26_browser.JsonlDistributedMirror(
+        Settings(_env_file=None, machine="custom"), study_config=study, data_root=tmp_path,
+    )
+    assert mirror.scan_once()["synced"] == 1
+    assert ingested[0]["provenance"][0]["metadata"] == {
+        "machine": "laptop", "mirror_machine": "custom",
+    }
+    assert _record_machine(ingested[0]) == "custom"
+    assert _record_machine(row) == "laptop"
