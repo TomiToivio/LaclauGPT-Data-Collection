@@ -84,3 +84,20 @@ For ingestion outcomes preserve the returned handoff_status and handoff_reason;
 unknown means not checked, not ready. In field reports distinguish newly inserted,
 already present, unavailable and eligible-for-analysis records. Do not infer Step 0
 completion from a successful collection handoff.
+
+## Evidence in a field report
+
+For each provisional observation, copy the relevant original passage into
+`attributed_passages` with its `source_url`, attributed `speaker` and `time_context`.
+Leave unknown attribution or timing null. In `interpretation`, explain how the
+passage bears on the discovery question. Record competing explanations in
+`alternative_readings` and the limits of the sample in `uncertainty`.
+
+For example, if a union representative says “We reject the claim that AI
+makes unions obsolete”, attribute the rejection to the representative. The
+embedded claim alone cannot establish who endorses it. Use `finding=not_detected`
+when an inspected passage shows policy disagreement but supplies no evidence
+of an antagonistic frontier. Use `finding=abstain` when the original speech
+cannot be checked. Keep quotations, agent interpretation and human fieldnotes
+distinct. Share authorized evidence and gap references with the Discourse
+Cartographer and Cyborg Theorist through the configured shared transport.

@@ -201,3 +201,35 @@ def test_the_discover_operation_is_dispatched(monkeypatch) -> None:
     assert payload.get("ok") is True, f"discovery was not dispatched: {payload}"
     assert code == 0
     assert calls["request"].topics == ["data centre"]
+
+
+def test_attributed_fieldnote_is_persisted_separately_from_its_reading():
+    from laclaugpt_data_collection.integrations.cyborg_anthropologist import Report, save_report
+
+    class Store:
+        def update_one(self, query, update, *, upsert):
+            self.document = update["$setOnInsert"]
+
+    source = "https://example.org/hearing"
+    span = {"source_url": source, "passage": "I reject that claim.", "speaker": "Delegate"}
+    report = Report.model_validate({
+        "operation": "collection.field_report",
+        "task_id": "hearing",
+        "window_start": "2026-11-29T12:00:00Z",
+        "window_end": "2026-11-30T12:00:00Z",
+        "paper_revision": "fixture",
+        "searches": [], "coverage_gaps": [], "ingestion_outcomes": [],
+        "source_registrations": [], "limitations": [],
+        "observations": [{
+            "interpretation": "The delegate rejects a claim.",
+            "evidence_urls": [source], "attributed_passages": [span],
+            "alternative_readings": ["The objection may concern feasibility."],
+            "finding": "abstain", "uncertainty": "The quoted claim is missing.",
+        }],
+    })
+    store = Store()
+    save_report(report, store)
+    saved = store.document["observations"][0]
+    assert saved["attributed_passages"] == [{**span, "time_context": None}]
+    assert saved["finding"] == "abstain"
+    assert saved["alternative_readings"] == report.observations[0].alternative_readings

@@ -70,7 +70,16 @@ class Register(StrictModel):
     reason: str = Field(min_length=1, max_length=2000)
 
 
+class EvidenceSpan(StrictModel):
+    source_url: str = Field(min_length=1, max_length=4096)
+    passage: str = Field(min_length=1, max_length=4000)
+    speaker: str | None = Field(default=None, min_length=1, max_length=500)
+    time_context: str | None = Field(default=None, min_length=1, max_length=500)
+
+
 class Observation(StrictModel):
+    attributed_passages: list[EvidenceSpan] = Field(default_factory=list, max_length=20)
+    finding: Literal["provisional", "not_detected", "abstain"] = "provisional"
     interpretation: str = Field(min_length=1, max_length=4000)
     evidence_urls: list[str] = Field(max_length=20)
     uncertainty: str = Field(min_length=1, max_length=2000)
@@ -316,6 +325,8 @@ def save_report(report: Report, collection: Any) -> str:
     ):
         raise ValueError("valid timezone-aware report window required")
     for observation in report.observations:
+        for span in observation.attributed_passages:
+            public_url(span.source_url)
         for url in observation.evidence_urls:
             public_url(url)
     key = _identity("ai26:cyborg_anthropologist:" + report.task_id)
