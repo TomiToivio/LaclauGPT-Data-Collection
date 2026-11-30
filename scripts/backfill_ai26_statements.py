@@ -96,8 +96,8 @@ def _meta(html: str) -> dict[str, str]:
 def _pdf_text(body: bytes, path: Path) -> tuple[str, dict[str, Any]]:
     import pymupdf  # imported lazily: HTML statements do not need it
 
-    path.write_bytes(body)
-    document = pymupdf.open(path)
+    # AI26 retains extracted text and page provenance, not PDF binaries.
+    document = pymupdf.open(stream=body, filetype="pdf")
     try:
         pages = [page.get_text() for page in document]
         meta = dict(document.metadata or {})
@@ -152,7 +152,12 @@ def build_record(entry: dict[str, Any], fetched: dict[str, Any]) -> Any:
         RawCaptureSection,
         SourceSection,
     )
+    from laclaugpt_data_collection.realtime import parse_source_time
 
+    published = parse_source_time(fetched["page_meta"].get("published"))
+    arena = entry.get("arena", "")
+    if arena and arena not in {"elites", "parliamentary", "grassroots"}:
+        raise ValueError("invalid AI26 sampling arena")
     url = canonical_url(entry["url"])
     captured = datetime.now(timezone.utc).isoformat(timespec="seconds")
     metadata = {
@@ -161,6 +166,7 @@ def build_record(entry: dict[str, Any], fetched: dict[str, Any]) -> Any:
         "collection_id": "ai26",
         "issue": "508",
         "region": entry.get("region", ""),
+        "arena": arena,
         "actor": entry.get("actor", ""),
         "kind": entry.get("kind", ""),
         "language": entry.get("lang", ""),
@@ -195,6 +201,8 @@ def build_record(entry: dict[str, Any], fetched: dict[str, Any]) -> Any:
         ),
         source=SourceSection(
             platform="web",
+            created_at=published.isoformat() if published else None,
+            collected_at=captured,
             author=entry.get("actor", "") or fetched["page_meta"].get("author", ""),
             raw_ref=f"statement+sha256:{fetched['sha256']}",
             raw_metadata={"site": fetched["page_meta"].get("site", ""), "kind": entry.get("kind", "")},
@@ -249,7 +257,10 @@ def main(argv: list[str] | None = None) -> int:
         from laclaugpt_data_collection.config import Settings
         from laclaugpt_data_collection.factory import build_record_store
 
-        store = build_record_store(Settings())
+        settings = Settings()
+        if settings.project_id != "ai26" or not settings.mongodb_uri or not settings.ai26_text_only:
+            parser.error("AI26 text-only shared MongoDB configuration required")
+        store = build_record_store(settings)
 
     results: list[dict[str, Any]] = []
     exit_code = 0

@@ -80,3 +80,12 @@ class TestMachineStamp:
         stamp_machine(metadata, "custom")
 
         assert metadata == {"machine": "custom"}
+
+
+def test_cron_installer_does_not_schedule_media():
+    from pathlib import Path
+
+    installer = Path("scripts/install_cron_ai26.sh").read_text()
+    assert "run_ai26_localhost_collect.sh" in installer
+    assert "run_ai26_localhost_sync.sh" in installer
+    assert "run_ai26_localhost_media.sh" not in installer

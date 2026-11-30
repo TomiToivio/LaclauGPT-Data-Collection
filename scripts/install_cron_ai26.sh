@@ -14,7 +14,6 @@ cat >> "$TMP" <<EOF
 $BEGIN
 10 * * * * cd $ROOT && /bin/bash scripts/run_ai26_localhost_sync.sh >> data/logs/ai26-sync.log 2>&1
 17 * * * * cd $ROOT && /bin/bash scripts/run_ai26_localhost_collect.sh >> data/logs/ai26-collect.log 2>&1
-27 * * * * cd $ROOT && /bin/bash scripts/run_ai26_localhost_media.sh >> data/logs/ai26-media.log 2>&1
 $END
 EOF
 crontab "$TMP"

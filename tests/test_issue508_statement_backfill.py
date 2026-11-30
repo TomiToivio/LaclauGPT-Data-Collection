@@ -48,3 +48,22 @@ def test_metadata_is_read_from_the_page_but_never_trusted_blindly() -> None:
     assert meta["author"] == "Page Author"
     assert meta["published"] == "2026-08-27T10:00:00Z"
     assert meta["site"] == "Vasemmisto"
+
+
+def test_source_publication_time_drives_handoff_not_manifest_assertion():
+    from laclaugpt_data_collection.handoff import build_handoff
+
+    entry = {"url": "https://example.org/article", "arena": "grassroots",
+             "published": "2026-11-29"}
+    fetched = {"page_meta": {"published": "2026-08-27T10:00:00Z"},
+               "final_url": entry["url"], "http_status": 200,
+               "content_type": "text/html", "is_pdf": False, "text": "Original text",
+               "extra": {}, "sha256": "abc", "bytes": 13}
+    record = backfill.build_record(entry, fetched)
+    handoff = build_handoff(record.model_dump(mode="json"), project_id="ai26")
+    assert handoff["reason"] == "before_publication_date_floor"
+    assert handoff["arena"] == "grassroots"
+    assert record.provenance[0].metadata["manifest_published"] == "2026-11-29"
+    fetched["page_meta"]["published"] = "2026-10-01T10:00:00Z"
+    record = backfill.build_record(entry, fetched)
+    assert build_handoff(record.model_dump(mode="json"), project_id="ai26")["status"] == "ready"
