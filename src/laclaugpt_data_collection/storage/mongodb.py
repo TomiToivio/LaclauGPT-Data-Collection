@@ -83,20 +83,27 @@ class MongoRecordStore:
         return info
 
     def _stamp_machine(self, record: CanonicalRecord) -> None:
-        """Guarantee a host marker on every persisted record (issue #494).
+        """Make the host marker authoritative and keep the writer's claim beside it (#503).
 
-        Collectors reached the store through different writers, and the ones that did not build
-        their provenance through the distributed sink left ``metadata.machine`` empty — 29 of the
-        53 records written on 2026-11-30 carried no host at all, so a three-host audit could not
-        attribute them. The store is the one place every writer passes through, and a value that
-        is already present always wins.
+        Issue #494 established that every persisted record must name its host. Issue #503 showed the
+        next problem: the label could disagree with the machine that actually ran. One host synced
+        13,149 rows carrying both ``laptop`` and ``custom`` — its configured ``LACLAUGPT_MACHINE`` —
+        so an audit keyed on ``machine`` could not trust it.
+
+        Precedence: the runtime setting of the store doing the write is authoritative, because it is
+        the only value that describes the machine the record was actually written from. Whatever an
+        older build put there is preserved as ``machine_reported``, so nothing is lost and a
+        disagreement stays visible instead of being overwritten in silence.
         """
         if not self._machine:
             return
         if not record.provenance:
             return
         for provenance in record.provenance:
-            provenance.metadata.setdefault("machine", self._machine)
+            reported = str(provenance.metadata.get("machine") or "")
+            if reported and reported != self._machine:
+                provenance.metadata["machine_reported"] = reported
+            provenance.metadata["machine"] = self._machine
 
     def _payload(self, record: CanonicalRecord) -> dict[str, Any]:
         self._stamp_machine(record)

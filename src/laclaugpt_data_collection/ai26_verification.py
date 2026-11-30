@@ -94,9 +94,17 @@ def _record_source(record: Mapping[str, Any], declared: Mapping[str, Any] | None
         if isinstance(candidate, str) and candidate.strip():
             return candidate.strip()
     if declared:
-        author = str(source.get("author") or raw.get("handle") or "").strip().casefold()
-        if author:
-            if author in declared:
+        # Issue #503: a capture from a declared account's page can hold posts written by other
+        # accounts (retweets, quote chains). The observed page handle is then the honest link back
+        # to the declared source; without it the source reads "never" while its page was captured.
+        metadata = (record.get("provenance") or [{}])[0].get("metadata", {})
+        candidates = (
+            source.get("author") or raw.get("handle"),
+            metadata.get("observed_handle"),
+        )
+        for candidate in candidates:
+            author = str(candidate or "").strip().casefold()
+            if author and author in declared:
                 return declared[author]["source"]
     return ""
 

@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import __version__
@@ -118,6 +118,25 @@ def _decode_platform_body(body: Any) -> Any:
     return json.loads(text)
 
 
+def observed_handle(platform: str, platform_url: str) -> str:
+    """The page handle a capture came from, even when no study account declares it (#503).
+
+    A capture of a timeline nobody declared still knows whose page it was. Recording that handle is
+    what lets a later audit attribute the post to a declared account instead of reporting the handle
+    as "never" while its posts sit in the store. It is deliberately *not* treated as a declared
+    source: the record keeps ``account="unattributed"`` and gains ``attribution="observed_only"``.
+    """
+    segments = [s for s in urlsplit(platform_url).path.split("/") if s]
+    if not segments:
+        return ""
+    # x.com/<handle> and x.com/@<handle> are the same account; the reserved prefixes are not handles.
+    first = segments[0].lstrip("@")
+    reserved = {"i", "home", "explore", "search", "hashtag", "settings", "notifications", "messages"}
+    if platform == "x" and (first.casefold() in reserved or len(segments) < 1):
+        return ""
+    return first
+
+
 def capture_meta_for_account(account_row: dict[str, Any] | None) -> dict[str, str]:
     """The capture-envelope fields the study config declares for an account.
 
@@ -188,9 +207,15 @@ class CaptureServer(ThreadingHTTPServer):
         project_id: str = "",
         capture_media_inline: bool = False,
         capture_media_max_bytes: int = 64 * 1024 * 1024,
+        allow_bridge: bool = False,
     ) -> None:
-        if host not in {"127.0.0.1", "localhost", "::1"}:
-            raise ValueError("Firefox local capture server must bind to localhost")
+        # Loopback is the contract; a WSL2 guest talking to a Windows browser is the one case where
+        # the two loopbacks are different machines, and the operator has to ask for that explicitly.
+        if host not in {"127.0.0.1", "localhost", "::1"} and not allow_bridge:
+            raise ValueError(
+                "Firefox local capture server must bind to localhost "
+                "(set LACLAUGPT_BROWSER_ALLOW_BRIDGE=1 to bridge a WSL2 guest)"
+            )
         self.cfg: StudyConfig = load_config(study_config)
         self.store = CollectionStore(data_root)
         self.media_handoff = CaptureTimeMediaHandoff(self.store)
@@ -414,6 +439,16 @@ class Handler(BaseHTTPRequestHandler):
         # every external-link child that inherits their arena -- were blank, and
         # could not enter the paper's arena stratification at all.
         meta.update(capture_meta_for_account(account_row))
+        if account_row is None:
+            # Issue #503: keep what the capture observed, so the record can be attributed later
+            # instead of disappearing into an anonymous bucket. Never counted as a declared source.
+            observed = observed_handle(platform, platform_url)
+            if observed:
+                meta["observed_handle"] = observed
+            meta["account_declared"] = False
+            meta["attribution"] = "observed_only"
+        else:
+            meta["account_declared"] = True
         if platform == "x" and not meta.get("arena"):
             with self.server.lock:
                 self.server.stats["x_unattributed"] += 1
