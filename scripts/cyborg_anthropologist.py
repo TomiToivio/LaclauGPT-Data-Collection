@@ -40,12 +40,20 @@ from laclaugpt_data_collection.agents.cyborg_anthropologist import (  # noqa: E4
     FieldReport,
     build_markdown,
     canonical_url,
-    discover,
     inventory_snapshot,
     register_source,
 )
+from laclaugpt_data_collection.agents.cyborg_anthropologist import (  # noqa: E402
+    discover as _discover,
+)
+from laclaugpt_data_collection.agents.daily_run import (  # noqa: E402
+    DailyWindow,
+    run_daily,
+)
 
-DEFAULT_INVENTORY = Path("data/config/ai26.sources.toml")
+DEFAULT_INVENTORY = Path(
+    os.environ.get("LACLAUGPT_AI26_SOURCE_INVENTORY", "data/config/ai26.sources.toml")
+)
 FIELD_REPORTS = "ai26__field_reports"
 
 
@@ -78,7 +86,7 @@ def _cmd_discover(args: argparse.Namespace) -> int:
             {"project_id": args.project_id, "source.platform": "rss"}, {"source_url": 1}
         )
     }
-    candidates = discover(
+    candidates = _discover(
         inventory_path=args.inventory,
         topics=args.topic,
         arena=args.arena,
@@ -241,6 +249,155 @@ def _cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_daily(args: argparse.Namespace) -> int:
+    """One bounded daily pass: discover, ingest, optionally register, always report.
+
+    Idempotent per window: running it twice for the same day returns the first result instead of
+    writing a second report, and a run without agent capacity is persisted as deferred with a retry
+    time rather than being reported as if it had happened.
+    """
+    db = _db()
+    end = (
+        datetime.fromisoformat(args.window_end.replace("Z", "+00:00"))
+        if args.window_end
+        else datetime.now(timezone.utc)
+    )
+    window = DailyWindow(end=end, days=args.window_days)
+    builder = _statement_builder()
+
+    def discover(window: DailyWindow):
+        known = {
+            str(row.get("source_url") or "")
+            for row in db["ai26__records"].find(
+                {"project_id": args.project_id, "source.platform": "rss"}, {"source_url": 1}
+            )
+        }
+        candidates = _discover(
+            inventory_path=args.inventory,
+            topics=args.topic,
+            arena=args.arena,
+            limit=args.limit,
+            known_urls=known,
+            max_age_days=args.max_age_days,
+        )
+        return [candidate.to_dict() for candidate in candidates if not candidate.already_in_corpus]
+
+    def submit(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        outcomes: list[dict[str, Any]] = []
+        store = None
+        if args.apply:
+            from laclaugpt_data_collection.config import Settings
+            from laclaugpt_data_collection.factory import build_record_store
+
+            store = build_record_store(Settings())
+        workdir = Path(args.workdir or (ROOT / "data" / "ai26" / "statements"))
+        workdir.mkdir(parents=True, exist_ok=True)
+        for candidate in candidates[: args.max_submit]:
+            url = canonical_url(str(candidate.get("url") or ""))
+            outcome: dict[str, Any] = {"url": url}
+            try:
+                fetched = builder.extract(url, workdir)
+                if not fetched["text"].strip():
+                    raise ValueError("no extractable text")
+                entry = {
+                    "id": f"agent:{hashlib.sha256(url.encode()).hexdigest()[:16]}",
+                    "url": url,
+                    "title": str(fetched["page_meta"].get("title") or ""),
+                    "actor": str(fetched["page_meta"].get("author") or ""),
+                    "lang": str(fetched["page_meta"].get("language") or ""),
+                    "region": args.region,
+                    "arena": str(candidate.get("arena") or args.arena),
+                    "kind": "web_page",
+                    "published": str(fetched["page_meta"].get("published") or ""),
+                    "note": "discovered_by=cyborg_anthropologist",
+                }
+                fetched["extra"] = {
+                    **fetched.get("extra", {}),
+                    "retrieval_method": "agent-submit",
+                    "text_coverage": "full_text",
+                    "discovered_by": "cyborg_anthropologist",
+                }
+                outcome["chars"] = len(fetched["text"])
+                if store is None:
+                    outcome["status"] = "dry-run"
+                else:
+                    stored = builder.build_record(entry, fetched)
+                    outcome["status"] = "inserted" if store.upsert(stored) else "present"
+            except Exception as exc:  # noqa: BLE001 - one URL must not stop the day
+                outcome.update(status="failed", reason=f"{type(exc).__name__}: {str(exc)[:160]}")
+            outcomes.append(outcome)
+        return outcomes
+
+    def register(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        if not args.register_feed:
+            return []
+        result = register_source(
+            inventory_path=args.inventory,
+            audit_path=Path(args.audit),
+            kind="feed",
+            fields={
+                "name": args.register_name or "agent_registered",
+                "feed_url": args.register_feed,
+                "arena": args.register_arena or args.arena or "elites",
+                "source_family": args.register_family or "discovered by the cyborg anthropologist",
+            },
+            reason=args.register_reason or "recurring source surfaced during daily discovery",
+            owned_by=args.register_owned_by,
+            apply=args.apply,
+        )
+        return [result]
+
+    def report(notes: dict[str, Any]) -> str:
+        from laclaugpt_data_collection.agents.cyborg_anthropologist import (
+            FieldReport,
+            build_markdown,
+        )
+
+        document = FieldReport(
+            project_id=args.project_id,
+            window_start=str(notes["window_start"]),
+            window_end=str(notes["window_end"]),
+            observations=list(args.observation or []),
+            candidates=list(notes.get("candidates") or []),
+            ingested=list(notes.get("ingested") or []),
+            registrations=list(notes.get("registrations") or []),
+            blind_spots=list(args.blind_spot or []),
+            searches=[f"topic:{topic}" for topic in args.topic],
+            uncertainties=list(notes.get("errors") or []),
+        ).to_document()
+        document["markdown"] = build_markdown(
+            FieldReport(
+                project_id=args.project_id,
+                window_start=str(notes["window_start"]),
+                window_end=str(notes["window_end"]),
+                observations=list(args.observation or []),
+                candidates=list(notes.get("candidates") or []),
+                ingested=list(notes.get("ingested") or []),
+                registrations=list(notes.get("registrations") or []),
+                blind_spots=list(args.blind_spot or []),
+            )
+        )
+        if args.apply:
+            db["ai26__field_reports"].update_one(
+                {"id": document["id"]}, {"$set": document}, upsert=True
+            )
+        return document["id"]
+
+    result = run_daily(
+        project_id=args.project_id,
+        window=window,
+        tasks=db["ai26__agent_runs"],
+        discover=discover,
+        submit=submit,
+        register=register,
+        report=report,
+        apply=args.apply,
+        capacity_available=not args.no_capacity,
+    )
+    print(json.dumps(result.to_document(), indent=2, ensure_ascii=False))
+    return 0 if result.status in {"done", "deferred"} else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -279,12 +436,42 @@ def main(argv: list[str] | None = None) -> int:
     p_register.add_argument("--apply", action="store_true")
     p_register.set_defaults(func=_cmd_register)
 
+    p_daily = sub.add_parser("daily", help="one idempotent daily pass: discover, ingest, report")
+    p_daily.add_argument("--topic", action="append", required=True)
+    p_daily.add_argument("--arena", choices=["elites", "grassroots", "parliamentary"])
+    p_daily.add_argument("--limit", type=int, default=20)
+    p_daily.add_argument("--max-age-days", type=int, default=3)
+    p_daily.add_argument("--max-submit", type=int, default=10)
+    p_daily.add_argument("--window-days", type=int, default=1)
+    p_daily.add_argument("--window-end", default="", help="ISO timestamp; default now (UTC)")
+    p_daily.add_argument("--region", default="")
+    p_daily.add_argument("--observation", action="append", default=[])
+    p_daily.add_argument("--blind-spot", action="append", default=[])
+    p_daily.add_argument(
+        "--register-feed", default="", help="verified feed URL to register this run"
+    )
+    p_daily.add_argument("--register-name", default="")
+    p_daily.add_argument(
+        "--register-arena", default="", choices=["", "elites", "grassroots", "parliamentary"]
+    )
+    p_daily.add_argument("--register-family", default="")
+    p_daily.add_argument("--register-reason", default="")
+    p_daily.add_argument("--register-owned-by", default="")
+    p_daily.add_argument("--no-capacity", action="store_true", help="simulate a deferred run")
+    p_daily.add_argument("--workdir", default="")
+    p_daily.add_argument("--apply", action="store_true")
+    p_daily.set_defaults(func=_cmd_daily)
+
     p_report = sub.add_parser("report", help="write the field report from a notes file")
     p_report.add_argument("--notes", required=True)
     p_report.add_argument("--apply", action="store_true")
     p_report.set_defaults(func=_cmd_report)
 
     args = parser.parse_args(argv)
+    # A relative inventory path means "the one this checkout deploys", not "relative to wherever the
+    # operator happened to start the command".
+    if not Path(args.inventory).is_absolute():
+        args.inventory = ROOT / args.inventory
     return int(args.func(args))
 
 
