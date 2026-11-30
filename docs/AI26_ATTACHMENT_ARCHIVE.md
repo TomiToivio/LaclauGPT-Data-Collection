@@ -107,3 +107,29 @@ isolation, key safety and the adapter.
 - Any multimodal processing, and any job that would enqueue archived files for analysis.
 - Dashboard surfacing of attachment metadata.
 - EP24: untouched by construction — the bucket, prefix and project id are explicit arguments.
+
+## Canonical Mongo worker (production integration)
+
+The opt-in worker from #530 reads the existing AI26 canonical records, including
+inline native X, Bluesky and Mastodon captures. It does not require capture loops
+to wait for attachment downloads or to write new media references into the text
+handoff. The worker also considers existing explicit media/file references and
+direct PDF URLs. No schema version change is needed: attachment status is an
+additive entry in the existing private `source.raw_metadata` map.
+
+On each authorized collector host, using the existing AI26-only Mongo/Allas
+configuration, configure the exact approved HTTPS CDN and document hosts, then run:
+
+```bash
+export LACLAUGPT_AI26_ATTACHMENT_ARCHIVE=1
+export LACLAUGPT_AI26_ATTACHMENT_HOSTS='<approved comma-separated hostnames>'
+python -m laclaugpt_data_collection.ai26_attachment_archive --limit 25
+```
+
+The worker defaults to disabled. It verifies uploaded bytes by SHA-256 readback,
+stores state `archived` with `analysis_state: deferred` and never creates
+analysis jobs. Unlike the standalone smoke utility, its object layout is the
+existing distributed namespace's `media/attachments/<sha256>` layout.
+Do not run both implementations as production workers. Run only one canonical
+worker at a time until cross-host leasing is implemented. Host smoke validation
+and public snapshot exclusion must be confirmed before enabling scheduled runs.
