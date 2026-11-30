@@ -7,6 +7,7 @@ The #508 backfill stored 43 documents whose text is present and whose `handoff` 
 The rule these tests protect: the *publisher* decides the date. A re-fetch that still carries no date
 leaves the record excluded, because an invented date is invisible and a visible gap is auditable.
 """
+
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -26,8 +27,12 @@ def _doc(url: str = "https://example.org/article") -> dict:
         "collection_id": "ai26",
         "content": {"text": "body text that must not change"},
         "source": {"platform": "web", "created_at": None, "language": "en"},
-        "handoff": {"status": "excluded", "reason": "missing_source_publication_time",
-                    "published_at": None, "revision": "r1"},
+        "handoff": {
+            "status": "excluded",
+            "reason": "missing_source_publication_time",
+            "published_at": None,
+            "revision": "r1",
+        },
     }
 
 
