@@ -27,6 +27,7 @@ class MongoRecordStore:
         connect_timeout_ms: int = 2000,
         graph_max_depth: int = 3,
         client_factory: Any | None = None,
+        machine: str = "",
     ) -> None:
         if not uri:
             raise RuntimeError("MongoDB URI is required")
@@ -40,6 +41,7 @@ class MongoRecordStore:
             client_factory = MongoClient
         self.project_id = project_id
         self.graph_max_depth = max(0, graph_max_depth)
+        self._machine = machine
         self._client = client_factory(uri, serverSelectionTimeoutMS=connect_timeout_ms)
         self._database = self._client[database]
         self._collection = self._database[collection]
@@ -80,7 +82,24 @@ class MongoRecordStore:
             info["version"] = "unknown"
         return info
 
+    def _stamp_machine(self, record: CanonicalRecord) -> None:
+        """Guarantee a host marker on every persisted record (issue #494).
+
+        Collectors reached the store through different writers, and the ones that did not build
+        their provenance through the distributed sink left ``metadata.machine`` empty — 29 of the
+        53 records written on 2026-11-30 carried no host at all, so a three-host audit could not
+        attribute them. The store is the one place every writer passes through, and a value that
+        is already present always wins.
+        """
+        if not self._machine:
+            return
+        if not record.provenance:
+            return
+        for provenance in record.provenance:
+            provenance.metadata.setdefault("machine", self._machine)
+
     def _payload(self, record: CanonicalRecord) -> dict[str, Any]:
+        self._stamp_machine(record)
         payload = record.model_dump(mode="json")
         collection_id, arena = _routing_metadata(record, self.project_id)
         payload["project_id"] = self.project_id

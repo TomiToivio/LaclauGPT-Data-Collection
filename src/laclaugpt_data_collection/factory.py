@@ -25,6 +25,7 @@ def _build_mongodb_store(settings: Settings) -> RecordStore:
         project_id=settings.project_id,
         connect_timeout_ms=settings.mongodb_connect_timeout_ms,
         graph_max_depth=settings.mongodb_graph_max_depth,
+        machine=settings.machine,
     )
     store.ping()
     return store

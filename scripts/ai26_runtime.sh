@@ -31,16 +31,21 @@ ai26_prepend_runtime_path() {
     home="${home:-/root}"
     export HOME="${home}"
   fi
+  # Build the prefix in priority order and prepend it once. Prepending each directory in a
+  # loop reverses the order: the last candidate (a uv tool shim such as graphifyy) would win
+  # over the editable install and `python -m laclaugpt_data_collection...` would fail. Issue #494.
   local candidate
+  local prefix=""
   for candidate in \
     "${root}/.venv/bin" \
     "${home}/.local/bin" \
     "${home}"/.local/share/uv/tools/*/bin
   do
     if [[ -d "${candidate}" ]]; then
-      PATH="${candidate}:${PATH}"
+      prefix="${prefix:+${prefix}:}${candidate}"
     fi
   done
+  PATH="${prefix:+${prefix}:}${PATH}"
   export PATH
   export AI26_REPO_ROOT="${root}"
 }
