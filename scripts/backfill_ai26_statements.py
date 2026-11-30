@@ -249,6 +249,9 @@ def build_record(entry: dict[str, Any], fetched: dict[str, Any]) -> Any:
         if fetched["is_pdf"]
         else ("markdown" if not fetched["content_type"].startswith("text/html") else "html"),
         "retrieval_method": fetched["extra"].get("retrieval_method", "manifest-fetch"),
+        # A paper's abstract is not the article. When a caller knows which one it stored, the record
+        # has to say so — otherwise the corpus cannot tell a full text from a summary later.
+        "text_coverage": fetched["extra"].get("text_coverage", ""),
         "supplied_file": fetched["extra"].get("file_path", ""),
         "supplied_file_sha256": fetched["extra"].get("file_sha256", ""),
         "note": entry.get("note", ""),
