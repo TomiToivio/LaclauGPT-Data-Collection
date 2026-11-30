@@ -6,6 +6,7 @@ platform payloads, normalizes records and persists raw plus canonical output.
 
 Normal CI can also exercise ``capture_to_record`` directly without sockets.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -112,7 +113,7 @@ def _decode_platform_body(body: Any) -> Any:
         raise ValueError("capture body is not text or JSON")
     text = body.lstrip("\ufeff \t\r\n")
     if text.startswith("for (;;);"):
-        text = text[len("for (;;);"):].lstrip()
+        text = text[len("for (;;);") :].lstrip()
     if text.startswith(")]}'"):
         text = text.split("\n", 1)[1] if "\n" in text else text[4:].lstrip(", \t\r\n")
     return json.loads(text)
@@ -277,11 +278,14 @@ class Handler(BaseHTTPRequestHandler):
         raw = self.rfile.read(length) if length else b"{}"
 
         if path == "/ping":
-            self._json(200, {
-                "ok": True,
-                "collector": COLLECTOR_VERSION,
-                "active": self.server.active(),
-            })
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "collector": COLLECTOR_VERSION,
+                    "active": self.server.active(),
+                },
+            )
             return
         if path != "/capture":
             self._json(404, {"error": "not found"})
@@ -289,11 +293,14 @@ class Handler(BaseHTTPRequestHandler):
         if not self.server.active():
             with self.server.lock:
                 self.server.stats["skipped"] += 1
-            self._json(200, {
-                "ok": True,
-                "skipped": "outside study window",
-                "date": str(self.server.local_today()),
-            })
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "skipped": "outside study window",
+                    "date": str(self.server.local_today()),
+                },
+            )
             return
 
         try:
@@ -311,11 +318,14 @@ class Handler(BaseHTTPRequestHandler):
             self.server.stats["captures"] += 1
         try:
             new_posts = self._process_capture(data)
-            self._json(200, {
-                "ok": True,
-                "new_posts": new_posts,
-                "posts_total": self.server.stats["posts"],
-            })
+            self._json(
+                200,
+                {
+                    "ok": True,
+                    "new_posts": new_posts,
+                    "posts_total": self.server.stats["posts"],
+                },
+            )
         except Exception as exc:  # noqa: BLE001
             with self.server.lock:
                 self.server.stats["errors"] += 1
@@ -325,14 +335,17 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path == "/tour":
             cfg = self.server.cfg
-            self._json(200, {
-                "active": self.server.active(),
-                "date": str(self.server.local_today()),
-                "study": cfg.study,
-                "accounts": self.server.tour_accounts(),
-                "window": {"start": str(cfg.start), "end": str(cfg.end)},
-                "timezone": cfg.timezone,
-            })
+            self._json(
+                200,
+                {
+                    "active": self.server.active(),
+                    "date": str(self.server.local_today()),
+                    "study": cfg.study,
+                    "accounts": self.server.tour_accounts(),
+                    "window": {"start": str(cfg.start), "end": str(cfg.end)},
+                    "timezone": cfg.timezone,
+                },
+            )
         elif path == "/status":
             self._json(200, status_payload(self.server))
         else:
@@ -357,11 +370,11 @@ class Handler(BaseHTTPRequestHandler):
             self._json(400, {"error": "bad media envelope"})
             return
         try:
-            metadata = json.loads(raw[4:4 + metadata_length])
+            metadata = json.loads(raw[4 : 4 + metadata_length])
         except (json.JSONDecodeError, UnicodeDecodeError):
             self._json(400, {"error": "bad media metadata"})
             return
-        body = raw[4 + metadata_length:]
+        body = raw[4 + metadata_length :]
         status_code = int(metadata.get("status_code") or 0)
         content_range = str(metadata.get("content_range") or "")
         if not _complete_media_response(status_code, content_range, len(body)):
@@ -378,13 +391,14 @@ class Handler(BaseHTTPRequestHandler):
             self.server.stats["media_captures"] += 1
             self.server.stats["media_linked"] += int(result["linked"])
         self._json(200, {"ok": True, **result})
+
     def _process_capture(self, data: dict[str, Any]) -> int:
         platform = data.get("platform", "")
         api_url = data.get("api_url", "")
         platform_url = data.get("platform_url", "") or api_url
-        captured_at = data.get("captured_at", "") or datetime.now(
-            timezone.utc
-        ).isoformat(timespec="seconds")
+        captured_at = data.get("captured_at", "") or datetime.now(timezone.utc).isoformat(
+            timespec="seconds"
+        )
         body = data.get("body")
         if body in (None, ""):
             return 0
@@ -396,6 +410,13 @@ class Handler(BaseHTTPRequestHandler):
             if account_row is not None
             else "unattributed"
         )
+        # Issue #503: keep the capture, but say plainly that no declared account matched, and keep
+        # the handle the browser was actually on, so an audit can name it without the corpus
+        # claiming the study sampled it.
+        observed_handle = ""
+        if account_row is None and platform in {"x", "twitter"}:
+            segments = urlparse(platform_url).path.strip("/").split("/")
+            observed_handle = segments[0].lstrip("@") if segments and segments[0] else ""
         meta = {
             "captured_at": captured_at,
             "collector_version": COLLECTOR_VERSION,
@@ -408,6 +429,10 @@ class Handler(BaseHTTPRequestHandler):
             "collection_id": self.server.project_id,
             "account": account,
         }
+        if account_row is None:
+            meta["unattributed"] = True
+            if observed_handle:
+                meta["observed_handle"] = observed_handle
         # Issue #336: carry the study's own actor→arena mapping into the record.
         # Before this, a browser-captured X post recorded its author but not the
         # arena the config declares for that handle, so 100% of X records -- and
@@ -419,31 +444,39 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.stats["x_unattributed"] += 1
 
         with self.server.lock:
-            raw_ref = self.server.store.append_raw(platform, {
-                "url": api_url,
-                "ts": captured_at,
-                "platform_url": platform_url,
-                "data": payload,
-            })
+            raw_ref = self.server.store.append_raw(
+                platform,
+                {
+                    "url": api_url,
+                    "ts": captured_at,
+                    "platform_url": platform_url,
+                    "data": payload,
+                },
+            )
             new_posts = 0
             new_records: list[dict] = []
             records = self._records_for(platform, payload, api_url, platform_url, meta, raw_ref)
+            if account_row is None:
+                # Issue #503: the flag has to live on the record's source section, because that is
+                # what the handoff reads. Provenance alone would let an unattributed capture pass
+                # as an ordinary record with a blank arena.
+                for record in records:
+                    source = record.setdefault("source", {})
+                    source["unattributed"] = True
+                    if observed_handle:
+                        source["observed_handle"] = observed_handle
             for record in records:
                 inserted = self.server.store.upsert_post(record, raw_ref)
                 if getattr(self.server, "capture_media_inline", False):
-                    self.server.stats["media_linked"] += (
-                        self.server.media_handoff.register_record(record)
+                    self.server.stats["media_linked"] += self.server.media_handoff.register_record(
+                        record
                     )
                 if inserted:
                     new_posts += 1
                     new_records.append(record)
             self.server.stats["posts"] += new_posts
 
-        if (
-            platform == "x"
-            and new_records
-            and self.server.cfg.fetch_external_links_as_web_sources
-        ):
+        if platform == "x" and new_records and self.server.cfg.fetch_external_links_as_web_sources:
             self._fetch_web_children(new_records)
         return new_posts
 
@@ -529,10 +562,10 @@ class Handler(BaseHTTPRequestHandler):
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="laclaugpt-capture-server")
-    parser.add_argument("--study-config", required=True,
-                        help="study YAML configuration (ignored local file)")
-    parser.add_argument("--data-root", required=True,
-                        help="persistent collection data root")
+    parser.add_argument(
+        "--study-config", required=True, help="study YAML configuration (ignored local file)"
+    )
+    parser.add_argument("--data-root", required=True, help="persistent collection data root")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--capture-media-inline", action="store_true")
@@ -551,18 +584,20 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         pass
     finally:
-        server.store.write_manifest({
-            "study": server.cfg.study,
-            "collector_version": COLLECTOR_VERSION,
-            "git_commit": git_commit(),
-            "run_id": server.run_id,
-            "stats": dict(server.stats),
-            "seen_total": server.store.seen_count(),
-            "missing_candidates": server.cfg.missing_candidates(),
-            "window": {"start": str(server.cfg.start), "end": str(server.cfg.end)},
-            "timezone": server.cfg.timezone,
-            "run_finished": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        })
+        server.store.write_manifest(
+            {
+                "study": server.cfg.study,
+                "collector_version": COLLECTOR_VERSION,
+                "git_commit": git_commit(),
+                "run_id": server.run_id,
+                "stats": dict(server.stats),
+                "seen_total": server.store.seen_count(),
+                "missing_candidates": server.cfg.missing_candidates(),
+                "window": {"start": str(server.cfg.start), "end": str(server.cfg.end)},
+                "timezone": server.cfg.timezone,
+                "run_finished": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            }
+        )
         server.store.close()
         server.server_close()
     return 0
