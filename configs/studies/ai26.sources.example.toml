@@ -1598,3 +1598,41 @@ arena = "grassroots"
 source_family = "Finnish cultural journal Kulttuurivihkot — AI and technology essays"
 sampling_rationale = "Long-form essays on AI, humanity and weapons technology."
 priority = "P1"
+
+# ---------------------------------------------------------------------------
+# Finnish elite stratum: non-ETLA institutional and industry articulations
+# (added 2026-11-30 from issue #527; the elite/fi cell was 41 of 42 records ETLA)
+# ---------------------------------------------------------------------------
+
+[[feed]]
+name = "vtt"
+feed_url = "https://www.vttresearch.com/fi/rss.xml"
+homepage = "https://www.vttresearch.com/"
+arena = "elites"
+source_family = "Finnish state research institute (VTT) - technology policy and applied AI"
+sampling_rationale = "VTT Technical Research Centre of Finland is the state's applied-technology research institute and the Finnish R&D-policy articulation of AI: it speaks for publicly funded technology capability rather than for a firm or a movement. The elites arena names regions [GLOBAL, US, EU, FI], but its Finnish-region material was a single think tank (ETLA, 41 of 42 records at 2026-11-30), so the Finnish elite cell measured one institute's voice. Adding a state research institute changes what the cell can support: differences between a research institute's and a state institute's framing become visible. Inclusion is a SAMPLING decision, never an ideological classification; VTT is a research organisation and its positions are not treated as discourse ground truth. Verified live 2026-11-30: HTTP 200, 50 items, newest 2026-11-09 ('Elintarviketeollisuuden sivuvirroista uusia proteiiniainesosia'), AI vocabulary present in the current window. NOT all items are AI-related; relevance stays an analysis-stage judgement."
+priority = "P2"
+active = true
+last_verified = "2026-11-30"
+
+[[feed]]
+name = "eva"
+feed_url = "https://www.eva.fi/feed/"
+homepage = "https://www.eva.fi/"
+arena = "elites"
+source_family = "Finnish business-policy think tank (EVA) - growth, competitiveness and technology"
+sampling_rationale = "EVA (Elinkeinoelämän valtuuskunta) is the Finnish business-policy think tank: the employer-side, competitiveness-and-growth articulation of technology that sits beside ETLA's economic-research articulation. Both are business-adjacent, and that is the point of adding a second one - the elite cell's claim is about an arena of institutional voices, not about one institute, and two think tanks with different mandates (research institute vs. business-policy advocacy) let a reader see whether a framing is institute-specific. Inclusion is a SAMPLING decision, never an ideological classification; EVA is an advocacy actor with its own position and that position is not treated as discourse ground truth. Verified live 2026-11-30: HTTP 200, 12 items, newest 2026-11-23. NOT all items are AI-related; relevance stays an analysis-stage judgement."
+priority = "P2"
+active = true
+last_verified = "2026-11-30"
+
+[[feed]]
+name = "tekniikkatalous"
+feed_url = "https://www.tekniikkatalous.fi/feed"
+homepage = "https://www.tekniikkatalous.fi/"
+arena = "elites"
+source_family = "Finnish technology press (Tekniikka&Talous) - industry commentary"
+sampling_rationale = "Tekniikka&Talous is the Finnish technology and industry trade press: the professional readership that implements AI in firms, and the venue where Finnish industry commentary appears daily. The elites arena names techno-optimism and frontier-lab discourse; a national technology press supplies the Finnish-region version of exactly that register, which a think tank's policy prose does not. Inclusion is a SAMPLING decision, never an ideological classification; the paper is a commercial publisher and its framing is not treated as discourse ground truth. Verified live 2026-11-30: HTTP 200, 10 items, newest 2026-11-30, AI vocabulary present in the current window. NOT all items are AI-related and the feed carries general technology stories; relevance stays an analysis-stage judgement."
+priority = "P2"
+active = true
+last_verified = "2026-11-30"
