@@ -18,7 +18,7 @@ import threading
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import urlparse, urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -146,6 +146,21 @@ def observed_handle(platform: str, platform_url: str) -> str:
     if platform == "x" and (first.casefold() in reserved or len(segments) < 1):
         return ""
     return first
+
+
+def author_account_row(
+    record: dict[str, Any],
+    platform: str,
+    resolve: Callable[[str, str], dict[str, Any] | None],
+) -> dict[str, Any] | None:
+    """Attribute a capture by the post's author, not by the page the browser happened to be on.
+
+    Browsing a home timeline captures posts from many accounts while `platform_url` stays `/home`,
+    which is where declared accounts used to lose their attribution and every post landed in the
+    unattributed bucket (#503, #494).
+    """
+    author = str(record.get("source", {}).get("author") or "").lstrip("@")
+    return resolve(platform, f"https://x.com/{author}") if author else None
 
 
 def capture_meta_for_account(account_row: dict[str, Any] | None) -> dict[str, str]:
@@ -493,9 +508,6 @@ class Handler(BaseHTTPRequestHandler):
                 meta["unattributed"] = True
         else:
             meta["account_declared"] = True
-        if platform == "x" and not meta.get("arena"):
-            with self.server.lock:
-                self.server.stats["x_unattributed"] += 1
 
         with self.server.lock:
             raw_ref = self.server.store.append_raw(
@@ -514,9 +526,24 @@ class Handler(BaseHTTPRequestHandler):
                 # Use the existing canonical metadata map, not undeclared schema fields.
                 for record in records:
                     metadata = record["source"]["raw_metadata"]
+                    # A capture of a declared account's post is attributable even when the browser
+                    # was on /home rather than on that account's profile: the author is in the
+                    # payload, so the arena follows the author, not the page that happened to be
+                    # open. Only a genuine miss keeps the unattributed marker (#503, #494).
+                    author_row = author_account_row(record, platform, self._account_row)
+                    if author_row is not None:
+                        metadata.update(capture_meta_for_account(author_row))
+                        metadata["account"] = f"{author_row['name']}:{author_row['handle']}"
+                        metadata["account_declared"] = True
+                        metadata["attribution"] = "author_match"
+                        metadata.pop("unattributed", None)
+                        continue
                     metadata["unattributed"] = True
                     if observed_page:
                         metadata["observed_handle"] = observed_page
+                if any(r["source"]["raw_metadata"].get("unattributed") for r in records):
+                    with self.server.lock:
+                        self.server.stats["x_unattributed"] += 1
             for record in records:
                 inserted = self.server.store.upsert_post(record, raw_ref)
                 if getattr(self.server, "capture_media_inline", False):

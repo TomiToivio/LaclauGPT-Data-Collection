@@ -241,8 +241,11 @@ Install entries using your local absolute checkout path; keep the real path only
 ```cron
 10 * * * * cd <absolute-repo-path> && bash scripts/run_ai26_localhost_sync.sh >> data/logs/ai26-sync.log 2>&1
 17 * * * * cd <absolute-repo-path> && bash scripts/run_ai26_localhost_collect.sh >> data/logs/ai26-collect.log 2>&1
-27 * * * * cd <absolute-repo-path> && bash scripts/run_ai26_localhost_media.sh >> data/logs/ai26-media.log 2>&1
 ```
+
+Two entries, not three: AI26 is text-only until media collection is reauthorized (#502). The media
+cron that older installations carry is removed by `scripts/install_cron_ai26.sh`, which rewrites the
+whole marked block, and a text-only no-op launcher would not have satisfied that criterion anyway.
 
 Do not put secrets directly in crontab. The wrappers load the ignored `data/config/ai26-localhost.env` file.
 

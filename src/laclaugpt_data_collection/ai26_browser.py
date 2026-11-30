@@ -229,6 +229,49 @@ def startup_scan(mirror: Any) -> bool:
     return True
 
 
+def _relay(port: int, target_host: str, target_port: int) -> None:
+    """A TCP relay so a second documented port reaches the one real backend.
+
+    The collector is study-profile specific: the comment in its `capture.js` says Brazil26 is 8765
+    and AI26 is 8766, while a fresh install still defaults to 8765. Rather than run two servers over
+    one state file, the backend can accept connections on both ports and forward one to the other.
+    """
+    import socket
+    import threading
+
+    def pump(source: socket.socket, sink: socket.socket) -> None:
+        try:
+            while chunk := source.recv(65536):
+                sink.sendall(chunk)
+        except OSError:
+            pass
+        finally:
+            for sock in (source, sink):
+                try:
+                    sock.shutdown(socket.SHUT_RDWR)
+                except OSError:
+                    pass
+                sock.close()
+
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    listener.bind(("127.0.0.1", port))
+    listener.listen(32)
+    print(f"relaying 127.0.0.1:{port} -> {target_host}:{target_port}", flush=True)
+    while True:
+        try:
+            client, _ = listener.accept()
+        except OSError:
+            return
+        try:
+            upstream = socket.create_connection((target_host, target_port), timeout=10)
+        except OSError:
+            client.close()
+            continue
+        threading.Thread(target=pump, args=(client, upstream), daemon=True).start()
+        threading.Thread(target=pump, args=(upstream, client), daemon=True).start()
+
+
 def run_backend(
     *,
     study_config: str,
@@ -236,6 +279,7 @@ def run_backend(
     host: str,
     port: int,
     sync_interval: float,
+    forward_ports: tuple[int, ...] = (),
 ) -> int:
     settings = _text_browser_settings()
     if host not in _LOOPBACK and not settings.browser_allow_bridge:
@@ -289,6 +333,8 @@ def run_backend(
     server.mirror = mirror
     if mirror is not None:
         mirror.start()
+    for extra_port in forward_ports:
+        threading.Thread(target=_relay, args=(extra_port, "127.0.0.1", port), daemon=True).start()
     try:
         server.serve_forever()
     except KeyboardInterrupt:
@@ -395,6 +441,13 @@ def _parser() -> argparse.ArgumentParser:
     backend.add_argument("--host", default="127.0.0.1")
     backend.add_argument("--port", type=int, default=8766)
     backend.add_argument("--sync-interval", type=float, default=1.0)
+    backend.add_argument(
+        "--forward-port",
+        type=int,
+        action="append",
+        default=[],
+        help="extra loopback port relayed to --port; the collector is profile-specific (8765 vs 8766)",
+    )
 
     check = sub.add_parser("check", help="verify AI26 identity and remote control plane")
     check.add_argument("--study-config", default=None)
@@ -426,6 +479,7 @@ def main(argv: list[str] | None = None) -> int:
             host=args.host,
             port=args.port,
             sync_interval=args.sync_interval,
+            forward_ports=tuple(args.forward_port),
         )
     if args.command == "check":
         return run_check(study_config=study_config)

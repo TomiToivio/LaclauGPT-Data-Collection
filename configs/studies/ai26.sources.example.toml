@@ -1558,3 +1558,36 @@ arena = "elites"
 source_family = "public AI political economy discourse"
 sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
 priority = "P3"
+
+# ---------------------------------------------------------------------------
+# Finnish left and labour AI discourse (#508, verified 2026-11-30)
+# Every URL below answered with a parseable feed of recent items when probed;
+# candidate URLs that returned HTML or nothing were not registered.
+# ---------------------------------------------------------------------------
+
+[[feed]]
+name = "sdp_fi"
+feed_url = "https://www.sdp.fi/feed/"
+homepage = "https://www.sdp.fi"
+arena = "parliamentary"
+source_family = "Finnish social democrats — AI and labour policy"
+sampling_rationale = "Party releases; the 2026 political programme proposal is an AI-relevant statement in the corpus."
+priority = "P1"
+
+[[feed]]
+name = "kansan_uutiset"
+feed_url = "https://www.ku.fi/feed/"
+homepage = "https://www.ku.fi"
+arena = "grassroots"
+source_family = "Finnish left daily Kansan Uutiset — AI coverage and interviews"
+sampling_rationale = "Coverage of left AI critique, data-centre debt and AI taxation by named actors."
+priority = "P1"
+
+[[feed]]
+name = "kulttuurivihkot"
+feed_url = "https://www.kulttuurivihkot.fi/feed/"
+homepage = "https://www.kulttuurivihkot.fi"
+arena = "grassroots"
+source_family = "Finnish cultural journal Kulttuurivihkot — AI and technology essays"
+sampling_rationale = "Long-form essays on AI, humanity and weapons technology."
+priority = "P1"

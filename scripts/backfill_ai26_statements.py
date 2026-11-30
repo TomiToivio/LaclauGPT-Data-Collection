@@ -112,6 +112,28 @@ def _pdf_text(body: bytes, path: Path) -> tuple[str, dict[str, Any]]:
     return text, {"pages": len(pages), "page_map": page_map, "pdf_metadata": meta}
 
 
+def manual_fetch(path: Path) -> dict[str, Any]:
+    """A statement the owner copied by hand, because the site refuses automated requests.
+
+    The record is honest about it: method `manual-copy`, no HTTP status, and the digest is of the
+    pasted bytes so a reader can tell the copy apart from a fetch of the same page.
+    """
+    raw = path.read_bytes()
+    text = raw.decode("utf-8", errors="replace")
+    return {
+        "final_url": "",
+        "http_status": 0,
+        "content_type": "text/plain",
+        "text": text,
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "bytes": len(raw),
+        "is_pdf": False,
+        "page_meta": {"title": "", "author": "", "published": "", "site": ""},
+        "extra": {},
+        "manual_copy": str(path.name),
+    }
+
+
 def extract(url: str, workdir: Path) -> dict[str, Any]:
     """Fetch one target and return the text plus everything a reader needs to check it."""
     final_url, status, content_type, body = _fetch(url)
@@ -178,6 +200,7 @@ def build_record(entry: dict[str, Any], fetched: dict[str, Any]) -> Any:
         "bytes": fetched["bytes"],
         "format": "pdf" if fetched["is_pdf"] else "html",
         "note": entry.get("note", ""),
+        "manual_copy": fetched.get("manual_copy", ""),
     }
     if fetched["is_pdf"]:
         metadata["pages"] = fetched["extra"].get("pages", 0)
@@ -207,7 +230,7 @@ def build_record(entry: dict[str, Any], fetched: dict[str, Any]) -> Any:
         provenance=[
             CollectionProvenance(
                 collector="laclaugpt-data-collection",
-                method="manifest-fetch",
+                method="manual-copy" if fetched.get("manual_copy") else "manifest-fetch",
                 module="statement-backfill",
                 module_version="1.0",
                 captured_at=captured,
@@ -228,6 +251,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--only", action="append", default=[], help="ingest only these manifest ids")
     parser.add_argument("--limit", type=int, default=0)
     parser.add_argument("--workdir", type=Path, default=None, help="where fetched PDFs are kept")
+    parser.add_argument(
+        "--manual-text",
+        type=Path,
+        default=None,
+        help="directory of <id>.txt files copied by hand, used instead of fetching that id",
+    )
     args = parser.parse_args(argv)
 
     manifest = tomllib.loads(args.manifest.read_text(encoding="utf-8"))
@@ -256,7 +285,11 @@ def main(argv: list[str] | None = None) -> int:
     for entry in entries:
         record = {"id": entry["id"], "url": entry["url"], "region": entry.get("region", "")}
         try:
-            fetched = extract(entry["url"], workdir)
+            manual = args.manual_text / f"{entry['id']}.txt" if args.manual_text else None
+            if manual is not None and manual.is_file():
+                fetched = manual_fetch(manual)
+            else:
+                fetched = extract(entry["url"], workdir)
             if not fetched["text"].strip():
                 raise RuntimeError("empty text after extraction")
             record.update(
