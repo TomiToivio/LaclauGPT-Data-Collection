@@ -11,6 +11,7 @@ ORIGINS = {
     "left_european_parliament": "left.eu",
     "sanders": "www.sanders.senate.gov",
     "open_future": "assembly.openfuture.eu",
+    "ideas_letter": "www.theideasletter.org",
 }
 
 

@@ -260,7 +260,7 @@ schedule, and a fresh attributable MongoDB write before calling it verified.
 
 On the AI26 Firefox host, point `LACLAUGPT_AI26_SOURCE_INVENTORY` to the deployed
 source TOML (default `data/config/ai26.sources.toml`). Restart the backend and reload
-the add-on. Enabled entries for AFL-CIO, The Left, Sanders and Open Future appear
+the add-on. Enabled entries for AFL-CIO, The Left, Sanders, Open Future and The Ideas Letter appear
 in `/tour` as publisher visits. Each visit checks up to eight same-origin links
 for dated article text. Firefox uses HTTPS with normal certificate validation.
 
