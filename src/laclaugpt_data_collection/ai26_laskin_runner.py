@@ -436,6 +436,10 @@ def _records_for_job(
             arena=str(row.get("arena") or ""),
         )
         if outcome.record is None:
+            from .publisher_capture import supported_url
+
+            if supported_url(row.get("name"), url):
+                raise SourceJobError("access_constrained_firefox_fallback", status_code=outcome.status_code)
             raise SourceJobError("web_fetch_failed", status_code=outcome.status_code)
         return [_stamp(outcome.record, row, collection_id=collection_id, worker_id=worker_id)], []
 
@@ -751,7 +755,7 @@ def run_phase1_laskin(
                     created += 1
         except SourceJobError as exc:
             outcome.update(
-                status="blocked" if exc.status_code in (401, 403) else "error",
+                status="blocked" if exc.status_code in (401, 403) or exc.reason == "access_constrained_firefox_fallback" else "error",
                 reason=exc.reason,
                 http_status=exc.status_code,
             )

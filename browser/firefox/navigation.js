@@ -59,6 +59,10 @@
 
     busy = true;
     try {
+      if (item.platform === "publisher") {
+        try { await collectPublisher(item); } finally { busy = false; }
+        return;
+      }
       const tab = await browser.tabs.create({ url, active: true });
       currentTabId = tab.id;
 
