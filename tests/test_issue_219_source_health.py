@@ -7,7 +7,7 @@ import pytest
 from laclaugpt_data_collection import ai26_laskin_runner as runner
 from laclaugpt_data_collection.config import Settings
 from laclaugpt_data_collection.models import CollectionProvenance, NormalizedRecord
-from laclaugpt_data_collection.web_fetch import fetch_web_child
+from laclaugpt_data_collection.web_fetch import WebFetchOutcome, fetch_web_child
 
 
 def record():
@@ -72,10 +72,12 @@ def test_blocked_source_marks_tick_partial_and_continues(monkeypatch, tmp_path: 
         {"kind": "youtube_source", "name": "synthetic_video"},
     ])
     assert result["status"] == "partial"
-    assert len(result["errors"]) == 2
+    assert len(result["errors"]) == 1
     blocked, missing = result["source_outcomes"]
     assert blocked["status"] == "blocked"
     assert blocked["http_status"] == 403
+    assert blocked["reason"] == "http_403"
+    assert blocked["access_constrained"] is True
     assert blocked["priority"] == "P1"
     assert missing["reason"] == "missing_video_urls"
     monkeypatch.setattr(runner, "run_phase1_laskin", lambda *a, **kw: result)
@@ -106,3 +108,36 @@ def test_successful_empty_poll_is_ok(monkeypatch, tmp_path):
     assert result["status"] == "ok"
     assert result["source_outcomes"][0]["status"] == "ok"
     assert result["source_outcomes"][0]["records_collected"] == 0
+
+
+@pytest.mark.parametrize("error,status,expected", [
+    ("http_error", 403, "http_403"),
+    ("[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate", None, "tls_self_signed"),
+    ("certificate verify failed: expired", None, "tls_certificate_invalid"),
+    ("browser_refused", None, "browser_refused"),
+])
+def test_web_access_constraint_is_visible_without_duplicate_error(monkeypatch, tmp_path, error, status, expected):
+    monkeypatch.setattr(runner, "fetch_html_page", lambda *a, **kw: None)
+    monkeypatch.setattr(runner, "fetch_web_child", lambda url, *a, **kw:
+                        WebFetchOutcome(url, None, error, status))
+    result = run_tick(monkeypatch, tmp_path, [
+        {"kind": "web_source", "name": "synthetic", "url": "https://example.invalid"},
+    ])
+    outcome = result["source_outcomes"][0]
+    assert result["status"] == "partial"
+    assert result["errors"] == []
+    assert outcome["status"] == "blocked"
+    assert outcome["access_constrained"] is True
+    assert outcome["reason"] == expected
+
+
+def test_transport_outage_remains_an_error(monkeypatch, tmp_path):
+    monkeypatch.setattr(runner, "fetch_html_page", lambda *a, **kw: None)
+    monkeypatch.setattr(runner, "fetch_web_child", lambda url, *a, **kw:
+                        WebFetchOutcome(url, None, "connection refused"))
+    result = run_tick(monkeypatch, tmp_path, [
+        {"kind": "web_source", "name": "synthetic", "url": "https://example.invalid"},
+    ])
+    assert result["status"] == "partial"
+    assert result["source_outcomes"][0]["status"] == "error"
+    assert result["errors"] == ["web_source:synthetic: web_fetch_failed"]

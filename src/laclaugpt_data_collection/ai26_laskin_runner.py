@@ -42,7 +42,7 @@ from .plugins import RetryPolicy
 from .realtime import RealtimePolicy, parse_source_time, unparsed_source_time_warning
 from .server_runner import run_phase1_rss
 from .web_discovery import discover_article_urls, discover_feed_urls
-from .web_fetch import fetch_html_page, fetch_web_child
+from .web_fetch import WebFetchOutcome, fetch_html_page, fetch_web_child
 
 _BROWSER_ONLY_TABLES = {"x_account", "browser_source", "instagram_account", "tiktok_account"}
 
@@ -87,6 +87,18 @@ _OPTIONAL_DEPENDENCY_CONTRACT: dict[str, tuple[str, tuple[str, ...]]] = {
     "youtube_source": ("youtube", ("yt_dlp",)),
     "scholarly_query": ("documents", ("arxiv",)),
 }
+
+
+def _web_access_reason(outcome: WebFetchOutcome) -> str | None:
+    """Describe observed access limitations, without guessing at transport fingerprints."""
+    if outcome.status_code in (401, 403):
+        return f"http_{outcome.status_code}"
+    error = outcome.error.lower()
+    if "certificate_verify_failed" in error or "certificate verify failed" in error:
+        return "tls_self_signed" if "self-signed" in error else "tls_certificate_invalid"
+    if error == "browser_refused":
+        return "browser_refused"
+    return None
 
 
 class SourceJobError(RuntimeError):
@@ -442,10 +454,9 @@ def _records_for_job(
             fetch_profile=profile,
         )
         if outcome.record is None:
-            from .publisher_capture import supported_url
-
-            if supported_url(row.get("name"), url):
-                raise SourceJobError("access_constrained_firefox_fallback", status_code=outcome.status_code)
+            reason = _web_access_reason(outcome)
+            if reason is not None:
+                raise SourceJobError(reason, status_code=outcome.status_code)
             raise SourceJobError("web_fetch_failed", status_code=outcome.status_code)
         return [_stamp(outcome.record, row, collection_id=collection_id, worker_id=worker_id)], []
 
@@ -760,12 +771,18 @@ def run_phase1_laskin(
                 if record_created:
                     created += 1
         except SourceJobError as exc:
+            access_constrained = row.get("kind") == "web_source" and exc.reason in {
+                "http_401", "http_403", "tls_self_signed", "tls_certificate_invalid", "browser_refused",
+            }
             outcome.update(
-                status="blocked" if exc.status_code in (401, 403) or exc.reason == "access_constrained_firefox_fallback" else "error",
+                status="blocked" if access_constrained or exc.status_code in (401, 403) else "error",
                 reason=exc.reason,
                 http_status=exc.status_code,
             )
-            errors.append(f"{row.get('kind')}:{row.get('name','unnamed')}: {exc.reason}")
+            if access_constrained:
+                outcome["access_constrained"] = True
+            else:
+                errors.append(f"{row.get('kind')}:{row.get('name','unnamed')}: {exc.reason}")
         except HollowRecordError as exc:
             # #322: the sink refused a capture that would have carried no text, no raw
             # payload/ref and no media. Report the refusal against the configured source
@@ -871,7 +888,7 @@ def run_phase1_laskin(
         "source_budget_deferrals_are_separate": True,
     }
     return {
-        "status": "ok" if not errors else "partial",
+        "status": "partial" if errors or any(o.get("access_constrained") for o in source_outcomes) else "ok",
         "project_id": settings.project_id,
         "collection_id": routed,
         "worker_id": worker_id,
