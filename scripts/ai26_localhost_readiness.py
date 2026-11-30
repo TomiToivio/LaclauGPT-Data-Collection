@@ -32,13 +32,46 @@ BLOCKED = "BLOCKED"
 INFO = "INFO"
 
 #: Where the capture backend's own status endpoint lives by default on Laskin.
-CAPTURE_URL = "http://127.0.0.1:8766/status"
+#: Port the localhost backend actually binds; the runtime env wins over the Laskin default so the
+#: probe does not report "no backend" about a healthy service on another port (issue #494).
+CAPTURE_PORT = os.environ.get("LACLAUGPT_BROWSER_PORT") or "8766"
+CAPTURE_URL = f"http://127.0.0.1:{CAPTURE_PORT}/status"
 
 #: Snap and packaged Firefox keep profiles in different places; both are normal.
 PROFILE_PATTERNS = (
     "~/snap/firefox/common/.mozilla/firefox/profiles.ini",
     "~/.mozilla/firefox/profiles.ini",
 )
+
+#: The AI26 collection profile lives in the *Windows* Firefox on the laptop (issue #494): the
+#: extension is installed there and posts to 127.0.0.1, so a WSL-only profile check reports a
+#: failure that does not exist. Matched profiles are reported with the account segment redacted.
+WINDOWS_PROFILE_GLOB = "/mnt/c/Users/*/AppData/Roaming/Mozilla/Firefox/Profiles/*"
+
+#: The capture backend refuses to bind anything but loopback, so Windows reaches it only when WSL
+#: shares the host network stack. Default NAT puts the two 127.0.0.1s on different machines.
+WSL_CONF = Path("/etc/wsl.conf")
+
+
+def windows_firefox_profiles() -> list[Path]:
+    """Windows-hosted Firefox profiles, if this WSL instance can see them at all."""
+    try:
+        return sorted(p for p in Path("/").glob(WINDOWS_PROFILE_GLOB.lstrip("/")) if p.is_dir())
+    except OSError:
+        return []
+
+
+def wsl_networking_mode() -> str:
+    """`mirrored` when Windows and WSL share loopback, otherwise the default `nat`."""
+    try:
+        text = WSL_CONF.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return "nat"
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.lower().startswith("networkingmode="):
+            return stripped.split("=", 1)[1].strip().lower() or "nat"
+    return "nat"
 
 
 def check(name: str, status: str, detail: str) -> dict[str, Any]:
@@ -81,10 +114,43 @@ def firefox_findings(extension_manifest: Path, firefox_ready: bool) -> list[dict
     binary = shutil.which("firefox") or shutil.which("firefox-esr")
     profiles = next((Path(pattern).expanduser() for pattern in PROFILE_PATTERNS
                      if Path(pattern).expanduser().is_file()), None)
+    windows = windows_firefox_profiles()
+    if profiles:
+        profile_detail = str(profiles)
+    elif windows:
+        profile_detail = ", ".join(f"Windows profile {p.name}" for p in windows)
+    else:
+        profile_detail = "no profiles.ini in WSL and no Windows Firefox profile visible"
+    extension_note = ""
+    if windows and not profiles:
+        installed = any(
+            (p / "extensions").is_dir() and "laclaugpt" in (p / "prefs.js").read_text(
+                encoding="utf-8", errors="replace")
+            for p in windows
+            if (p / "prefs.js").is_file()
+        )
+        extension_note = " · collector extension installed" if installed else (
+            " · collector extension NOT found in prefs.js"
+        )
+    mode = wsl_networking_mode()
+    # The loopback bridge only matters where a Windows Firefox is the collector. On Laskin or CI
+    # there is no boundary to cross, so the mode is context, not a verdict.
+    if not windows:
+        networking = check("wsl networking mode", INFO,
+                           f"{mode}; no Windows-hosted Firefox in view, nothing to bridge")
+    elif mode == "mirrored":
+        networking = check("wsl networking mode", PASS, "mirrored")
+    else:
+        networking = check(
+            "wsl networking mode", FAIL,
+            "nat — Windows 127.0.0.1 cannot reach a WSL loopback listener; set "
+            "networkingMode=mirrored in %USERPROFILE%\\.wslconfig and run wsl --shutdown once")
     results = [
-        check("firefox installed", PASS if binary else FAIL, binary or "no firefox on PATH"),
-        check("firefox profile present", PASS if profiles else FAIL,
-              str(profiles) if profiles else "no profiles.ini in the snap or classic location"),
+        check("firefox installed", PASS if (binary or windows) else FAIL,
+              binary or (f"Windows Firefox, {len(windows)} profile(s)" if windows else "none")),
+        check("firefox profile present", PASS if (profiles or windows) else FAIL,
+              profile_detail + extension_note),
+        networking,
         check("capture extension manifest", PASS if extension_manifest.is_file() else FAIL,
               str(extension_manifest)),
     ]
@@ -162,7 +228,7 @@ def probe_capture(explicit: str | None) -> tuple[dict[str, Any] | None, str]:
 
 def evaluate(*, capture_url: str | None, extension_manifest: Path, firefox_ready: bool,
              required_env: Sequence[str], export_unit: str = "ai26-export.service",
-             capture_unit: str = "ai26-capture.service") -> list[dict[str, Any]]:
+             capture_unit: str = "ai26-capture-backend.service") -> list[dict[str, Any]]:
     """Every finding in one list. Probes are injectable so the logic is testable offline."""
     results: list[dict[str, Any]] = []
     results += environment_findings(required_env)
