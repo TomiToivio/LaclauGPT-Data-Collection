@@ -127,11 +127,11 @@ python -m laclaugpt_data_collection.ai26_attachment_archive --limit 25
 ```
 
 The worker defaults to disabled. It verifies uploaded bytes by SHA-256 readback,
-stores state `archived` with `analysis_state: deferred` and never creates
+stores state `archived` with `analysis_state: not_analysed` and never creates
 analysis jobs. Unlike the standalone smoke utility, its object layout is the
 existing distributed namespace's `media/attachments/<sha256>` layout.
 Do not run both implementations as production workers. Run only one canonical
-worker at a time until cross-host leasing is implemented. Host smoke validation
+worker at a time until cross-host leasing is validated on authorized hosts. Host smoke validation
 and public snapshot exclusion must be confirmed before enabling scheduled runs.
 
 ### #539 deployment safety gate
@@ -156,7 +156,7 @@ LACLAUGPT_AI26_ATTACHMENT_ARCHIVE=1 python -m laclaugpt_data_collection.ai26_att
 
 Expected output: one archived, zero failed, zero skipped. The worker verifies
 the S3 HEAD `x-amz-meta-sha256` and SHA-256 of GET bytes; inspect the private
-record to confirm `analysis_state: deferred`, unchanged handoff and no new
+record to confirm `analysis_state: not_analysed`, unchanged handoff and no new
 analysis job. Do not put the URLs, credentials or raw record in issue comments.
 Run the same fixture concurrently from both authorized hosts, then repeat
 after an interrupted worker's lease expires. Record only counts and pass/fail.
