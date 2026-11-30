@@ -4,7 +4,7 @@
 
 # LaclauGPT Data Collection agent skill
 
-> **Branch policy:** work against `main`. Research phases do not select branches; `phase-2`, `phase-1` and `phase-0` are preserved historical snapshots, not mirrors to keep in sync.
+> **Branch policy:** work against `main`. the retired paper phases do not govern development; `phase-2`, `phase-1` and `phase-0` are preserved historical snapshots, not mirrors to keep in sync.
 
 Operate Collection through the same canonical APIs used by the CLI. Never create a separate agent-only collector path.
 
