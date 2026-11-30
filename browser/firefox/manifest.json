@@ -16,10 +16,15 @@
     "*://*.tiktokcdn-eu.com/*",
     "*://*.instagram.com/*",
     "*://*.x.com/*",
-    "*://*.twitter.com/*"
+    "*://*.twitter.com/*",
+    "downloads"
   ],
   "background": {
-    "scripts": ["background.js", "capture.js", "navigation.js"],
+    "scripts": [
+      "background.js",
+      "capture.js",
+      "navigation.js"
+    ],
     "persistent": true
   },
   "content_scripts": [
@@ -31,7 +36,9 @@
         "*://*.x.com/*",
         "*://*.twitter.com/*"
       ],
-      "js": ["content.js"],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
   ],
@@ -40,5 +47,8 @@
       "id": "laclaugpt-collector@laclaugpt.org",
       "strict_min_version": "115.0"
     }
+  },
+  "browser_action": {
+    "default_title": "LaclauGPT capture status"
   }
 }

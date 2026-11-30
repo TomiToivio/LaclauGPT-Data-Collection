@@ -24,7 +24,12 @@ def test_manifest_is_valid_and_minimal() -> None:
     assert manifest["manifest_version"] == 2
     permissions = manifest["permissions"]
     assert "<all_urls>" not in permissions, "host permissions must be explicit"
-    assert "downloads" not in permissions, "media downloads are not an extension feature"
+    # File-drop recovery is an opt-in text-capture transport, not media collection.
+    assert "downloads" in permissions, "opt-in failed-capture file-drop requires downloads permission"
+    capture = (EXTENSION_DIR / "capture.js").read_text(encoding="utf-8")
+    assert "capture_file_fallback: false" in capture, "local raw downloads must default to off"
+    assert "ai26-captures/" in capture and "MAX_FALLBACK_BYTES" in capture
+    assert "await fileDropCapture(payload)" in capture
     assert "history" not in permissions
     assert "cookies" not in permissions
     hosts = [p for p in permissions if "*://" in p]
