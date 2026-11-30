@@ -7,7 +7,7 @@ browser = "firefox-local"
 # environment. This checked-in file only declares the intended backend roles.
 [storage]
 records = "mongodb"
-objects = "s3"
+objects = "filesystem" # compatibility setting; AI26 distributed raw JSON stays in MongoDB
 cache = "memory"
 
 [paths]

@@ -29,6 +29,10 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
+    if args.project.casefold() == "ai26" and not args.dry_run:
+        print(json.dumps({"ok": False, "error": "AI26 text-only: raw object replay disabled"}))
+        return 2
+
     uri = os.environ.get("LACLAUGPT_MONGODB_URI")
     if not uri:
         print(json.dumps({"ok": False, "error": "LACLAUGPT_MONGODB_URI is not set"}, indent=2))
@@ -40,7 +44,7 @@ def main() -> int:
     try:
         records = client[args.database][args.collection]
         before = pending_count(records, project_id=args.project)
-        objects = build_object_store(Settings())
+        objects = None if args.dry_run else build_object_store(Settings())
         report = replay_pending(records, objects, project_id=args.project, limit=args.limit,
                                 dry_run=args.dry_run,
                                 classify_failure=classify_object_store_failure)

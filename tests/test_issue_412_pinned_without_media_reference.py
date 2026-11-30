@@ -95,15 +95,13 @@ def test_the_repair_no_longer_filters_for_resolved_media():
     assert "content.media_references" not in query
 
 
-def test_a_record_with_an_unresolved_reference_stays_waiting():
-    """A genuine wait is still a wait: recomputing must not promote it."""
+def test_ai26_text_with_unresolved_reference_is_promoted():
+    """AI26 #491: source text does not require unresolved files."""
     doc = pinned_document(media=[{"url": "https://example.org/paper.pdf", "media_index": 0}])
     store = store_for([doc])
-    before = dict(doc["handoff"])
-
-    assert store.reconcile_waiting_media(collection_id="ai26") == 0
-    assert doc["handoff"] == before
-    assert store._collection.updates == []
+    assert store.reconcile_waiting_media(collection_id="ai26") == 1
+    assert doc["handoff"]["status"] == "ready"
+    assert doc["handoff"]["reason"] == "ai26_text_only"
 
 
 def test_one_call_repairs_both_stale_classes():
@@ -123,7 +121,7 @@ def test_one_call_repairs_both_stale_classes():
     assert reference_less["handoff"]["status"] == "ready"
     assert reference_less["handoff"]["reason"] == "source_ready"
     assert resolved["handoff"]["status"] == "ready"
-    assert resolved["handoff"]["reason"] == "media_ready"
+    assert resolved["handoff"]["reason"] == "ai26_text_only"
 
 
 def test_has_media_reference_matches_what_the_downloader_can_use():

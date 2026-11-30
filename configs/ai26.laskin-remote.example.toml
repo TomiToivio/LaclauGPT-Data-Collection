@@ -7,7 +7,7 @@ browser = "none"
 # environment on Laskin. This checked-in file only declares backend roles.
 [storage]
 records = "mongodb"
-objects = "s3"
+objects = "filesystem" # compatibility setting; AI26 distributed raw JSON stays in MongoDB
 cache = "memory"
 
 [paths]

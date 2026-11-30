@@ -26,7 +26,10 @@ def test_issue_76_deliverables_exist() -> None:
 def test_public_project_envs_use_allas_conf_not_embedded_keys() -> None:
     for name in ("configs/ai26.browser.env.example", "configs/brazil26.env.example"):
         text = (ROOT / name).read_text(encoding="utf-8")
-        assert "allas-conf" in text
+        if "ai26" in name:
+            assert "LACLAUGPT_OBJECT_BACKEND=filesystem" in text
+        else:
+            assert "allas-conf" in text
         assert "LACLAUGPT_S3_ACCESS_KEY=" not in text
         assert "LACLAUGPT_S3_SECRET_KEY=" not in text
 

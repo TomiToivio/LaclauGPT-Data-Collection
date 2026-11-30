@@ -472,5 +472,5 @@ groups:
 
 storage:
   canonical_records: configured_runtime_backend
-  raw_media: configured_runtime_object_store
+  raw_media: disabled
   redis_required: false

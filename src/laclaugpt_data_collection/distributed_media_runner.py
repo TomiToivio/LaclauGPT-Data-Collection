@@ -445,6 +445,8 @@ def run_distributed_media(
     use_lock: bool = False,
 ) -> dict[str, Any]:
     """Download a bounded media batch, update MongoDB and emit readiness events."""
+    if settings.ai26_text_only:
+        return {"status": "disabled", "reason": "ai26_text_only", "failed": 0, "attempted": 0}
     if limit < 1:
         raise ValueError("limit must be at least 1")
     runner = (

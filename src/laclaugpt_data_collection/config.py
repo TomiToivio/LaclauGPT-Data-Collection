@@ -131,11 +131,16 @@ class Settings(BaseSettings):
         return self.mongodb_collection or self.distributed_namespace.mongo_collection("records")
 
     @property
+    def ai26_text_only(self) -> bool:
+        """AI26 object storage and media are disabled until explicitly reauthorized."""
+        return self.project_id.casefold() == "ai26"
+
+    @property
     def distributed_requested(self) -> bool:
         return (
             self.record_backend == "mongodb"
             or (self.record_backend == "auto" and bool(self.mongodb_uri))
-            or self.object_backend == "s3"
+            or (self.object_backend == "s3" and not self.ai26_text_only)
             or self.cache_backend == "redis"
             or self.distributed_config_backend == "redis"
             or self.messaging_backend == "redis"
@@ -170,7 +175,7 @@ class Settings(BaseSettings):
             "browser": self.browser,
             "caller": self.caller,
             "record_backend": self.record_backend,
-            "object_backend": self.object_backend,
+            "object_backend": "disabled" if self.ai26_text_only else self.object_backend,
             "cache_backend": self.cache_backend,
             "distributed_config_backend": self.distributed_config_backend,
             "messaging_backend": self.messaging_backend,

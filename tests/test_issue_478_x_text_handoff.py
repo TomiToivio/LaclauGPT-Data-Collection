@@ -45,7 +45,8 @@ def test_required_media_still_blocks(change):
         record["collection_id"] = "other"
     else:
         record["source"]["platform"] = "arxiv"
-    assert build_handoff(record, project_id="ai26")["status"] == "waiting_media"
+    expected = "waiting_media" if change in {"empty", "other_study"} else "ready"
+    assert build_handoff(record, project_id="ai26")["status"] == expected
 
 
 def test_publication_floor_still_excludes():

@@ -75,6 +75,29 @@ def _carry_forward_media_state(
             metadata["carried_forward_from_prior_ingest"] = True
 
 
+def _preserve_ai26_raw_history(incoming: dict[str, Any], existing: Mapping[str, Any]) -> None:
+    """Keep historical pending events and object references without mislabelling new raw JSON."""
+    old = existing.get("raw_capture") or {}
+    new = incoming.get("raw_capture") or {}
+    provenance = incoming.setdefault("provenance", [])
+    for event in existing.get("provenance") or []:
+        if (event.get("metadata") or {}).get("raw_capture_pending") and event not in provenance:
+            provenance.insert(0, event)
+    if old.get("ref") and old.get("ref") != new.get("ref"):
+        if not new.get("ref") and old.get("checksum") and old.get("checksum") == new.get("checksum"):
+            new["ref"] = old["ref"]
+        elif provenance:
+            # Old reference identifies an earlier capture, not the current payload.
+            metadata = provenance[-1].setdefault("metadata", {})
+            history = metadata.setdefault("historical_raw_objects", [])
+            previous = {"ref": old["ref"], "checksum": old.get("checksum", "")}
+            if previous not in history:
+                history.append(previous)
+    for event in existing.get("provenance") or []:
+        if (event.get("metadata") or {}).get("historical_raw_objects") and event not in provenance:
+            provenance.insert(0, event)
+
+
 class MongoRecordStore:
     def __init__(
         self,
@@ -171,6 +194,8 @@ class MongoRecordStore:
         payload = self._payload(record)
         if existing:
             _carry_forward_media_state(payload, existing)
+            if self.project_id == "ai26":
+                _preserve_ai26_raw_history(payload, existing)
             # Recompute AFTER restoring durable references (#287).
             payload["handoff"] = build_handoff(
                 payload, project_id=self.project_id, run_id=_run_id(record)

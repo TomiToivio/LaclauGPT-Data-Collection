@@ -79,7 +79,7 @@ def test_ready_ai26_record_emits_reference_only_analysis_event(tmp_path: Path, m
     assert "large source payload" not in repr(event)
 
 
-def test_media_record_does_not_emit_ready_event_before_download(tmp_path: Path, monkeypatch) -> None:
+def test_ai26_text_with_media_reference_emits_ready_event(tmp_path: Path, monkeypatch) -> None:
     patch_backends(monkeypatch)
     sink = DistributedCaptureSink(settings(tmp_path))
     sink.ingest(
@@ -95,7 +95,7 @@ def test_media_record_does_not_emit_ready_event_before_download(tmp_path: Path, 
             },
         }
     )
-    assert [name for name, _ in sink.redis.events] == ["collected"]
+    assert [name for name, _ in sink.redis.events] == ["collected", "analysis-ready"]
 
 
 class FailingRedis(FakeRedis):

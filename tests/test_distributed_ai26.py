@@ -117,7 +117,7 @@ def test_sink_rejects_study_config_outside_runtime_roots(tmp_path: Path, monkeyp
         sink.assert_private_config(outside)
 
 
-def test_sink_writes_raw_to_s3_record_to_mongo_and_reference_event(tmp_path: Path, monkeypatch) -> None:
+def test_sink_keeps_raw_in_mongo_without_s3_and_emits_reference_event(tmp_path: Path, monkeypatch) -> None:
     sink = _sink(tmp_path, monkeypatch)
 
     record = CanonicalRecord(
@@ -128,7 +128,9 @@ def test_sink_writes_raw_to_s3_record_to_mongo_and_reference_event(tmp_path: Pat
     stored = sink.ingest(record.model_dump(mode="json"))
 
     assert stored.source_url == "https://example.invalid/post/1"
-    assert stored.raw_capture.ref.startswith("s3://laclaugpt-test/")
+    assert sink.objects is None
+    assert not stored.raw_capture.ref
+    assert stored.raw_capture.payload == {"text": "synthetic raw payload"}
     assert stored.raw_capture.checksum.startswith("sha256:")
     assert sink.records.records[0].source_url == stored.source_url
     event_name, fields = sink.redis.events[0]
@@ -139,3 +141,25 @@ def test_sink_writes_raw_to_s3_record_to_mongo_and_reference_event(tmp_path: Pat
     rendered = json.dumps(fields)
     assert "synthetic raw payload" not in rendered
     assert "redis://" not in rendered
+
+
+def test_ai26_ignores_stale_s3_config_without_credentials(tmp_path, monkeypatch):
+    settings = distributed_settings(tmp_path)
+    settings.s3_bucket = ""
+    monkeypatch.setattr("laclaugpt_data_collection.distributed_capture.MongoRecordStore", FakeMongo)
+    monkeypatch.setattr("laclaugpt_data_collection.distributed_capture.RedisCoordinator", FakeRedis)
+
+    def forbidden(**kwargs):
+        raise AssertionError("AI26 must never initialize S3")
+
+    monkeypatch.setattr("laclaugpt_data_collection.distributed_capture.S3ObjectStore", forbidden)
+    assert validate_profile(settings) == []
+    sink = DistributedCaptureSink(settings)
+    assert sink.objects is None
+    record = sink.ingest({"source_url": "https://example.invalid/a",
+                          "content": {"text": "source text"},
+                          "raw_capture": {"payload": {"text": "source text"}}})
+    assert record.raw_capture.payload == {"text": "source text"}
+    assert not record.raw_capture.ref
+    assert sink.pending_raw_uploads == 0
+    assert "raw_capture_pending" not in record.provenance[-1].metadata

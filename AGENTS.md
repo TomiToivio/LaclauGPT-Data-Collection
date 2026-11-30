@@ -40,11 +40,7 @@ constraints; don't bypass paywalls or fabricate transcripts.
 
 Preserve multimodal interfaces and historical code for future work, but make
 media downloads opt-in only after a separately documented policy decision.
-S3 quota recovery is an infrastructure task, **not a reason to restart media**.
-Where canonical text/raw persistence requires the object store, separate
-text-storage failures from optional media and do not silently drop required
-reproducibility/provenance. Validate on deployed machines before declaring
-quota/analysis integration solved.
+**Issue #491 (2026-11-30): AI26 requires no Allas/S3 at all.** Preserve text, raw JSON and provenance in MongoDB. Disable raw-object uploads/replay and media processing until explicit reauthorization. Historical Allas objects and references must not be deleted. Validate on deployed machines before declaring integration solved.
 
 ## AI26 active pipeline scope
 
@@ -124,10 +120,10 @@ The canonical architecture targets distributed operation:
 
 - **MongoDB** for canonical records and document persistence.
 - **Redis** for coordination, cache, state, queues, pub/sub, and lightweight runtime coordination.
-- **CSC Allas** for files, media, large artifacts, exports, and S3-compatible object storage.
+- **CSC Allas** is reserved for future multimodal work; it is not required or used by active text-only AI26 collection.
 - CSC Allas authentication uses `allas-conf`.
 
-Do not add new local-only, SQLite-first, filesystem-only, alternate object-store, alternate queue, or alternate database architectures merely for configurability. Existing legacy modes may remain only where needed for compatibility, but new AI26 implementation work must target MongoDB + Redis + CSC Allas unless Tomi explicitly requests otherwise.
+Do not add new local-only, SQLite-first, filesystem-only, alternate object-store, alternate queue, or alternate database architectures merely for configurability. Existing legacy modes may remain only where needed for compatibility, but active text-only AI26 implementation targets MongoDB + Redis; Allas is deferred until explicitly reauthorized.
 
 Redis is coordination infrastructure, never the canonical record schema.
 

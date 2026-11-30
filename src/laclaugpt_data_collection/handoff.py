@@ -137,7 +137,7 @@ def build_handoff(
     if status == "ready":
         # AI26 #450 is text-only. An X post with source text does not require
         # supplementary image/video bytes; retain all references and identity.
-        # Document-like or unknown references still use the normal media gate.
+        # AI26 #491 extends this to any captured source text; references are provenance.
         refs = _media_references(record)
         source = record.get("source") or {}
         content = record.get("content") or {}
@@ -150,12 +150,14 @@ def build_handoff(
         )
         if supplementary:
             ready, media_reason = True, "ai26_x_text_only"
+        elif collection_id.casefold() == "ai26" and refs and str(content.get("text") or "").strip():
+            ready, media_reason = True, "ai26_text_only"
         else:
             ready, media_reason = media_ready(record, media_states)
         if not ready:
             status = "waiting_media"
             reason = media_reason
-        elif media_reason in {"media_ready", "ai26_x_text_only"}:
+        elif media_reason in {"media_ready", "ai26_x_text_only", "ai26_text_only"}:
             reason = media_reason
 
     key_material = f"{collection_id}\n{source_url}\n{revision}"
