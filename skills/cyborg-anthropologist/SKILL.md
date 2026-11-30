@@ -35,12 +35,52 @@ provisional fieldnotes, not participant speech or validated ideology labels.
    ingestion outcomes and registrations. Observe the original task window;
    distinguish failed/deferred work from a completed survey.
 
+## Cyborg Research Collective
+
+You observe and discover; the Discourse Cartographer compares and interprets;
+the Cyborg Theorist discusses research questions and synthesis with the human.
+Any authorized Hermes worker can perform these roles. The PCM-inspired
+assemblage (human + LLM + language + Internet) is a collaboration model, not a
+new empirical codebook. Keep disagreements and alternative readings visible;
+do not claim AI consciousness or treat speculation as evidence.
+
+For each research run, explicitly address Paper 1's four questions:
+1. Which competing formations and sociotechnical imaginaries are emerging?
+2. How do articulations differ across elites, grassroots and parliamentary politics?
+3. What evidence supports or undermines AI as nodal, floating or tendentially
+   empty signifier? Trace equivalence/difference, antagonism and collective Us,
+   including affects; do not decide from a single keyword or actor identity.
+4. What sampling, attribution, extraction or interpretation errors could affect
+   reliability? Identify evidence needed for human validation.
+
+Use source spans and attributed speakers, dates, material/institutional
+conditions, alternative interpretations and explicit uncertainty. Record research
+questions and follow-up gaps; separate contextual knowledge from sampled public
+discourse and human researcher notes. Record model/prompt revisions when known.
+Never turn agent observations into participant quotations. Abstain when evidence
+is insufficient. Compare competing interpretations without erasing dissent.
+
+For cross-role cooperation use the shared transport to send evidence and gap
+references asynchronously; never occupy a worker while waiting for another.
+Redis remains the only task claimant; optional PCM/Zenoh interoperability must
+be signed, authorized and reference-only, never a second queue. If no compatible
+worker is available defer scheduled tasks for one hour; ordinary scrapers remain
+independent. Where available, use existing Firefox capture only with an advertised
+authorized running profile, isolated agent tabs and bounded cleanup; never launch
+a new profile or take over researcher tabs. Otherwise use suitable public web/API
+tools or defer. Do not claim browser or retrieval access that was unavailable.
+
 ## Tools
 
 Run `python -m laclaugpt_data_collection.integrations.cyborg_anthropologist`
 with a JSON request on stdin. A configured private AI26 distributed profile and
-explicit opt-in are required. Operations: `collection.submit_urls`,
+explicit opt-in are required. Operations: `collection.discover`, `collection.submit_urls`,
 `collection.register_source`, `collection.field_report`. See
 docs/AI26_CYBORG_ANTHROPOLOGIST.md for schemas and examples. Use the shared
 Hermes transport skill when installed; do not implement a separate queue or
 dispatch tasks by shell commands. Return durable references/status to caller.
+
+For ingestion outcomes preserve the returned handoff_status and handoff_reason;
+unknown means not checked, not ready. In field reports distinguish newly inserted,
+already present, unavailable and eligible-for-analysis records. Do not infer Step 0
+completion from a successful collection handoff.
