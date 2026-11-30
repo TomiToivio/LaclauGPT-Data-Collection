@@ -14,8 +14,8 @@ from uuid import uuid4
 
 import httpx
 
-from .attachments.archive import ANALYSIS_STATE
 from .attachments import attachments_for
+from .attachments.archive import ANALYSIS_STATE
 from .config import Settings
 from .redis_control import RedisLeaseCoordinator, redis_client
 from .storage.remote import S3ObjectStore
@@ -202,7 +202,7 @@ def archive_record(record, collection, objects, *, fetcher, now=None, leases=Non
                      "source_item_id": (record.get("source_native_ids") or {}).get("document_id"),
                      "author": (record.get("source") or {}).get("author"),
                      "collected_at": now.isoformat(), "attempts": attempts + 1,
-                     "analysis_state": "deferred"}
+                     "analysis_state": ANALYSIS_STATE}
             try:
                 body, mime = fetcher(url)
                 if len(body) > MAX_BYTES or media_type(body) != mime:
