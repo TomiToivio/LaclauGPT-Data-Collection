@@ -80,32 +80,31 @@ picking it up → a durable, versioned field report naming the uncertainty.
 identity rule, but the builder should move into the package proper so the agent layer does not import
 a script.
 
-## The daily run (`daily`)
+## Cyborg Research Collective (maintainer update)
 
-```bash
-python scripts/cyborg_anthropologist.py daily --topic "data centre" --limit 20 --apply
-python scripts/cyborg_anthropologist.py daily --topic "AI Act" --apply --no-capacity   # simulate deferral
-```
+The portable Hermes skill at `skills/cyborg-anthropologist/SKILL.md` defines the
+scientific role. Paper 1 remains the empirical authority; PCM informs cooperation,
+not coding or agent consciousness. The shared dispatcher in Analysis #602 owns
+availability, claims, leases and retries; Visualization #384 owns report display.
+The optional PCM bridge must not claim work independently. Firefox capability is
+optional and must be advertised and verified by the shared worker, not assumed.
 
-One bounded pass: discover in the registered feeds → ingest the new candidates → optionally register a
-verified feed (`--register-feed …`) → always write a field report.
+Use the bounded JSON entry point `python -m laclaugpt_data_collection.integrations.cyborg_anthropologist`
+for Hermes, with the private opt-in profile. Its four operations are
+`collection.discover`, `collection.submit_urls`, `collection.register_source`, and
+`collection.field_report`. Reports retain existing fields and accept optional
+research_questions, model_revision and prompt_revision, plus observation-level
+alternative_readings, evidence_spans and attributed_speakers. These additive
+fields are backward compatible; older reports may omit them. All observations
+remain provisional and subject to human review.
 
-**Idempotent per window.** The task id derives from `daily:<project>:<days>d:<YYYY-MM-DDTHH>`; a second
-run of the same window returns the stored result with `reused: true` instead of writing a second report
-or re-ingesting anything. A retry keeps the original window, so a deferred day is covered when capacity
-returns rather than being replaced by the current day.
+Submission outcomes distinguish ingestion from eligibility: handoff_status and
+handoff_reason refer to the Collection gate, not Step 0 completion. For existing
+records whose gate was not checked, report unknown rather than assuming ready.
+The earlier Jacobin smoke test documented five ready and three undated/excluded
+records; the latter cannot be counted as ready. The new outcome fields do not
+retroactively validate existing records or ordinary RSS collector outcomes.
 
-**Deferral is recorded, not hidden.** With no eligible capacity the run persists `status: deferred`,
-`next_attempt_at` one hour ahead and the window it must still cover; `should_retry()` answers whether a
-stored task is due. A failed report store marks the run `failed` (retryable); a failed feed sweep does
-not, because the day is still reported with the failure named in `uncertainties`.
-
-Measured on Laskin, 2026-11-30:
-
-```
-run 1 (--apply)   done      ingested: the UK data-centre item (present — already in the corpus)
-                            report field-report:ai26:2026-11-30:74aa9e694c4bbd8b
-run 2 (same)      done      reused: true, attempts 1, same report id
-run 3 (no cap)    deferred  next_attempt_at +1 h, window 2026-12-01 preserved
-store             ai26__agent_runs: one done + one deferred; ai26__field_reports: one new report
-```
+Live heterogeneous-worker routing, browser capture, shared RAG and full
+cross-role scientific evaluation remain integration acceptance work; no claim of
+validation is implied by synthetic unit tests.

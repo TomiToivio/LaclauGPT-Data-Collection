@@ -88,8 +88,12 @@ def test_submit_real_canonical_record_and_skip_duplicate():
     result = submit_urls(request, sink, fetch=fetch)
     assert result[0]["status"] == "inserted"
     assert result[0]["handoff_key"]
+    assert result[0]["handoff_status"] == "ready"
+    assert result[0]["handoff_reason"]
     assert sink.saved["https://example.invalid/post"]["source"]["raw_metadata"]["discovered_by"]
-    assert submit_urls(request, sink, fetch=fetch)[0]["status"] == "already_present"
+    duplicate = submit_urls(request, sink, fetch=fetch)[0]
+    assert duplicate["status"] == "already_present"
+    assert duplicate["handoff_status"] == "unknown"
 
 
 def test_undated_candidate_not_submitted():
@@ -116,6 +120,8 @@ def test_undated_candidate_not_submitted():
         ),
     )
     assert result[0]["status"] == "unavailable"
+    assert result[0]["handoff_status"] != "ready"
+    assert result[0]["handoff_reason"]
     assert not sink.saved
 
 
@@ -165,7 +171,19 @@ def test_report_idempotency_and_separation():
             "window_end": "2026-10-02T00:00:00Z",
             "paper_revision": "fixture",
             "searches": [],
-            "observations": [],
+            "observations": [
+                {
+                    "interpretation": "Candidate frontier",
+                    "evidence_urls": ["https://example.invalid/post"],
+                    "uncertainty": "Single source; needs comparison",
+                    "alternative_readings": ["A policy disagreement, not antagonism"],
+                    "evidence_spans": ["workers rights"],
+                    "attributed_speakers": ["Fixture speaker"],
+                }
+            ],
+            "research_questions": ["How is AI articulated?"],
+            "model_revision": "fixture-model",
+            "prompt_revision": "fixture-prompt",
             "coverage_gaps": [],
             "ingestion_outcomes": [],
             "source_registrations": [],
@@ -176,6 +194,9 @@ def test_report_idempotency_and_separation():
     assert save_report(report, store) == key
     assert store.docs[key]["kind"] == "ethnographic_fieldnote"
     assert store.docs[key]["review_status"] == "provisional"
+    assert store.docs[key]["observations"][0]["alternative_readings"]
+    assert store.docs[key]["research_questions"]
+    assert store.docs[key]["model_revision"] == "fixture-model"
 
 
 def test_text_only_fetch_rejects_binary_before_parsing():
