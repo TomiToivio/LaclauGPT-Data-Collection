@@ -125,3 +125,5 @@ Thumbs.db
 logs/
 *.log
 pytest*/*
+allas_conf
+allas_conf.1
