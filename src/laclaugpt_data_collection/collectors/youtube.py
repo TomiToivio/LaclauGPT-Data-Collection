@@ -1,4 +1,5 @@
 """YouTube metadata collection for the Phase 1 plugin boundary."""
+
 from __future__ import annotations
 
 import re
@@ -9,6 +10,43 @@ from ..models import CollectionProvenance, MediaReference, NormalizedRecord
 from .base import CollectionResult
 
 _STATUS_RE = re.compile("[0-9][0-9][0-9]")
+
+#: Caption languages AI26 asks for, in order. The study is English-language; a video without
+#: English captions is a documented gap, never a reason to fetch audio.
+TRANSCRIPT_LANGUAGES: tuple[str, ...] = ("en", "en-US", "en-GB")
+
+
+def fetch_published_transcript(
+    video_id: str, *, languages: tuple[str, ...] = TRANSCRIPT_LANGUAGES
+) -> tuple[str, str, str]:
+    """Return ``(text, source, reason)`` from a video's *published* captions (issue #494).
+
+    The AI26 directive allows an existing transcript, never one we produce: this reads YouTube's
+    own caption track through the public timed-text endpoint and returns a reason instead of text
+    when none exists. It never downloads audio or video, and never substitutes the description for
+    a transcript — a gap stays a gap.
+    """
+    if not video_id:
+        return "", "", "no_video_id"
+    try:
+        from youtube_transcript_api import YouTubeTranscriptApi
+    except ImportError:  # optional dependency; the caller records the gap
+        return "", "", "transcript_api_missing"
+    try:
+        fetched = YouTubeTranscriptApi().fetch(video_id, languages=list(languages))
+        segments = fetched.to_raw_data() if hasattr(fetched, "to_raw_data") else list(fetched)
+    except Exception as exc:  # noqa: BLE001 - any caption failure is a documented gap
+        return "", "", f"captions_unavailable:{type(exc).__name__}"
+    pieces: list[str] = []
+    for segment in segments:
+        value = segment.get("text") if isinstance(segment, dict) else getattr(segment, "text", "")
+        text = str(value or "").strip()
+        if text:
+            pieces.append(text)
+    body = " ".join(pieces).strip()
+    if not body:
+        return "", "", "captions_empty"
+    return body, "youtube-published-captions", ""
 
 
 class YouTubeCollectionError(RuntimeError):
@@ -42,12 +80,14 @@ def map_video(
     raw_ref: str = "",
     transcript: str = "",
     transcript_source: str = "",
+    transcript_requested: bool = False,
 ) -> NormalizedRecord | None:
     """Map source metadata to the canonical record.
 
-    Transcript arguments remain accepted for compatibility with older callers, but
-    Phase 1 collection does not request transcripts. Derived ASR/transcription belongs
-    in Data Analysis.
+    ``transcript`` is the video's own published caption text, when the caller asked for it
+    (:class:`YouTubeCollector` with ``transcript=True``, issue #494). Nothing here produces a
+    transcript: no audio is downloaded and no speech recognition runs, so a video without published
+    captions stays a metadata-only record.
     """
     video_id = str(info.get("id") or "")
     if not video_id:
@@ -57,7 +97,9 @@ def map_video(
     created_at = upload_date
     if len(upload_date) == 8 and upload_date.isdigit():
         created_at = f"{upload_date[:4]}-{upload_date[4:6]}-{upload_date[6:]}"
-    text = transcript or str(info.get("description") or info.get("title") or "")
+    text = transcript or (
+        "" if transcript_requested else str(info.get("description") or info.get("title") or "")
+    )
     raw_payload = dict(info)
     if transcript:
         raw_payload["_laclaugpt_transcript"] = transcript
@@ -100,6 +142,7 @@ def map_video(
                 "like_count": info.get("like_count"),
                 "webpage_url": info.get("webpage_url"),
                 "transcription_deferred_to_analysis": not bool(transcript),
+                "transcript_requested": transcript_requested,
                 "transcript_source": transcript_source,
             },
         ),
@@ -163,6 +206,7 @@ class YouTubeCollector:
         info_loader: Callable[[str], dict[str, Any]] | None = None,
         transcript: bool = False,
         whisper_fallback: Any | None = None,
+        transcript_loader: Callable[[str], tuple[str, str, str]] | None = None,
     ) -> None:
         if page_size < 1:
             raise ValueError("youtube page_size must be at least 1")
@@ -173,6 +217,8 @@ class YouTubeCollector:
         self.info_loader = info_loader
         self.transcript = transcript
         self.whisper_fallback = whisper_fallback
+        #: Injected in tests; production reads the video's own published captions.
+        self.transcript_loader = transcript_loader or fetch_published_transcript
 
     def _video_info(self, url: str) -> dict[str, Any]:
         if self.info_loader is not None:
@@ -217,9 +263,22 @@ class YouTubeCollector:
                 continue
             result.raw_items_seen += 1
             video_id = str(info.get("id") or "")
+            transcript_text = ""
+            transcript_source = ""
+            if self.transcript and video_id:
+                transcript_text, transcript_source, reason = self.transcript_loader(video_id)
+                if reason:
+                    # A gap is recorded, not papered over: the record stays metadata-only and the
+                    # cycle says why, so "no transcript" cannot be mistaken for "not attempted".
+                    result.warnings.append(
+                        f"youtube {video_id}: no published transcript ({reason})"
+                    )
             record = map_video(
                 info,
                 raw_ref=_raw_ref(self.raw_ref_prefix, video_id) if video_id else "",
+                transcript=transcript_text,
+                transcript_source=transcript_source,
+                transcript_requested=self.transcript,
             )
             if record:
                 result.records.append(record)
