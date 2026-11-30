@@ -69,12 +69,33 @@ _SITE_DATE_FORMATS: tuple[str, ...] = (
     # up and hands to this parser (#362). The month is spelled, so day-first and
     # month-first cannot be confused; ``%d`` accepts both "05" and "5".
     "%d %B %Y",
+    # "09.11.2026 - 09:20" -- VTT's Finnish feed prefixes the dotted stamp with a Finnish
+    # weekday ("Ma, 09.11.2026 - 09:20", issue #527); the weekday is stripped before this
+    # list is tried, so only the remainder needs a format here.
+    "%d.%m.%Y - %H:%M",
 )
+
+#: Finnish weekday abbreviations as feeds publish them. ``%a`` is locale-dependent and does not
+#: match these under the C locale, so "Ma, 09.11.2026 - 09:20" failed both parsers and the
+#: record reached the publication floor undated and unanalysable (issue #527, source ``vtt``).
+_FINNISH_WEEKDAYS: dict[str, str] = {
+    "ma": "Mon",
+    "ti": "Tue",
+    "ke": "Wed",
+    "to": "Thu",
+    "pe": "Fri",
+    "la": "Sat",
+    "su": "Sun",
+}
 
 
 def _parse_site_datetime(text: str) -> datetime | None:
     """Parse a publisher-specific stamp from ``_SITE_DATE_FORMATS``; None when none matches."""
     cleaned = " ".join(text.replace("\u2013", "-").replace("\u2014", "-").split())
+    head, comma, rest = cleaned.partition(",")
+    if comma and head.strip().casefold() in _FINNISH_WEEKDAYS:
+        # Keep the weekday out of the format list: it carries no date information.
+        cleaned = rest.strip()
     for fmt in _SITE_DATE_FORMATS:
         try:
             return datetime.strptime(cleaned, fmt)

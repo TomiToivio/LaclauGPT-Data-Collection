@@ -1,63 +1,109 @@
-# AI26 attachment archive (Visualization #383)
+# AI26 attachment archive (#383)
 
-Collect and store only. The existing media runner, inline media capture, raw
-Allas upload, OCR, transcription, PDF extraction and vision analysis remain
-disabled. This worker reads canonical Mongo records and attaches private
-operational metadata, without invoking normal collection upsert, recomputing
-handoff or enqueuing analysis. Existing text collection remains independent
-of Allas availability.
+Collect attachments now; do not understand them. Every record this pipeline writes carries
+`analysis_state: "not_analysed"`, so no downstream step can mistake an archived file for an analysed one.
+Frame extraction, OCR, transcription and vision are not implemented here and are not triggered by anything
+in this package.
 
-## Localhost and Laskin (opt-in, separate scheduled process)
+## What is collected
 
-Install the existing distributed extra. Use the authorized private profile
-on each machine, with AI26-only Mongo and Allas credentials/ACLs. Supply
-the real config and secrets privately; never put them in Git or stdout.
-Set the following private runtime variables:
+Attached files only, per platform:
 
-- LACLAUGPT_PROJECT_ID=ai26
-- LACLAUGPT_AI26_ATTACHMENT_ARCHIVE=1
-- LACLAUGPT_AI26_ATTACHMENT_HOSTS (comma-separated exact approved source/CDN hosts)
+| platform | what is taken | what is deliberately not taken |
+| --- | --- | --- |
+| X | `extended_entities.media` photos, the **highest-bitrate mp4 variant** of a video, GIFs | `card.image` (a link-preview crop), `.m3u8` playlists (unplayable offline) |
+| Bluesky | `embed.images[].fullsize`, `embed.video`, an explicitly attached PDF in `embed.external` | `external.thumb` (a preview of a page) |
+| Mastodon | `media_attachments[].url` | `preview_url` (a resized derivative) |
 
-Use the existing Mongo and S3 environment variables; the archive requires
-the canonical AI26 records collection and an HTTPS Allas endpoint.
-After loading the private profile, run:
+A link preview is not an attachment: archiving thumbnails would fill the bucket with crops of other
+people's homepages and would turn link enrichment into multimodal collection, which the issue keeps out of
+scope.
 
-```sh
-python -m laclaugpt_data_collection.ai26_attachment_archive --limit 25
+## Storage
+
+Content-addressed, path-safe keys — the checksum decides the name, never a server-supplied filename:
+
+```
+<prefix>/<project>/<sha256[:2]>/<sha256>.<ext>
+e.g. Multimodal/ai26/5e/5e66e0…9419.mp4
 ```
 
-Schedule independently of the text worker. Use a separate lock on each host
-(e.g. flock) to avoid overlapping cycles. The same invocation works on the
-local Linux/WSL hosts and Laskin. Disable by unsetting the archive flag;
-the previous media runners must remain disabled.
+Two posts embedding the same image store **one object and two attachment records**, each naming its own
+source item, so every source-to-attachment relation survives deduplication.
 
-Only canonical media/file reference URLs and direct PDF links in preserved
-external URLs are considered. Redirects require the same exact host allowlist,
-public DNS addresses, HTTPS and a bounded read. Public, accessible PDFs,
-JPEG/PNG/GIF/WebP and MP4/WebM are recognized using file signatures. Other
-formats and access-restricted sources fail without bypass. Downloads are
-bounded in memory (64 MiB per file) and never executed or decoded as research
-content. Successfully stored objects use the existing AI26 media prefix and
-content SHA-256, with size and read-back checksum verification. No arbitrary
-filenames are used. Identical bytes share a storage key; every source retains
-its own attachment relation. Failed attempts record only exception category,
-retry time and attempt count; three attempts maximum.
+Uploads go through the existing `S3ObjectStore`, which already pins the botocore checksum settings the CSC
+Allas gateway requires and already verifies the landed size by reading the object back. A record becomes
+`verified` only after that read-back; `put_object` returning is treated as a promise, not a fact.
 
-The per-source private archive map lives in
-source.raw_metadata.ai26_attachment_archive, keyed by URL digest. It carries
-the source URL, timestamp, MIME, size, checksum, object reference, status and
-deferred analysis flag. The source author and canonical source identity are
-on the parent record. Never export this map in a public snapshot or expose an
-object link through the public dashboard. No media is marked analyzed.
+> The store is constructed with `prefix=""` and the archiver owns the key layout. Setting both silently
+> uploads to `Multimodal/…/Multimodal/…`, which is exactly what the first smoke run did — the object was
+> verified under the doubled key and the cleanup then 404'd. One owner per key.
 
-## Validation and limits
+## Record shape
 
-Run synthetic tests before host rollout. Real acceptance requires an authorized
-operator to run a representative image/video/PDF batch on localhost and
-Laskin, confirm object integrity and the corresponding Mongo metadata, test
-a failed upload and confirm text handoff is unchanged. Verify the public
-snapshot exporter strips operational metadata. Coordinate with Analysis before
-any future use of attachments. Cross-host object keys are deterministic;
-simultaneous attempts may upload identical bytes, so schedule conservatively
-until a distributed lease is added. No live credentials or host tests are
-included in this implementation.
+```json
+{
+  "project_id": "ai26",
+  "source": {"item_id": "x:1", "url": "https://…", "platform": "x", "author": "@someone"},
+  "attachment": {"id": "media:11", "url": "https://…", "mime": "image/png", "size": 74, "sha256": "a9de…"},
+  "storage": {"key": "Multimodal/ai26/a9/a9de….png", "uri": "s3://…/Multimodal/ai26/a9/a9de….png",
+              "state": "verified"},
+  "collected_at": "2026-11-30T17:14:52+00:00",
+  "attempts": 2,
+  "last_error": "http_error",
+  "deduplicated": true,
+  "analysis_state": "not_analysed"
+}
+```
+
+`attempts` and `last_error` are kept after a successful retry: an operator needs to see that a CDN failed
+once, not a record that looks like it always worked.
+
+## States and failures
+
+| state | meaning |
+| --- | --- |
+| `verified` | stored and size-checked by read-back |
+| `failed` | refused or exhausted retries — carries `last_error` (`too_large`, `unsupported_type`, `not_found`, `http_error`, …) |
+| `refused` | the URL was not https (or not an opt-in loopback fixture) |
+
+Retries are bounded (default 2, backoff 2 s/4 s/8 s). A 404 and a wrong content type are **not** retried:
+they will not become true. Failures never propagate into the text collector — `archive()` returns a record
+and `archive_many()` isolates one bad item from the rest of the batch.
+
+Safety rails: https only, declared size checked before download, body size checked during it, magic-byte
+type detection (the server's `Content-Type` is a hint from an untrusted party), executables rejected, temp
+files removed after the attempt, nothing executed.
+
+## Host steps
+
+1. **Any collector host** — set the Allas endpoint/bucket/prefix through `LACLAUGPT_ALLAS_ENDPOINT`,
+   `LACLAUGPT_ALLAS_BUCKET` and `--prefix`; credentials come from the host's own AWS profile, never from a
+   repository file. Verify with the smoke command below before enabling it on a live collector.
+2. **Run the smoke** — `python scripts/archive_ai26_attachments.py --prefix Multimodal/smoke smoke`
+   generates a PNG, a PDF and (if the host has an encoder, otherwise a published test clip) an MP4, serves
+   them on loopback, archives them through the real store, prints `OK`/`FAIL` per type, then deletes them.
+3. **A collector** — call `attachments_for(platform, payload)` on each captured post, pass the results to
+   `AttachmentArchiver.archive_many()`, and store the returned documents beside the post record. Text
+   collection must not await this call.
+4. **Laskin** — the pipeline above is what ran here; the same three commands apply.
+
+## Evidence (2026-11-30, AI26 bucket)
+
+```
+OK  image/png        state=verified  bytes=     74 sha256=a9de3e85eeb2
+OK  application/pdf  state=verified  bytes=    193 sha256=ab0e8a473708
+OK  video/mp4        state=verified  bytes= 574823 sha256=5e66e01296a4
+removed all three after verification
+```
+
+26 offline tests cover extraction, deduplication, size limits, type refusals, retry/backoff, batch
+isolation, key safety and the adapter.
+
+## Not implemented
+
+- Wiring `attachments_for` into each collector's capture loop (needs each collector's payload shape version;
+  the extraction layer is ready and tested).
+- Any multimodal processing, and any job that would enqueue archived files for analysis.
+- Dashboard surfacing of attachment metadata.
+- EP24: untouched by construction — the bucket, prefix and project id are explicit arguments.
