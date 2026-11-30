@@ -267,3 +267,10 @@ for dated article text. Firefox uses HTTPS with normal certificate validation.
 Inspect `publisher_outcomes` in `/status`. A stored article is local until the
 distributed mirror succeeds. Verify the article URL, publication time, text,
 source name and arena in AI26 before counting a publisher as recovered.
+
+The Ideas Letter also has the declared `fetch_profile = "curl"` for the recurring
+web collector. An HTTPX 403 triggers one bounded curl request chain for discovery
+and article text, with each redirect validated and no HTTPS downgrade. Successful
+article records carry `collection_method: curl`. TLS failures do not trigger this
+fallback. Deploy the source inventory change using the normal AI26 inventory
+procedure; this is not evidence that a live article has been ingested.
