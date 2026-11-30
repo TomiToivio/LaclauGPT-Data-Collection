@@ -170,7 +170,7 @@ def test_url_only_row_is_refused_by_a_typed_error_naming_source_and_url(
     assert error.source == "ai26"
     assert HOLLOW_URL in str(error)
     assert sink.records.records == []
-    assert sink.objects.objects == {}
+    assert sink.objects is None  # text-only AI26 never constructs an object store (#491)
     assert sink.redis.events == []
 
 
@@ -236,7 +236,7 @@ def test_mirror_refuses_the_backlog_row_instead_of_writing_it(
 
     assert result == {"scanned": 1, "synced": 0, "rejected": 1}
     assert sink.records.records == []
-    assert sink.objects.objects == {}
+    assert sink.objects is None  # text-only AI26 never constructs an object store (#491)
     assert mirror.rejected_total == 1
     assert mirror.rejections == [
         {
