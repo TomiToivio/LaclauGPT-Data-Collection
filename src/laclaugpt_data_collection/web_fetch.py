@@ -4,11 +4,13 @@ The fetcher is deliberately small and synchronous. Callers invoke it only after 
 originating record is durably stored. Failures are returned as data and never invalidate
 the parent record.
 """
+
 from __future__ import annotations
 
 import ipaddress
 import re
 import socket
+import subprocess
 import zlib
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -72,7 +74,12 @@ def _compressed_magic(body: bytes) -> str | None:
         return "gzip"
     if body.startswith(b"\x28\xb5\x2f\xfd") or body.startswith(b"\x50\x2a\x4d\x18"):
         return "zstd"
-    if len(body) >= 2 and body[0] & 15 == 8 and (body[0] >> 4) <= 7 and (body[0] * 256 + body[1]) % 31 == 0:
+    if (
+        len(body) >= 2
+        and body[0] & 15 == 8
+        and (body[0] >> 4) <= 7
+        and (body[0] * 256 + body[1]) % 31 == 0
+    ):
         return "zlib"
     # Brotli has no reliable fixed magic header; the text plausibility test
     # below catches undecodable Brotli bodies without false positives on Unicode.
@@ -88,7 +95,9 @@ def _declared_charset(response: httpx.Response) -> str:
     return "utf-8"
 
 
-def _decode_text_body(body: bytes, encoding: str, *, max_bytes: int) -> tuple[str | None, dict[str, str | int | float]]:
+def _decode_text_body(
+    body: bytes, encoding: str, *, max_bytes: int
+) -> tuple[str | None, dict[str, str | int | float]]:
     details: dict[str, str | int | float] = {"byte_length": len(body)}
     magic = _compressed_magic(body)
     if magic:
@@ -96,7 +105,9 @@ def _decode_text_body(body: bytes, encoding: str, *, max_bytes: int) -> tuple[st
         if magic == "zstd":
             return None, {**details, "reason": "binary_body_rejected"}
         try:
-            inflater = zlib.decompressobj(16 + zlib.MAX_WBITS if magic == "gzip" else zlib.MAX_WBITS)
+            inflater = zlib.decompressobj(
+                16 + zlib.MAX_WBITS if magic == "gzip" else zlib.MAX_WBITS
+            )
             inflated = inflater.decompress(body, max_bytes + 1)
             if len(inflated) > max_bytes or not inflater.eof or inflater.unused_data:
                 return None, {**details, "reason": "binary_body_rejected"}
@@ -119,8 +130,17 @@ def _decode_text_body(body: bytes, encoding: str, *, max_bytes: int) -> tuple[st
     count = max(1, len(decoded))
     replacements = decoded.count("\ufffd")
     controls = sum(ord(char) < 32 and char not in "\n\r\t" or ord(char) == 127 for char in decoded)
-    details.update(replacement_count=replacements, replacement_share=round(replacements / count, 4), control_count=controls, control_share=round(controls / count, 4))
-    if replacements / count > _MAX_REPLACEMENT_SHARE or controls / count > _MAX_CONTROL_SHARE or controls >= 5:
+    details.update(
+        replacement_count=replacements,
+        replacement_share=round(replacements / count, 4),
+        control_count=controls,
+        control_share=round(controls / count, 4),
+    )
+    if (
+        replacements / count > _MAX_REPLACEMENT_SHARE
+        or controls / count > _MAX_CONTROL_SHARE
+        or controls >= 5
+    ):
         return None, {**details, "reason": "binary_body_rejected"}
     return decoded, details
 
@@ -241,7 +261,9 @@ def fetch_html_page(
                 body = bytes(collected)
                 if len(body) > max_bytes:
                     return None
-                decoded, _details = _decode_text_body(body, _declared_charset(response), max_bytes=max_bytes)
+                decoded, _details = _decode_text_body(
+                    body, _declared_charset(response), max_bytes=max_bytes
+                )
                 return (current, decoded) if decoded is not None else None
     except Exception:  # noqa: BLE001 - discovery must never fail collection
         return None
@@ -445,7 +467,11 @@ def fetch_web_child(
                 seen.add(requested)
                 if not host_validator(requested):
                     return WebFetchOutcome(current, None, "unsafe_or_unresolvable_host")
-                response = client.send(client.build_request("GET", requested), stream=True) if text_only else client.get(requested)
+                response = (
+                    client.send(client.build_request("GET", requested), stream=True)
+                    if text_only
+                    else client.get(requested)
+                )
                 if response.status_code in {301, 302, 303, 307, 308}:
                     location = response.headers.get("location")
                     if not location:
@@ -458,11 +484,17 @@ def fetch_web_child(
             if response is None:
                 return WebFetchOutcome(current, None, "no_response")
             response.raise_for_status()
-            content_type = response.headers.get("content-type", "application/octet-stream").split(";", 1)[0].lower()
+            content_type = (
+                response.headers.get("content-type", "application/octet-stream")
+                .split(";", 1)[0]
+                .lower()
+            )
             if not any(content_type.startswith(value) for value in _ALLOWED_TYPES):
                 return WebFetchOutcome(current, None, f"unsupported_content_type:{content_type}")
             if text_only:
-                if not (content_type.startswith("text/") or content_type == "application/xhtml+xml"):
+                if not (
+                    content_type.startswith("text/") or content_type == "application/xhtml+xml"
+                ):
                     return WebFetchOutcome(current, None, "non_text_response")
                 chunks = bytearray()
                 for chunk in response.iter_bytes():
@@ -477,7 +509,12 @@ def fetch_web_child(
     except httpx.HTTPStatusError as exc:
         return WebFetchOutcome(current, None, "http_error", exc.response.status_code)
     except httpx.DecodingError:
-        return WebFetchOutcome(current, None, "binary_body_rejected", diagnostics={"reason": "content_encoding_decode_failed"})
+        return WebFetchOutcome(
+            current,
+            None,
+            "binary_body_rejected",
+            diagnostics={"reason": "content_encoding_decode_failed"},
+        )
     except Exception as exc:  # noqa: BLE001
         return WebFetchOutcome(current, None, str(exc)[:300])
 
