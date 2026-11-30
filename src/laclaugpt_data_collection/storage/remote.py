@@ -83,8 +83,8 @@ def _preserve_ai26_raw_history(incoming: dict[str, Any], existing: Mapping[str, 
     for event in existing.get("provenance") or []:
         if (event.get("metadata") or {}).get("raw_capture_pending") and event not in provenance:
             provenance.insert(0, event)
-    if old.get("ref") and not new.get("ref"):
-        if old.get("checksum") and old.get("checksum") == new.get("checksum"):
+    if old.get("ref") and old.get("ref") != new.get("ref"):
+        if not new.get("ref") and old.get("checksum") and old.get("checksum") == new.get("checksum"):
             new["ref"] = old["ref"]
         elif provenance:
             # Old reference identifies an earlier capture, not the current payload.
