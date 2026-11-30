@@ -20,6 +20,7 @@ import hashlib
 import json
 import re
 from typing import Any, Callable
+from urllib.parse import urljoin, urlsplit
 
 from ..extraction.html import extract_visible_text
 from ..models import CollectionProvenance, NormalizedRecord
@@ -87,6 +88,38 @@ def episode_metadata(html: str) -> dict[str, str]:
     }
 
 
+#: Transcript pages a publisher links from its episode index. Kept deliberately narrow: a path that
+#: ends in ``-transcript`` (or ``-transcript/``) is a published transcript, and nothing else is guessed
+#: at. A show that names them differently simply yields no links, which is reported, not invented.
+_TRANSCRIPT_PATH = re.compile(r"-transcript/?$", re.I)
+_HREF = re.compile(r'href=["\']([^"\']+)["\']', re.I)
+
+
+def transcript_links(html: str, base_url: str) -> list[str]:
+    """Same-host transcript page URLs linked from ``index_url``, in document order, deduplicated.
+
+    Discovery, not prediction: only links the publisher actually put on the page, only on the same
+    host, only with a transcript-shaped path. The index page itself is excluded.
+    """
+    host = urlsplit(base_url).netloc.casefold()
+    base = base_url.split("#", 1)[0].split("?", 1)[0].rstrip("/")
+    seen: set[str] = set()
+    links: list[str] = []
+    for href in _HREF.findall(html):
+        absolute = urljoin(base_url, href.strip())
+        absolute = absolute.split("#", 1)[0].split("?", 1)[0].rstrip("/")
+        parts = urlsplit(absolute)
+        if parts.scheme not in {"http", "https"} or parts.netloc.casefold() != host:
+            continue
+        if not _TRANSCRIPT_PATH.search(parts.path):
+            continue
+        if absolute == base or absolute in seen:
+            continue
+        seen.add(absolute)
+        links.append(absolute)
+    return links
+
+
 class PodcastTranscriptCollector:
     """One episode page in, one transcript record out."""
 
@@ -95,15 +128,48 @@ class PodcastTranscriptCollector:
         episode_url: str,
         *,
         fetch: Callable[[str], tuple[str, str] | None] = fetch_html_page,
+        index_limit: int = 0,
     ) -> None:
+        """``index_limit=0`` (the default) keeps the single-episode behaviour of #450.
+
+        A show with hundreds of published transcripts cannot be expressed as one manifest row per
+        episode, and adding the archive by hand would go stale on the next upload. Setting
+        ``index_limit`` treats ``episode_url`` as an **index page** and collects up to that many
+        transcript pages it links to, so the archive is discovered rather than enumerated. The bound
+        is deliberate: a backfill must not flood one collection tick (#494).
+        """
         self.episode_url = episode_url
         self._fetch = fetch
+        self.index_limit = max(int(index_limit), 0)
 
     def collect(self) -> CollectionResult:
+        if self.index_limit:
+            return self._collect_index()
+        return self._collect_episode(CollectionResult(), self.episode_url)
+
+    def _collect_index(self) -> CollectionResult:
+        """Discover transcript pages on one index page, bounded, same host only."""
         result = CollectionResult()
         fetched = self._fetch(self.episode_url)
         if not fetched:
-            result.warnings.append(f"episode_unreachable: {self.episode_url}")
+            result.warnings.append(f"index_unreachable: {self.episode_url}")
+            return result
+        final_url, html = fetched
+
+        links = transcript_links(html, final_url)[: self.index_limit]
+        if not links:
+            result.warnings.append(f"no_transcript_links: {final_url}")
+            return result
+
+        result.raw_items_seen = len(links)
+        for url in links:
+            self._collect_episode(result, url)
+        return result
+
+    def _collect_episode(self, result: CollectionResult, url: str) -> CollectionResult:
+        fetched = self._fetch(url)
+        if not fetched:
+            result.warnings.append(f"episode_unreachable: {url}")
             return result
         final_url, html = fetched
 
@@ -149,5 +215,6 @@ class PodcastTranscriptCollector:
                 ),
             )
         )
-        result.raw_items_seen = 1
+        if not self.index_limit:
+            result.raw_items_seen = 1
         return result
