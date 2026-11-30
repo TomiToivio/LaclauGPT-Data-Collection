@@ -91,7 +91,7 @@ def test_fetch_html_page_returns_final_url_and_html():
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, headers={"content-type": "text/html"}, text=FEED_HTML)
 
-    result = fetch_html_page("https://example.org/news", transport=_transport(handler))
+    result = fetch_html_page("https://example.org/news", transport=_transport(handler), host_validator=lambda _: True)
     assert result is not None
     final_url, html = result
     assert final_url == "https://example.org/news"
@@ -104,7 +104,7 @@ def test_fetch_html_page_follows_a_redirect():
             return httpx.Response(301, headers={"location": "/news/"})
         return httpx.Response(200, headers={"content-type": "text/html"}, text=FEED_HTML)
 
-    result = fetch_html_page("https://example.org/news", transport=_transport(handler))
+    result = fetch_html_page("https://example.org/news", transport=_transport(handler), host_validator=lambda _: True)
     assert result is not None and result[0] == "https://example.org/news/".rstrip("/")
 
 
@@ -116,7 +116,7 @@ def test_fetch_html_page_follows_a_redirect():
     ],
 )
 def test_fetch_html_page_returns_none_instead_of_raising(response):
-    assert fetch_html_page("https://example.org/x", transport=_transport(lambda request: response)) is None
+    assert fetch_html_page("https://example.org/x", transport=_transport(lambda request: response), host_validator=lambda _: True) is None
 
 
 # --- the runner's web_source branch --------------------------------------
