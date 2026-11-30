@@ -1,4 +1,5 @@
 """Optional AI26 attachment archival; never dispatches or recomputes analysis."""
+
 from __future__ import annotations
 
 import argparse
@@ -43,8 +44,11 @@ def candidates(record):
             # A malformed platform payload must not prevent archival of known refs.
             pass
     for ref in (content.get("media_references") or []) + (content.get("file_references") or []):
-        if (isinstance(ref, dict) and ref.get("url")
-                and ref.get("kind") not in {"thumbnail", "preview", "quote_image", "quote_video"}):
+        if (
+            isinstance(ref, dict)
+            and ref.get("url")
+            and ref.get("kind") not in {"thumbnail", "preview", "quote_image", "quote_video"}
+        ):
             urls.append(ref["url"])
     metadata = (record.get("source") or {}).get("raw_metadata") or {}
     for url in metadata.get("external_urls") or []:
@@ -56,8 +60,14 @@ def candidates(record):
 def checked_target(url, allowed_hosts):
     parsed = urlsplit(url)
     host = parsed.hostname
-    if (parsed.scheme != "https" or not host or parsed.username or parsed.password
-            or parsed.port not in (None, 443) or host.casefold() not in allowed_hosts):
+    if (
+        parsed.scheme != "https"
+        or not host
+        or parsed.username
+        or parsed.password
+        or parsed.port not in (None, 443)
+        or host.casefold() not in allowed_hosts
+    ):
         raise ValueError("URL outside approved HTTPS hosts")
     addresses = sorted({item[4][0] for item in socket.getaddrinfo(host, 443)})
     if not addresses or any(not ipaddress.ip_address(ip).is_global for ip in addresses):
@@ -93,8 +103,12 @@ def fetch(url, allowed_hosts, *, max_bytes=MAX_BYTES, timeout=30):
     with httpx.Client(trust_env=False, timeout=5, follow_redirects=False) as client:
         for _ in range(4):
             target, host = checked_target(url, allowed_hosts)
-            with client.stream("GET", target, headers={"Host": host, "Accept-Encoding": "identity"},
-                               extensions={"sni_hostname": host}) as response:
+            with client.stream(
+                "GET",
+                target,
+                headers={"Host": host, "Accept-Encoding": "identity"},
+                extensions={"sni_hostname": host},
+            ) as response:
                 if response.is_redirect:
                     url = urljoin(url, response.headers["location"])
                     continue
@@ -132,9 +146,14 @@ class VerifiedArchiveStore(S3ObjectStore):
         else:
             return self._verify_existing(resolved, payload)
         try:
-            self._client.put_object(Bucket=self.bucket, Key=resolved, Body=payload,
-                                    ContentType=content_type, Metadata={"sha256": digest_hex},
-                                    IfNoneMatch="*")
+            self._client.put_object(
+                Bucket=self.bucket,
+                Key=resolved,
+                Body=payload,
+                ContentType=content_type,
+                Metadata={"sha256": digest_hex},
+                IfNoneMatch="*",
+            )
         except ClientError as exc:
             if exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") != 412:
                 raise
@@ -143,7 +162,9 @@ class VerifiedArchiveStore(S3ObjectStore):
     def _verify_existing(self, resolved, payload):
         digest_hex = hashlib.sha256(payload).hexdigest()
         head = self._client.head_object(Bucket=self.bucket, Key=resolved)
-        if head.get("Metadata", {}).get("sha256") != digest_hex or head.get("ContentLength") != len(payload):
+        if head.get("Metadata", {}).get("sha256") != digest_hex or head.get("ContentLength") != len(
+            payload
+        ):
             raise ValueError("Archive verification metadata mismatch")
         reference = f"s3://{self.bucket}/{resolved}"
         response = self._client.get_object(Bucket=self.bucket, Key=resolved)
@@ -182,13 +203,19 @@ def archive_record(record, collection, objects, *, fetcher, now=None, leases=Non
             continue
         try:
             if leases is not None:
-                current = collection.find_one({"_id": record["_id"], "project_id": "ai26",
-                                               "handoff.revision": (record.get("handoff") or {}).get("revision")})
+                current = collection.find_one(
+                    {
+                        "_id": record["_id"],
+                        "project_id": "ai26",
+                        "handoff.revision": (record.get("handoff") or {}).get("revision"),
+                    }
+                )
                 if current is None:
                     counts["skipped"] += 1
                     continue
                 prior = ((current.get("source") or {}).get("raw_metadata") or {}).get(
-                    "ai26_attachment_archive", {})
+                    "ai26_attachment_archive", {}
+                )
             old = prior.get(attachment_id, {})
             attempts = int(old.get("attempts", 0))
             if old.get("state") == "archived" or attempts >= 3:
@@ -216,19 +243,31 @@ def archive_record(record, collection, objects, *, fetcher, now=None, leases=Non
                     counts["skipped"] += 1
                     continue
                 try:
-                    ref = objects.put_bytes(f"media/attachments/{digest}", body, content_type=mime,
-                                            verify=True)
+                    ref = objects.put_bytes(
+                        f"media/attachments/{digest}", body, content_type=mime, verify=True
+                    )
                 finally:
                     if leases is not None:
                         leases.release(digest_task, owner)
-                entry.update(state="archived", checksum=digest, byte_size=len(body),
-                             mime_type=mime, object_ref=ref)
+                entry.update(
+                    state="archived",
+                    checksum=digest,
+                    byte_size=len(body),
+                    mime_type=mime,
+                    object_ref=ref,
+                )
             except Exception as exc:  # noqa: BLE001 - isolate attachment failure, never log source details
-                entry.update(state="failed", error_category=type(exc).__name__,
-                             next_attempt_at=(now + timedelta(hours=2**attempts)).isoformat())
+                entry.update(
+                    state="failed",
+                    error_category=type(exc).__name__,
+                    next_attempt_at=(now + timedelta(hours=2**attempts)).isoformat(),
+                )
             # Compare against original source revision to avoid annotating replaced evidence.
-            query = {"_id": record["_id"], "project_id": "ai26",
-                     "handoff.revision": (record.get("handoff") or {}).get("revision")}
+            query = {
+                "_id": record["_id"],
+                "project_id": "ai26",
+                "handoff.revision": (record.get("handoff") or {}).get("revision"),
+            }
             if leases is not None and not leases.renew(task_id, owner, ttl_seconds=300):
                 counts["skipped"] += 1
                 continue
@@ -253,44 +292,76 @@ def main():
         return 0
     settings = Settings()
     namespace = settings.distributed_namespace
-    hosts = frozenset(h.strip().casefold() for h in os.environ.get(
-        "LACLAUGPT_AI26_ATTACHMENT_HOSTS", "").split(",") if h.strip())
-    if (settings.project_id != "ai26" or not hosts or not 1 <= args.limit <= 100
-            or settings.effective_mongodb_collection != namespace.mongo_collection("records")
-            or not settings.mongodb_uri or not settings.s3_bucket or not settings.redis_url
-            or not settings.effective_s3_endpoint.startswith("https://")):
-        raise SystemExit("AI26 archive requires private scoped Mongo, HTTPS Allas and host allowlist")
+    hosts = frozenset(
+        h.strip().casefold()
+        for h in os.environ.get("LACLAUGPT_AI26_ATTACHMENT_HOSTS", "").split(",")
+        if h.strip()
+    )
+    if (
+        settings.project_id != "ai26"
+        or not hosts
+        or not 1 <= args.limit <= 100
+        or settings.effective_mongodb_collection != namespace.mongo_collection("records")
+        or not settings.mongodb_uri
+        or not settings.s3_bucket
+        or not settings.redis_url
+        or not settings.effective_s3_endpoint.startswith("https://")
+    ):
+        raise SystemExit(
+            "AI26 archive requires private scoped Mongo, HTTPS Allas and host allowlist"
+        )
     from pymongo import MongoClient
 
-    objects = VerifiedArchiveStore(bucket=settings.s3_bucket, endpoint_url=settings.effective_s3_endpoint,
-                           region_name=settings.s3_region,
-                           access_key_id=settings.effective_s3_access_key,
-                           secret_access_key=settings.effective_s3_secret_key,
-                           prefix=namespace.s3_key("media").removesuffix("/media/"),
-                           signature_version=settings.s3_signature_version,
-                           addressing_style=settings.s3_addressing_style)
+    objects = VerifiedArchiveStore(
+        bucket=settings.s3_bucket,
+        endpoint_url=settings.effective_s3_endpoint,
+        region_name=settings.s3_region,
+        access_key_id=settings.effective_s3_access_key,
+        secret_access_key=settings.effective_s3_secret_key,
+        prefix=namespace.s3_key("media").removesuffix("/media/"),
+        signature_version=settings.s3_signature_version,
+        addressing_style=settings.s3_addressing_style,
+    )
     leases = RedisLeaseCoordinator(redis_client(settings.redis_url), namespace)
     totals = {"archived": 0, "failed": 0, "skipped": 0}
     with MongoClient(settings.mongodb_uri, serverSelectionTimeoutMS=2000) as mongo:
         collection = mongo[settings.mongodb_database][settings.effective_mongodb_collection]
-        query = {"project_id": "ai26", "$or": [
-            {"content.media_references.url": {"$exists": True}},
-            {"content.file_references.url": {"$exists": True}},
-            {"source.raw_metadata.external_urls": {"$exists": True}},
-            {"source.platform": {"$in": ["x", "twitter", "bluesky", "mastodon"]},
-             "raw_capture.payload": {"$type": "object"}},
-        ]}
+        query = {
+            "project_id": "ai26",
+            "$or": [
+                {"content.media_references.url": {"$exists": True}},
+                {"content.file_references.url": {"$exists": True}},
+                {"source.raw_metadata.external_urls": {"$exists": True}},
+                {
+                    "source.platform": {"$in": ["x", "twitter", "bluesky", "mastodon"]},
+                    "raw_capture.payload": {"$type": "object"},
+                },
+            ],
+        }
         if args.smoke_source:
             query["source_url"] = args.smoke_source
             args.limit = 1
-        for record in collection.find(query).sort(
-                "source.raw_metadata.ai26_archive_checked_at", 1).limit(args.limit):
-            counts = archive_record(record, collection, objects,
-                                    fetcher=lambda url: fetch(url, hosts), leases=leases,
-                                    only_url=args.smoke_attachment)
-            collection.update_one({"_id": record["_id"], "project_id": "ai26"},
-                                  {"$set": {"source.raw_metadata.ai26_archive_checked_at":
-                                            datetime.now(UTC).isoformat()}})
+        for record in (
+            collection.find(query)
+            .sort("source.raw_metadata.ai26_archive_checked_at", 1)
+            .limit(args.limit)
+        ):
+            counts = archive_record(
+                record,
+                collection,
+                objects,
+                fetcher=lambda url: fetch(url, hosts),
+                leases=leases,
+                only_url=args.smoke_attachment,
+            )
+            collection.update_one(
+                {"_id": record["_id"], "project_id": "ai26"},
+                {
+                    "$set": {
+                        "source.raw_metadata.ai26_archive_checked_at": datetime.now(UTC).isoformat()
+                    }
+                },
+            )
             for key, value in counts.items():
                 totals[key] += value
     print(json.dumps(totals))
