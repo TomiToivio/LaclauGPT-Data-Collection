@@ -14,8 +14,8 @@ def record(*, ready=True):
         refs[0]["checksum"] = "abc123"
     return {
         "_id": "record-1",
-        "project_id": "ai26",
-        "collection_id": "ai26",
+        "project_id": "synthetic",
+        "collection_id": "synthetic",
         "source_url": "https://arxiv.org/abs/2610.20606v1",
         "source": {
             "platform": "arxiv",
@@ -23,7 +23,7 @@ def record(*, ready=True):
             "created_at": "2026-10-15T10:00:00Z",
         },
         "content": {"text": "AI research", "media_references": refs},
-        "provenance": [{"run_id": "ai26-distributed-001", "metadata": {"collection_id": "ai26"}}],
+        "provenance": [{"run_id": "synthetic-distributed-001", "metadata": {"collection_id": "synthetic"}}],
     }
 
 
@@ -58,26 +58,26 @@ class FakeCursor:
 
 def store_for(documents):
     store = MongoRecordStore.__new__(MongoRecordStore)
-    store.project_id = "ai26"
+    store.project_id = "synthetic"
     store._collection = FakeCollection(documents)
     return store
 
 
 def test_completed_object_reconciles_without_changing_media_payload():
     doc = record()
-    assert build_handoff(doc, project_id="ai26")["status"] == "ready"
-    doc["handoff"] = {**build_handoff(record(ready=False), project_id="ai26"),
-                      "run_id": "ai26-distributed-001"}
+    assert build_handoff(doc, project_id="synthetic")["status"] == "ready"
+    doc["handoff"] = {**build_handoff(record(ready=False), project_id="synthetic"),
+                      "run_id": "synthetic-distributed-001"}
     store = store_for([doc])
     original = dict(doc["content"]["media_references"][0])
 
-    assert store.reconcile_waiting_media(collection_id="ai26") == 1
+    assert store.reconcile_waiting_media(collection_id="synthetic") == 1
     assert doc["handoff"]["status"] == "ready"
     assert doc["handoff"]["reason"] == "media_ready"
-    assert doc["handoff"]["run_id"] == "ai26-distributed-001"
+    assert doc["handoff"]["run_id"] == "synthetic-distributed-001"
     assert doc["content"]["media_references"][0] == original
-    assert store.reconcile_waiting_media(collection_id="ai26") == 0
-    assert store._collection.last_query["collection_id"] == "ai26"
+    assert store.reconcile_waiting_media(collection_id="synthetic") == 0
+    assert store._collection.last_query["collection_id"] == "synthetic"
 
 
 def test_partially_unresolved_media_is_not_promoted():
@@ -87,10 +87,10 @@ def test_partially_unresolved_media_is_not_promoted():
         "media_index": 1,
         "object_ref": "",
     })
-    doc["handoff"] = build_handoff(doc, project_id="ai26")
+    doc["handoff"] = build_handoff(doc, project_id="synthetic")
     store = store_for([doc])
 
-    assert store.reconcile_waiting_media(collection_id="ai26") == 0
+    assert store.reconcile_waiting_media(collection_id="synthetic") == 0
     assert doc["handoff"]["status"] == "waiting_media"
     assert store._collection.updates == []
 
@@ -99,7 +99,7 @@ def test_reconciliation_is_bounded_and_rejects_invalid_limit():
     docs = [record(), record()]
     docs[1]["_id"] = "record-2"
     for d in docs:
-        d["handoff"] = build_handoff(record(ready=False), project_id="ai26")
+        d["handoff"] = build_handoff(record(ready=False), project_id="synthetic")
     store = store_for(docs)
     assert store.reconcile_waiting_media(limit=1) == 1
     import pytest

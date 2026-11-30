@@ -69,7 +69,7 @@ def validate_profile(settings: Settings) -> list[str]:
     )
     if redis_requested and not settings.redis_url:
         problems.append("Redis features require LACLAUGPT_REDIS_URL")
-    if settings.object_backend == "s3" and not settings.s3_bucket:
+    if not settings.ai26_text_only and settings.object_backend == "s3" and not settings.s3_bucket:
         problems.append("S3 object storage requires a bucket")
     if settings.distributed_requested:
         if not settings.run_id:

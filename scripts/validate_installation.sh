@@ -50,7 +50,7 @@ print("OK   Redis ping")
 PY
 fi
 
-if [[ "${LACLAUGPT_OBJECT_BACKEND:-}" == "s3" ]]; then
+if [[ "$PROJECT" != ai26 && "${LACLAUGPT_OBJECT_BACKEND:-}" == "s3" ]]; then
   if [[ -f "${HOME}/.aws/credentials" ]]; then
     echo "OK   Allas/AWS credential file present (created/managed by allas-conf)"
   else

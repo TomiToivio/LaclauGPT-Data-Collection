@@ -90,7 +90,7 @@ class DistributedCaptureSink:
             prefix=f"{settings.s3_prefix_root}/{settings.project_id}",
             signature_version=settings.s3_signature_version,
             addressing_style=settings.s3_addressing_style,
-        ) if settings.object_backend == "s3" else None
+        ) if settings.object_backend == "s3" and not settings.ai26_text_only else None
         self.redis = (
             RedisCoordinator(settings.redis_url, namespace)
             if settings.messaging_backend == "redis"
@@ -279,6 +279,7 @@ class DistributedCaptureSink:
                 else ("ok" if self.redis.ping() else "failed")
             ),
             "mongodb_collection": self.settings.distributed_namespace.mongo_collection("records"),
-            "s3_bucket": self.settings.s3_bucket,
+            "s3_bucket": "" if self.settings.ai26_text_only else self.settings.s3_bucket,
+            "object_store": "disabled" if self.objects is None else "configured",
             "s3_prefix": f"{self.settings.s3_prefix_root}/{self.settings.project_id}",
         }
