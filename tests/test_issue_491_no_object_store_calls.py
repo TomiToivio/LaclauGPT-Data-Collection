@@ -69,7 +69,7 @@ def allas_configured_settings(tmp_path: Path) -> Settings:
         s3_bucket="allas-not-used",
         s3_endpoint="https://allas.invalid",
         s3_access_key="not-used",
-        s3_secret_key="not-used",
+        s3_secret_key="replace-locally",
         private_config_dir=private,
     )
 
