@@ -1535,13 +1535,20 @@ source_family = "public AI political economy discourse"
 sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
 priority = "P3"
 
-[[web_source]]
+# Jacobin keeps its RSS identity rather than a second [[web_source]] row for the
+# same publisher. The feed was probed 2026-11-30 (HTTP 200, parseable items) and a
+# feed is the cheaper, more frequent identity for the same site; this is the
+# kind-change precedent recorded for `openai_news` under issue #170, not a coverage
+# decision about the publisher. Reconciled during the 2026-11-30 deployment so that
+# the deploy of the #508 web sources would be addition-only.
+[[feed]]
 name = "jacobin"
+feed_url = "https://jacobin.com/feed"
 homepage = "https://jacobin.com"
 arena = "elites"
-source_family = "public AI political economy discourse"
-sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
-priority = "P3"
+source_family = "US left / socialist political economy"
+sampling_rationale = "Issue #508: recurring US left publication cited repeatedly in AI26 discovery; inclusion does not imply an ideological label."
+priority = "P2"
 
 [[web_source]]
 name = "ideas_letter"
