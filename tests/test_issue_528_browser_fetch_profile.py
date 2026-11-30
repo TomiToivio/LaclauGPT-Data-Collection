@@ -11,9 +11,22 @@ from __future__ import annotations
 import json
 import subprocess
 
+import pytest
+
 from laclaugpt_data_collection import browser_fetch
 from laclaugpt_data_collection.models import NormalizedRecord
 from laclaugpt_data_collection.web_fetch import fetch_html_page, fetch_web_child
+
+
+@pytest.fixture(autouse=True)
+def synthetic_dns(monkeypatch):
+    from laclaugpt_data_collection import web_fetch
+
+    def resolve(host, port):
+        return [(0, 0, 0, "", ("127.0.0.1" if host == "127.0.0.1" else "93.184.216.34", 0))]
+
+    monkeypatch.setattr(web_fetch.socket, "getaddrinfo", resolve)
+
 
 PAGE = "<html><head><title>T</title></head><body><p>hello</p></body></html>"
 
@@ -214,3 +227,17 @@ def test_an_http_fetched_child_still_says_http() -> None:
 
     assert outcome.record is not None
     assert outcome.record.source.collection_method == "http"
+
+
+def test_browser_tls_error_never_retries_http():
+    import httpx
+
+    def browser(url, **kwargs):
+        return FakePage(status=None, error="SEC_ERROR_UNKNOWN_ISSUER")
+
+    def handler(request):
+        pytest.fail("certificate errors must not retry through HTTP")
+
+    result = fetch_html_page("https://example.org", fetch_profile="browser", browser_fetch=browser,
+                             transport=httpx.MockTransport(handler))
+    assert result is None
