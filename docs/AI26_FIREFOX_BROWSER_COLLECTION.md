@@ -236,3 +236,22 @@ Allas quota. `scripts/start_ai26_x_capture.sh status` prints the same line.
 A failing startup replay no longer kills the backend either: the replay is attempted, its error goes
 to `last_error`, and the capture server still binds its loopback port, because a host must be able to
 capture while the remote plane is unavailable.
+
+### Unmatched X captures and host audit (#503, #502)
+
+Unmatched X responses are retained as evidence, not sampled sources. The
+canonical `source.raw_metadata.unattributed` flag excludes them at handoff
+with reason `undeclared_x_account`; the observed handle is recorded when the
+page actually names an account. No external-link children are fetched from
+an unmatched parent. Older #505 JSONL envelopes with top-level source flags
+are converted into the metadata map at the sink before validation. This uses
+the existing canonical schema version and does not change historical MongoDB
+records.
+
+The runtime setting is authoritative in `provenance.metadata.machine` at
+capture and distributed ingestion; the sink retains a discrepant earlier label
+in `machine_as_recorded`. The labels are configured machine categories, not
+unique physical host IDs. The capture endpoint reports `machine`,
+`object_store`, and `s3_bucket` without exposing credentials. Verify an actual
+localhost with its own endpoint, enabled collection schedule, disabled media
+schedule, and a fresh attributable MongoDB write before calling it verified.

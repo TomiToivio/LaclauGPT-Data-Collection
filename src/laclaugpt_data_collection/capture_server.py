@@ -23,9 +23,10 @@ from urllib.parse import urlparse
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from . import __version__
-from .attribution import match_account
+from .attribution import match_account, observed_x_handle
 from .capture import BrowserCapture
 from .collectors.platforms import PARSERS, tiktok_extras
+from .config import Settings
 from .media import CaptureTimeMediaHandoff, is_tiktok_media_host
 from .models import CanonicalRecord, CollectionProvenance, MediaReference, NormalizedRecord
 from .normalize import normalise
@@ -162,7 +163,13 @@ def distributed_status(mirror: Any | None) -> dict[str, Any]:
 
 
 def status_payload(server: Any) -> dict[str, Any]:
+    mirror = getattr(server, "mirror", None)
+    sink = getattr(mirror, "sink", None)
+    objects = getattr(sink, "objects", None)
     return {
+        "machine": getattr(server, "machine", ""),
+        "object_store": "configured" if objects is not None else "disabled",
+        "s3_bucket": sink.settings.s3_bucket if objects is not None else "",
         "collector": COLLECTOR_VERSION,
         "git_commit": git_commit(),
         "run_id": server.run_id,
@@ -189,6 +196,7 @@ class CaptureServer(ThreadingHTTPServer):
         project_id: str = "",
         capture_media_inline: bool = False,
         capture_media_max_bytes: int = 64 * 1024 * 1024,
+        machine: str | None = None,
     ) -> None:
         if host not in {"127.0.0.1", "localhost", "::1"}:
             raise ValueError("Firefox local capture server must bind to localhost")
@@ -215,6 +223,7 @@ class CaptureServer(ThreadingHTTPServer):
         }
         self.run_id = utc_stamp()
         self.project_id = project_id.strip()
+        self.machine = machine if machine is not None else Settings(_env_file=None).machine
         self.lock = threading.RLock()
         self._tz = self._load_timezone(self.cfg.timezone)
         super().__init__((host, port), Handler)
@@ -413,10 +422,8 @@ class Handler(BaseHTTPRequestHandler):
         # Issue #503: keep the capture, but say plainly that no declared account matched, and keep
         # the handle the browser was actually on, so an audit can name it without the corpus
         # claiming the study sampled it.
-        observed_handle = ""
-        if account_row is None and platform in {"x", "twitter"}:
-            segments = urlparse(platform_url).path.strip("/").split("/")
-            observed_handle = segments[0].lstrip("@") if segments and segments[0] else ""
+        unattributed = account_row is None and platform == "x"
+        observed_handle = observed_x_handle(platform_url) if unattributed else ""
         meta = {
             "captured_at": captured_at,
             "collector_version": COLLECTOR_VERSION,
@@ -428,18 +435,15 @@ class Handler(BaseHTTPRequestHandler):
             "project_id": self.server.project_id,
             "collection_id": self.server.project_id,
             "account": account,
+            "machine": self.server.machine,
         }
-        if account_row is None:
-            meta["unattributed"] = True
-            if observed_handle:
-                meta["observed_handle"] = observed_handle
         # Issue #336: carry the study's own actor→arena mapping into the record.
         # Before this, a browser-captured X post recorded its author but not the
         # arena the config declares for that handle, so 100% of X records -- and
         # every external-link child that inherits their arena -- were blank, and
         # could not enter the paper's arena stratification at all.
         meta.update(capture_meta_for_account(account_row))
-        if platform == "x" and not meta.get("arena"):
+        if unattributed:
             with self.server.lock:
                 self.server.stats["x_unattributed"] += 1
 
@@ -456,15 +460,13 @@ class Handler(BaseHTTPRequestHandler):
             new_posts = 0
             new_records: list[dict] = []
             records = self._records_for(platform, payload, api_url, platform_url, meta, raw_ref)
-            if account_row is None:
-                # Issue #503: the flag has to live on the record's source section, because that is
-                # what the handoff reads. Provenance alone would let an unattributed capture pass
-                # as an ordinary record with a blank arena.
+            if unattributed:
+                # Use the existing canonical metadata map, not undeclared schema fields.
                 for record in records:
-                    source = record.setdefault("source", {})
-                    source["unattributed"] = True
+                    metadata = record["source"]["raw_metadata"]
+                    metadata["unattributed"] = True
                     if observed_handle:
-                        source["observed_handle"] = observed_handle
+                        metadata["observed_handle"] = observed_handle
             for record in records:
                 inserted = self.server.store.upsert_post(record, raw_ref)
                 if getattr(self.server, "capture_media_inline", False):
@@ -476,7 +478,8 @@ class Handler(BaseHTTPRequestHandler):
                     new_records.append(record)
             self.server.stats["posts"] += new_posts
 
-        if platform == "x" and new_records and self.server.cfg.fetch_external_links_as_web_sources:
+        if (platform == "x" and not unattributed and new_records
+                and self.server.cfg.fetch_external_links_as_web_sources):
             self._fetch_web_children(new_records)
         return new_posts
 

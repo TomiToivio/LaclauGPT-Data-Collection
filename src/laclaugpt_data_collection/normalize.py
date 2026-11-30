@@ -81,7 +81,7 @@ def normalise(
         transformations=["laclaugpt-network-capture", "map-item-normalise"],
         metadata={
             key: str(metadata[key])
-            for key in ("project_id", "collection_id", "study")
+            for key in ("project_id", "collection_id", "study", "machine")
             if metadata.get(key)
         },
     )
