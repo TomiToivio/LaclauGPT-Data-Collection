@@ -47,7 +47,9 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(query["handoff.revision"], "original")
         key, entry = next(iter(update["$set"].items()))
         self.assertTrue(key.startswith("source.raw_metadata.ai26_attachment_archive."))
-        self.assertEqual(entry["analysis_state"], "deferred")
+        # One vocabulary for "collected, not processed": a consumer that filters on
+        # "not_analysed" must not miss a file the worker stored as "deferred" (#383).
+        self.assertEqual(entry["analysis_state"], "not_analysed")
         self.assertEqual(entry["state"], "archived")
         self.assertEqual(r["handoff"], {"revision": "original"})
         self.assertEqual(candidates(r), [URL])
