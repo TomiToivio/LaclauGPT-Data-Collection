@@ -21,7 +21,7 @@ These are historical measurements, not a live recount.
 
 Report `elites × fi` **descriptively and exploratorily only**, with source concentration disclosed. Do not report independent subgroup agreement or generalize the cell to Finnish elites. Do not pool it into a broader elite estimate merely to satisfy a numerical threshold. Retain the records in the frame where otherwise eligible; no ideological source reclassification.
 
-This follows the Phase 1 paper's §4.2 small-cell condition: independently double-coded cases are needed for reported subgroup agreement; small cells may be pooled only with a stated theoretical justification, otherwise they remain exploratory/qualitative. The n≥10 aggregate cell threshold does **not** by itself establish independent source or actor coverage.
+This follows the paper draft's §4.2 small-cell condition: independently double-coded cases are needed for reported subgroup agreement; small cells may be pooled only with a stated theoretical justification, otherwise they remain exploratory/qualitative. The n≥10 aggregate cell threshold does **not** by itself establish independent source or actor coverage.
 
 A 30-record cell from a single source fails that condition's spirit before its letter: agreement would be measured against one institution's editorial line, so "agreement on Finnish elite articulations" would describe ETLA's output, not the elite stratum. The decision therefore changes no data and needs no new rule — it is the conservative application of a rule already in force.
 
@@ -70,6 +70,6 @@ anyone asking.
 
 - Recompute the final frozen frame by arena × language × source and identify the denominator/window.
 - Confirm independent double-coded cases for every subgroup agreement estimate.
-- Apply the final wording in `PAPER_DRAFT.md` in the main LaclauGPT repository, which is the governing Phase 1 paper; this Collection decision record does not modify the locked paper automatically.
+- Apply the final wording in `PAPER_DRAFT.md` in the main LaclauGPT repository, which is the governing paper draft; this Collection decision record does not modify the locked paper automatically.
 
 Language provenance for this cell improved on 2026-11-15: 70 blank labels were resolved by the backfill described in `docs/AI26_RSS_BODY_ENRICHMENT.md`, and enrichment now labels records as it fetches them (#423). The cell's size did not change, because the missing evidence was never text — it was actors.

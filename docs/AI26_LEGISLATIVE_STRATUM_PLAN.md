@@ -7,7 +7,7 @@ document does not claim the gap is closed by one.**
 
 ## What the issue establishes
 
-The Phase 1 paper's parliamentary arena promises parliamentary debates, party
+The paper draft's parliamentary arena promises parliamentary debates, party
 programmes, campaign communications and election datasets (§4.1). The corpus holds:
 
 | arena | records | fi | blank language |
