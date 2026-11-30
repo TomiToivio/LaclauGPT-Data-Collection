@@ -17,6 +17,7 @@ from laclaugpt_data_collection.config import Settings
 from laclaugpt_data_collection.factory import build_object_store
 from laclaugpt_data_collection.raw_replay import pending_count, replay_pending
 from laclaugpt_data_collection.storage.remote import classify_object_store_failure
+from laclaugpt_data_collection.text_only import text_only
 
 
 def main() -> int:
@@ -40,10 +41,13 @@ def main() -> int:
     try:
         records = client[args.database][args.collection]
         before = pending_count(records, project_id=args.project)
-        objects = build_object_store(Settings())
+        settings = Settings()
+        upload_disabled = text_only(project_id=args.project)
+        objects = None if upload_disabled else build_object_store(settings)
         report = replay_pending(records, objects, project_id=args.project, limit=args.limit,
                                 dry_run=args.dry_run,
-                                classify_failure=classify_object_store_failure)
+                                classify_failure=classify_object_store_failure,
+                                upload_disabled=upload_disabled)
         report["pending_before"] = before
         report["pending_after"] = pending_count(records, project_id=args.project)
         print(json.dumps(report, indent=2))
