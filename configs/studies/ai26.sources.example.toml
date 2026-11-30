@@ -1446,3 +1446,115 @@ profile_url = "https://bsky.app/profile/intelligence.org"
 arena = "elites"
 source_family = "alignment / catastrophic-risk discourse"
 priority = "P1"
+
+[[web_source]]
+name = "kansan_uutiset"
+homepage = "https://www.ku.fi"
+arena = "elites"
+source_family = "public AI political economy discourse"
+sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
+priority = "P1"
+
+[[web_source]]
+name = "kulttuurivihkot"
+homepage = "https://www.kulttuurivihkot.fi"
+arena = "elites"
+source_family = "public AI political economy discourse"
+sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
+priority = "P1"
+
+[[web_source]]
+name = "european_left"
+homepage = "https://www.european-left.org"
+arena = "parliamentary"
+source_family = "public AI political economy discourse"
+sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
+priority = "P2"
+
+[[web_source]]
+name = "left_european_parliament"
+homepage = "https://left.eu"
+arena = "parliamentary"
+source_family = "public AI political economy discourse"
+sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
+priority = "P2"
+
+[[web_source]]
+name = "etuc"
+homepage = "https://www.etuc.org/en"
+arena = "grassroots"
+source_family = "public AI political economy discourse"
+sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
+priority = "P2"
+
+[[web_source]]
+name = "la_france_insoumise"
+homepage = "https://lafranceinsoumise.fr"
+arena = "parliamentary"
+source_family = "public AI political economy discourse"
+sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
+priority = "P2"
+
+[[web_source]]
+name = "open_future"
+homepage = "https://assembly.openfuture.eu"
+arena = "elites"
+source_family = "public AI political economy discourse"
+sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
+priority = "P2"
+
+[[web_source]]
+name = "alameda"
+homepage = "https://alameda.institute"
+arena = "elites"
+source_family = "public AI political economy discourse"
+sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
+priority = "P2"
+
+[[web_source]]
+name = "red_mole"
+homepage = "https://redmole.org"
+arena = "grassroots"
+source_family = "public AI political economy discourse"
+sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
+priority = "P2"
+
+[[web_source]]
+name = "sanders"
+homepage = "https://www.sanders.senate.gov/press-releases/"
+arena = "parliamentary"
+source_family = "public AI political economy discourse"
+sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
+priority = "P3"
+
+[[web_source]]
+name = "afl_cio"
+homepage = "https://aflcio.org"
+arena = "grassroots"
+source_family = "public AI political economy discourse"
+sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
+priority = "P3"
+
+[[web_source]]
+name = "jacobin"
+homepage = "https://jacobin.com"
+arena = "elites"
+source_family = "public AI political economy discourse"
+sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
+priority = "P3"
+
+[[web_source]]
+name = "ideas_letter"
+homepage = "https://www.theideasletter.org"
+arena = "elites"
+source_family = "public AI political economy discourse"
+sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
+priority = "P3"
+
+[[web_source]]
+name = "dan_mcquillan"
+homepage = "https://danmcquillan.org"
+arena = "elites"
+source_family = "public AI political economy discourse"
+sampling_rationale = "Issue #508: bounded discovery of public AI discourse; inclusion does not imply an ideological label."
+priority = "P3"
