@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # AI26 Phase 1 sampling decision: Finnish elite cell (#424)
 
 Date: 2026-11-15. Status: **decided** — option 2 (report descriptively/exploratorily). Re-audit before the final freeze; adding sources is deferred to the next cycle's preregistration, not to this window.
@@ -68,6 +70,6 @@ anyone asking.
 
 - Recompute the final frozen frame by arena × language × source and identify the denominator/window.
 - Confirm independent double-coded cases for every subgroup agreement estimate.
-- Apply the final wording in `paper/PHASE_1_PAPER.md` in the main LaclauGPT repository, which is the governing Phase 1 paper; this Collection decision record does not modify the locked paper automatically.
+- Apply the final wording in `PAPER_DRAFT.md` in the main LaclauGPT repository, which is the governing Phase 1 paper; this Collection decision record does not modify the locked paper automatically.
 
 Language provenance for this cell improved on 2026-11-15: 70 blank labels were resolved by the backfill described in `docs/AI26_RSS_BODY_ENRICHMENT.md`, and enrichment now labels records as it fetches them (#423). The cell's size did not change, because the missing evidence was never text — it was actors.

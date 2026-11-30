@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # AI26 X account-sampling audit
 
 Work package B of [#258](https://github.com/TomiToivio/LaclauGPT-Data-Collection/issues/258):

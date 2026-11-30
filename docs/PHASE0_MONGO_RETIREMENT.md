@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # Legacy flat-Mongo adapter retirement plan
 
 > **Terminology.** The file name, module name and `phase-0` branch keep the historical

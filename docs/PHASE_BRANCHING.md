@@ -1,9 +1,7 @@
-# Development branches and research phases
+# Development branches and publication policy
 
-The active development branch is `main`. Create short-lived branches from `main` for fixes/features and merge validated PRs into `main`. No phase-specific Git branching or phase-branch synchronization is required.
+**Publication policy (2026-11-30): The former phases 1–4 are retired and irrelevant to current planning.** Tomi will write a new manuscript soon, potentially combining theory, methodology and preliminary results formerly assigned to phases 1–3. Do not plan, prioritize or organize current research by phase. Existing phase-labelled documents and identifiers are historical or compatibility material only. Collection, Analysis and Visualization evolve continuously on `main`; preserve scientific, privacy, provenance and module-boundary constraints.
 
-The scientific programme is currently in **Phase 1**. Phase 2 is optional and may be skipped. Phases 3 and 4 concern interpretation, analysis and research results rather than separate pipeline development branches.
+**Tomi-owned manuscript:** [PAPER_DRAFT.md](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md) is read-only for agents on every branch. Tomi alone rewrites it. Do not edit, regenerate, merge proposals into, or otherwise change the manuscript without explicit authorization for the exact edit. Put evidence-backed suggestions in [research/drafts/](https://github.com/TomiToivio/LaclauGPT/tree/main/research/drafts); proposals are not adopted merely by merging them.
 
-Existing `phase-N` branches may be retained as historical snapshots but must not control new work. Do not delete or force-update historical branches without explicit authorization.
-
-Preserve the repository's research-method, privacy, `TOMI-LOCKED`, reproducibility, and module boundary rules.
+Use short-lived branches from main and merge validated changes. Historical branches remain intact; never force-update them.

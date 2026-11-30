@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # AI26 Phase 1: legislative evidence and language-label release decisions
 
 Tracked from [#359](https://github.com/TomiToivio/LaclauGPT-Data-Collection/issues/359), [#360](https://github.com/TomiToivio/LaclauGPT-Data-Collection/issues/360), and [#361](https://github.com/TomiToivio/LaclauGPT-Data-Collection/issues/361).

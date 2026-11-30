@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # AI26 Collection 1.1.0 → Analysis 1.2.0 compatibility
 
 > This document owns the decision and the Collection-side adapter. The measurements behind it -

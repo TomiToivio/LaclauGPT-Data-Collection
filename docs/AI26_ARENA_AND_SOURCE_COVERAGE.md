@@ -1,3 +1,5 @@
+> **Publication status:** Phase labels in this document are historical; the former phase roadmap is retired. Current research is not phase-gated. See the umbrella [publication policy](https://github.com/TomiToivio/LaclauGPT/blob/main/AGENTS.md).
+
 # AI26 arena and source coverage: what is fixed, what is a decision
 
 Four issues opened on 2026-10-23/24 describe the same shape of problem at different layers: a
