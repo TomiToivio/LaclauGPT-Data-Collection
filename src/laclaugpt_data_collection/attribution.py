@@ -30,6 +30,29 @@ def _path_segments(url: str) -> list[str]:
         return []
 
 
+
+def observed_x_handle(url: str) -> str:
+    """Return the actual X account named by a page URL, never a navigation route."""
+    try:
+        parsed = urlparse(url)
+        if parsed.scheme not in {"http", "https"} or parsed.hostname not in {
+            "x.com", "www.x.com", "mobile.x.com",
+            "twitter.com", "www.twitter.com", "mobile.twitter.com",
+        }:
+            return ""
+    except ValueError:
+        return ""
+    segments = [segment for segment in parsed.path.split("/") if segment]
+    if not segments:
+        return ""
+    handle = segments[0].lstrip("@")
+    if handle.casefold() in {
+        "home", "explore", "search", "i", "settings", "notifications", "messages",
+        "login", "share", "intent", "hashtag", "tos", "privacy",
+    }:
+        return ""
+    return handle
+
 def match_account(
     rows: Iterable[Mapping[str, Any]], platform: str, platform_url: str
 ) -> Mapping[str, Any] | None:
@@ -40,7 +63,11 @@ def match_account(
     row. Handles are compared case-folded with a leading ``@`` stripped, because the browser reports
     whichever form the site rendered.
     """
-    segments = _path_segments(platform_url)
+    if platform.casefold() == "x":
+        handle = observed_x_handle(platform_url)
+        segments = [handle.casefold()] if handle else []
+    else:
+        segments = _path_segments(platform_url)
     if not segments:
         return None
     for row in rows:

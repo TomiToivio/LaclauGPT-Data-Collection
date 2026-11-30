@@ -105,3 +105,12 @@ def test_a_successful_startup_replay_is_reported_as_such() -> None:
             return {"scanned": 1, "synced": 1, "rejected": 0}
 
     assert startup_scan(_Fine()) is True
+
+
+def test_status_has_text_only_object_store_and_runtime_machine():
+    server = _Server(_Mirror())
+    server.machine = "custom"
+    payload = status_payload(server)
+    assert payload["machine"] == "custom"
+    assert payload["object_store"] == "disabled"
+    assert payload["s3_bucket"] == ""

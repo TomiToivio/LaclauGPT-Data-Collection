@@ -94,6 +94,7 @@ class _ServerFixture(CaptureServer):
         # The handler reads the study identity from the server when building
         # capture provenance, so the socket-free fixture must expose it too.
         self.project_id = "synthetic-study"
+        self.machine = "custom"
         self.lock = threading.RLock()
         self._tz = None
         # attributes the handler touches indirectly

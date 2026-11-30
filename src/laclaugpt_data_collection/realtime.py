@@ -3,6 +3,7 @@
 This module keeps policy decisions storage-neutral so local JSONL/SQLite polling and
 remote MongoDB/Redis workers can implement the same observable semantics.
 """
+
 from __future__ import annotations
 
 import re
@@ -81,6 +82,7 @@ def _parse_site_datetime(text: str) -> datetime | None:
             continue
     return None
 
+
 def parse_source_time(value: object) -> datetime | None:
     """Parse ISO or RFC/RSS source time without substituting collection time."""
     if value in (None, ""):
@@ -111,13 +113,17 @@ def parse_source_time(value: object) -> datetime | None:
 
 def source_family(record: dict) -> str:
     source = record.get("source") or {}
-    raw = str(
-        record.get("source_family")
-        or record.get("platform")
-        or source.get("source_type")
-        or source.get("platform")
-        or "web"
-    ).strip().lower()
+    raw = (
+        str(
+            record.get("source_family")
+            or record.get("platform")
+            or source.get("source_type")
+            or source.get("platform")
+            or "web"
+        )
+        .strip()
+        .lower()
+    )
     aliases = {"tweet": "x", "twitter/x": "x", "webpage": "web", "html": "web"}
     return aliases.get(raw, raw)
 
@@ -199,6 +205,14 @@ def unparsed_source_time_warning(records: Iterable[Any]) -> str | None:
 
 
 def analysis_eligibility(record: dict, policy: RealtimePolicy) -> tuple[bool, str]:
+    source = record.get("source") or {}
+    metadata = source.get("raw_metadata") or {} if isinstance(source, dict) else {}
+    if isinstance(source, dict) and (source.get("unattributed") or metadata.get("unattributed")):
+        # Issue #503: a browser capture that matches no declared study account is evidence, but it
+        # is not a sample from a declared source. Keeping it out of analysis is what stops an
+        # undeclared handle entering the corpus as if the study had chosen it; the record and its
+        # observed handle stay in the store for an audit.
+        return False, "undeclared_x_account"
     published = source_publication_time(record)
     if published is None:
         return False, "missing_source_publication_time"
@@ -250,7 +264,9 @@ def prepare_analysis_candidates(records: Iterable[dict], policy: RealtimePolicy)
     return candidates
 
 
-def mark_realtime_metadata(record: dict, *, collection_id: str = "ai26", arena: str | None = None) -> dict:
+def mark_realtime_metadata(
+    record: dict, *, collection_id: str = "ai26", arena: str | None = None
+) -> dict:
     """Attach shared dataset metadata without splitting arenas into separate datasets."""
     item = dict(record)
     item["collection_id"] = collection_id

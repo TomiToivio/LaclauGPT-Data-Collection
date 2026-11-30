@@ -4,6 +4,7 @@ MongoDB is durable canonical record state, S3/Allas stores raw capture objects,
 and Redis carries only lightweight coordination references. Local CollectionStore
 persistence remains in place as a recovery/debug fallback during the pilot.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -41,9 +42,7 @@ class HollowRecordError(ValueError):
     a source.
     """
 
-    def __init__(
-        self, *, source: str = "", source_url: str = "", collection_id: str = ""
-    ) -> None:
+    def __init__(self, *, source: str = "", source_url: str = "", collection_id: str = "") -> None:
         self.reason = HOLLOW_RECORD_REASON
         self.source = source or "<unnamed>"
         self.source_url = source_url
@@ -61,6 +60,22 @@ class HollowRecordError(ValueError):
 #: Object-store failures that must not destroy a record. The canonical row still belongs in MongoDB;
 #: the raw object can be uploaded on a later pass, because RSS and Bluesky re-emit their windows.
 DEFERRABLE_RAW_REASONS = frozenset({"quota_exhausted", "transient_transport"})
+
+
+def stamp_machine(metadata: dict[str, Any], machine: str) -> None:
+    """Make the runtime machine label authoritative, keeping any earlier one (issue #503).
+
+    An older build could write a different label into the same corpus — one host reported both
+    ``laptop`` and ``custom`` — so a per-host audit keyed on ``machine`` cannot be trusted. The
+    label this process runs as wins; the one already recorded is preserved beside it, keeping the
+    discrepancy visible instead of silently overwritten.
+    """
+    recorded = metadata.get("machine")
+    if recorded and recorded != machine:
+        # One name for this evidence across the writers: the storage adapter keeps the same
+        # `machine_reported` key, so an audit reads one field and not two.
+        metadata.setdefault("machine_reported", recorded)
+    metadata["machine"] = machine
 
 
 class DistributedCaptureSink:
@@ -81,16 +96,20 @@ class DistributedCaptureSink:
             collection=namespace.mongo_collection("records"),
             project_id=settings.project_id,
         )
-        self.objects = S3ObjectStore(
-            bucket=settings.s3_bucket,
-            endpoint_url=settings.effective_s3_endpoint,
-            region_name=settings.s3_region,
-            access_key_id=settings.effective_s3_access_key,
-            secret_access_key=settings.effective_s3_secret_key,
-            prefix=f"{settings.s3_prefix_root}/{settings.project_id}",
-            signature_version=settings.s3_signature_version,
-            addressing_style=settings.s3_addressing_style,
-        ) if settings.object_backend == "s3" and not settings.ai26_text_only else None
+        self.objects = (
+            S3ObjectStore(
+                bucket=settings.s3_bucket,
+                endpoint_url=settings.effective_s3_endpoint,
+                region_name=settings.s3_region,
+                access_key_id=settings.effective_s3_access_key,
+                secret_access_key=settings.effective_s3_secret_key,
+                prefix=f"{settings.s3_prefix_root}/{settings.project_id}",
+                signature_version=settings.s3_signature_version,
+                addressing_style=settings.s3_addressing_style,
+            )
+            if settings.object_backend == "s3" and not settings.ai26_text_only
+            else None
+        )
         self.redis = (
             RedisCoordinator(settings.redis_url, namespace)
             if settings.messaging_backend == "redis"
@@ -178,9 +197,7 @@ class DistributedCaptureSink:
         record, _ = self.ingest_with_status(record_data)
         return record
 
-    def ingest_with_status(
-        self, record_data: dict[str, Any]
-    ) -> tuple[CanonicalRecord, bool]:
+    def ingest_with_status(self, record_data: dict[str, Any]) -> tuple[CanonicalRecord, bool]:
         """Persist one record; return ``(record, created)``.
 
         ``created`` is True when the store held no document for this identity
@@ -191,10 +208,20 @@ class DistributedCaptureSink:
         collection_id = str(record_data.get("collection_id") or self.settings.project_id)
         arena = str(record_data.get("arena") or "")
         canonical_data = {
-            key: value
-            for key, value in record_data.items()
-            if key in CanonicalRecord.model_fields
+            key: value for key, value in record_data.items() if key in CanonicalRecord.model_fields
         }
+        # #505 briefly wrote the markers outside the canonical metadata map.
+        # Migrate those JSONL envelopes in memory before strict model validation.
+        source = dict(canonical_data.get("source") or {})
+        if "unattributed" in source or "observed_handle" in source:
+            metadata = dict(source.get("raw_metadata") or {})
+            for key in ("unattributed", "observed_handle"):
+                if key in source:
+                    value = source.pop(key)
+                    if source.get("platform") == "x":
+                        metadata.setdefault(key, value)
+            source["raw_metadata"] = metadata
+            canonical_data["source"] = source
         record = CanonicalRecord.model_validate(canonical_data)
         # #322: refuse URL-only placeholders before touching S3, Mongo or Redis.
         has_text = bool((record.content.text or "").strip())
@@ -231,7 +258,7 @@ class DistributedCaptureSink:
             provenance.metadata.setdefault("collection_id", collection_id)
             if arena:
                 provenance.metadata.setdefault("arena", arena)
-            provenance.metadata.setdefault("machine", self.settings.machine)
+            stamp_machine(provenance.metadata, self.settings.machine)
             if raw_deferred:
                 provenance.metadata.setdefault("raw_capture_pending", raw_deferred)
             provenance.metadata.setdefault("execution", self.settings.execution)
@@ -274,9 +301,7 @@ class DistributedCaptureSink:
             "project_id": self.settings.project_id,
             "run_id": self.settings.run_id,
             "redis": (
-                "disabled"
-                if self.redis is None
-                else ("ok" if self.redis.ping() else "failed")
+                "disabled" if self.redis is None else ("ok" if self.redis.ping() else "failed")
             ),
             "mongodb_collection": self.settings.distributed_namespace.mongo_collection("records"),
             "s3_bucket": "" if self.settings.ai26_text_only else self.settings.s3_bucket,
