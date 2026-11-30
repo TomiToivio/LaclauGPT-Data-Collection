@@ -258,6 +258,9 @@ def build_record(entry: dict[str, Any], fetched: dict[str, Any]) -> Any:
         "backend_version": fetched["extra"].get("backend_version", ""),
         "seed": fetched["extra"].get("seed", ""),
         "query": fetched["extra"].get("query", ""),
+        # Who found it. Empty for the manifest fetcher; an agent that discovered the URL names itself
+        # here so an agent-submitted record is identifiable downstream without a parallel store.
+        "discovered_by": fetched["extra"].get("discovered_by", ""),
         "supplied_file": fetched["extra"].get("file_path", ""),
         "supplied_file_sha256": fetched["extra"].get("file_sha256", ""),
         "note": entry.get("note", ""),

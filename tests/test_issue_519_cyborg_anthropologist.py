@@ -320,3 +320,54 @@ def test_a_report_with_nothing_new_is_still_written() -> None:
     assert document["status"] == "report_ready"
     # "none recorded" rather than an empty section: a quiet day is a finding, not an omission.
     assert "none recorded" in build_markdown(report)
+
+
+def test_build_record_carries_the_discovering_agent(tmp_path) -> None:
+    import importlib.util
+    import sys
+
+    spec = importlib.util.spec_from_file_location(
+        "backfill_for_agent",
+        Path(__file__).resolve().parents[1] / "scripts" / "backfill_ai26_statements.py",
+    )
+    module = importlib.util.module_from_spec(spec)
+    assert spec and spec.loader
+    sys.modules["backfill_for_agent"] = module
+    spec.loader.exec_module(module)
+
+    stored = module.build_record(
+        {
+            "id": "agent:1",
+            "url": "https://example.invalid/a",
+            "title": "A statement",
+            "actor": "Someone",
+            "lang": "fi",
+            "region": "fi",
+            "arena": "parliamentary",
+            "kind": "web_page",
+            "published": "2026-11-20",
+        },
+        {
+            "final_url": "https://example.invalid/a",
+            "http_status": 200,
+            "content_type": "text/html",
+            "is_pdf": False,
+            "text": "Tekoäly on yhteiskunnallinen kysymys.",
+            "page_meta": {
+                "title": "A statement",
+                "author": "",
+                "published": "",
+                "site": "example.invalid",
+            },
+            "extra": {
+                "retrieval_method": "agent-submit",
+                "text_coverage": "full_text",
+                "discovered_by": "cyborg_anthropologist",
+            },
+            "sha256": "0" * 64,
+            "bytes": 40,
+        },
+    )
+    metadata = stored.provenance[0].metadata
+    assert metadata["discovered_by"] == "cyborg_anthropologist"
+    assert metadata["retrieval_method"] == "agent-submit"
