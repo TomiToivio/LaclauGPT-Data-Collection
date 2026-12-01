@@ -250,6 +250,19 @@ class MongoRecordStore:
             query["collection_id"] = collection_id
         return self._collection.find_one(query, {"_id": 1}) is not None
 
+    def eduskunta_revision_status(self, record: CanonicalRecord, *, collection_id: str) -> str:
+        """Scope replay detection to the immutable speech identity and source revision."""
+        previous = self._collection.find_one({
+            "source_url": record.source_url, "project_id": self.project_id,
+            "collection_id": collection_id,
+        }, {"source.raw_metadata.speech_revision": 1, "content.translated_text": 1})
+        if not previous:
+            return "new"
+        metadata = (previous.get("source") or {}).get("raw_metadata") or {}
+        if metadata.get("speech_revision") != record.source.raw_metadata.get("speech_revision"):
+            return "changed"
+        return "complete" if (previous.get("content") or {}).get("translated_text") else "pending"
+
     def news_already_collected(self, source_url: str, *, collection_id: str) -> bool:
         """Skip existing article identities except explicitly retryable translations."""
         query = {
