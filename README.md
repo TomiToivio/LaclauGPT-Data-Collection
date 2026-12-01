@@ -108,6 +108,10 @@ records. Neither decides what a record *means*: relevance is Analysis Step 0's j
 
 <!-- source-map:end -->
 
+## Simplified collection core (development)
+
+The isolated [TikTok collector](collection/tiktok/README.md) is the new small collection path for issue #581. Start with [ingest.py](collection/tiktok/ingest.py), [scraper.py](collection/tiktok/scraper.py), [schema.py](collection/tiktok/schema.py), and [database.py](collection/tiktok/database.py). Its frozen sixteen-field schema keeps source-specific details inside `source_json`. The existing collectors above are unchanged; the new collector is intended for the NooPunk-only pilot, not other hosts.
+
 ## Installation
 
 ```bash
