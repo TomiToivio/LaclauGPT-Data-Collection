@@ -3,6 +3,25 @@
 Five mainstream publishers, keyword-filtered, full article text, English translation beside the
 original. Runs every two hours from Laskin.
 
+## Two collectors, one table
+
+This repository ended up with **two** news collectors, written by different sessions minutes apart:
+
+- `collectors/news.py` — the **runner** path. Manifest `news_profile` rows feed it inside the hourly RSS
+  rotation; it has the browser fallback and the budget hooks.
+- `collectors/news_fi_sv.py` — the **standalone** path documented here: its own two-hourly wrapper,
+  refusal accounting, status-reporting translation chain, no parser dependency.
+
+Neither is redundant, so neither was deleted. What *was* removed is the overlap that can drift: the five
+sources now live once, in `collectors/news_sources.py`, and both modules derive their own shape from it.
+`tests/test_issue553_source_table.py` compares the two modules against the table and against each other
+field by field — selectors, keywords, languages, the category leg, and the paywall markers — so a fix
+applied to one path cannot leave the other silently wrong.
+
+The historical names this collector uses (`yle_uutiset`, `svenska_yle`, `helsingin_sanomat`) are kept as
+`ALIASES` for the manifest's short keys (`yle_fi`, `yle_sv`, `hs`), because they appear in logs and run
+reports that must stay readable.
+
 ## The five sources
 
 | source | feed | language | keyword | keyword matches in | body container | paywall |
