@@ -1,4 +1,4 @@
-"""YouTube metadata collection for the Phase 1 plugin boundary."""
+"""YouTube metadata and published transcript collection."""
 
 from __future__ import annotations
 
@@ -247,6 +247,7 @@ class YouTubeCollector:
         return offset
 
     def collect(self) -> CollectionResult:
+        """Read one page of video URLs and retain only available published transcript text."""
         result = CollectionResult()
         start = self._offset()
         end = min(start + self.page_size, len(self.video_urls))

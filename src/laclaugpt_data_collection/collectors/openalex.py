@@ -189,6 +189,7 @@ class OpenAlexCollector:
             return json.loads(response.read().decode("utf-8"))
 
     def collect(self) -> CollectionResult:
+        """Fetch one search page, keep unique source URLs and return the next page if available."""
         result = CollectionResult(requests_seen=1)
         body = self._fetch(self._params())
         result.bodies_seen = 1

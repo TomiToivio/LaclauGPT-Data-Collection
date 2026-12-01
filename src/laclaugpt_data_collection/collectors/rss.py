@@ -1,4 +1,4 @@
-"""Generic RSS/Atom collector inspired by CyborgAnthropology collector modules."""
+"""Fetch RSS/Atom entries and preserve source text and sampling provenance."""
 from __future__ import annotations
 
 import hashlib
@@ -28,15 +28,16 @@ class RSSCollector:
         self.safe_agent_feed = safe_agent_feed
 
     def collect(self) -> CollectionResult:
+        """Fetch bounded feed entries; record transport and parsing warnings separately."""
         try:
             import feedparser
         except ImportError as exc:  # pragma: no cover - optional dependency
             raise RuntimeError("Install laclaugpt-data-collection[feeds] for RSS/Atom support") from exc
 
         result = CollectionResult()
+        label = f"{self.source_name}: " if self.source_name else ""
         for feed_url in self.feed_urls:
             result.requests_seen += 1
-            label = f"{self.source_name}: " if self.source_name else ""
             try:
                 if self.safe_agent_feed:
                     from ..integrations.agent_feed import fetch_feed_bytes
@@ -94,6 +95,7 @@ def _feed_language(parsed: Any) -> str:
 
 
 def _entry_to_record(feed_url: str, entry: Any, *, feed_language: str = "") -> NormalizedRecord | None:
+    """Map one nonempty entry without guessing missing publication times or full text."""
     link = str(getattr(entry, "link", "") or "")
     title = str(getattr(entry, "title", "") or "")
     summary = str(getattr(entry, "summary", "") or "")

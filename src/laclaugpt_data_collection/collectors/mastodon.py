@@ -147,6 +147,7 @@ class MastodonCollector:
         return retryable, retry_after, status_code
 
     def collect(self) -> CollectionResult:
+        """Resolve the configured account or timeline and map statuses; surface API failures."""
         result = CollectionResult(requests_seen=1)
         client = self._client()
         kwargs: dict[str, Any] = {"limit": self.limit}

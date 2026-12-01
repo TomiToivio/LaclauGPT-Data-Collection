@@ -21,6 +21,7 @@ from typing import Any
 import yaml
 
 from .collectors.arxiv import ArxivCollector
+from .collectors.base import CollectionResult
 from .collectors.bluesky import BlueskyCollector
 from .collectors.mastodon import MastodonCollectionError, MastodonCollector
 from .collectors.openalex import OpenAlexCollector
@@ -312,13 +313,21 @@ def _records_for_job(
     per_source_limit: int,
     retry_policy: RetryPolicy | None = None,
 ) -> tuple[list[CanonicalRecord], list[str]]:
+    """Run one configured source and attach the same sampling metadata to its records."""
+    def stamped_result(result: CollectionResult) -> tuple[list[CanonicalRecord], list[str]]:
+        records = [
+            _stamp(record, row, collection_id=collection_id, worker_id=worker_id)
+            for record in result.records
+        ]
+        return records, list(result.warnings)
+
     kind = str(row["kind"])
     if kind == "bluesky_account":
         handle = str(row.get("handle") or "").strip()
         if not handle:
             raise SourceJobError("missing_handle")
         result = BlueskyCollector(actor=handle, max_results=per_source_limit).collect()
-        return [_stamp(r, row, collection_id=collection_id, worker_id=worker_id) for r in result.records], list(result.warnings)
+        return stamped_result(result)
 
     if kind == "scholarly_query":
         services = {str(v).lower() for v in row.get("services") or []}
@@ -339,7 +348,7 @@ def _records_for_job(
                 policy=retry_policy or RetryPolicy(),
                 is_retryable=lambda exc: _retryable_http_status(exc) in (429, 500, 502, 503, 504),
             )
-            return [_stamp(r, row, collection_id=collection_id, worker_id=worker_id) for r in result.records], list(result.warnings)
+            return stamped_result(result)
         if "arxiv" not in services:
             raise SourceJobError("unsupported_scholarly_backend")
         # The arXiv endpoint rate-limits (HTTP 429) and occasionally 5xx's. The
@@ -351,14 +360,14 @@ def _records_for_job(
             policy=retry_policy or RetryPolicy(),
             is_retryable=lambda exc: _retryable_http_status(exc) in (429, 500, 502, 503, 504),
         )
-        return [_stamp(r, row, collection_id=collection_id, worker_id=worker_id) for r in result.records], list(result.warnings)
+        return stamped_result(result)
 
     if kind == "youtube_source":
         urls = row.get("video_urls") or ([] if not row.get("video_url") else [row["video_url"]])
         if not urls:
             raise SourceJobError("missing_video_urls")
         result = YouTubeCollector([str(v) for v in urls], page_size=per_source_limit).collect()
-        return [_stamp(r, row, collection_id=collection_id, worker_id=worker_id) for r in result.records], list(result.warnings)
+        return stamped_result(result)
 
     if kind == "web_source":
         if row.get("collector") == "eduskunta":
@@ -371,8 +380,7 @@ def _records_for_job(
                 already_collected=row.get("_already_collected") or (lambda _: False),
                 pending=row.get("_pending_translations"),
             )
-            return [_stamp(r, row, collection_id=collection_id, worker_id=worker_id)
-                    for r in result.records], list(result.warnings)
+            return stamped_result(result)
         url = str(row.get("homepage") or row.get("url") or "").strip()
         if not url:
             raise SourceJobError("missing_web_url")
@@ -390,19 +398,13 @@ def _records_for_job(
                 policy=retry_policy or RetryPolicy(),
                 is_retryable=lambda exc: _retryable_http_status(exc) in (429, 500, 502, 503, 504),
             )
-            return [
-                _stamp(r, row, collection_id=collection_id, worker_id=worker_id)
-                for r in result.records
-            ], list(result.warnings)
+            return stamped_result(result)
         fallback_feed = _WEB_SOURCE_FEED_FALLBACKS.get(url.rstrip("/"))
         if fallback_feed:
             result = RSSCollector(
                 [fallback_feed], max_items_per_feed=per_source_limit
             ).collect()
-            return [
-                _stamp(r, row, collection_id=collection_id, worker_id=worker_id)
-                for r in result.records
-            ], list(result.warnings)
+            return stamped_result(result)
         parent = NormalizedRecord(
             document_id=url,
             platform="web",
@@ -486,10 +488,7 @@ def _records_for_job(
             policy=retry_policy or RetryPolicy(),
             is_retryable=lambda exc: isinstance(exc, MastodonCollectionError) and exc.retryable,
         )
-        return [
-            _stamp(r, row, collection_id=collection_id, worker_id=worker_id)
-            for r in result.records
-        ], list(result.warnings)
+        return stamped_result(result)
 
     raise SourceJobError("unsupported_source_kind")
 
