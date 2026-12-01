@@ -56,7 +56,10 @@ USER_AGENT = "LaclauGPT-AI26-collection/1.0 (+research; contact: tomi.toivio@hel
 #: organisation: an MP may sit in a group whose party they do not belong to, so the mapping is recorded, never
 #: asserted as an ideological fact. Keys are the group prefix the API uses (`SD01~…` → `SD01`).
 PARTY_ALIASES: dict[str, dict[str, str]] = {
-    "SD01": {"en": "Social Democratic Party of Finland", "fi": "Suomen Sosialidemokraattinen Puolue"},
+    "SD01": {
+        "en": "Social Democratic Party of Finland",
+        "fi": "Suomen Sosialidemokraattinen Puolue",
+    },
     "KOK01": {"en": "National Coalition Party", "fi": "Kansallinen Kokoomus"},
     "PS01": {"en": "Finns Party", "fi": "Perussuomalaiset"},
     "KESK01": {"en": "Centre Party", "fi": "Suomen Keskusta"},
@@ -65,21 +68,27 @@ PARTY_ALIASES: dict[str, dict[str, str]] = {
     "R01": {"en": "Swedish People's Party of Finland", "fi": "Suomen ruotsalainen kansanpuolue"},
     "KD01": {"en": "Christian Democrats", "fi": "Suomen Kristillisdemokraatit"},
     "LIIK01": {"en": "Movement Now", "fi": "Liike Nyt"},
-    "UV01": {"en": "Parliamentary Group of the Independence Party", "fi": "Eduskuntaryhmä Uusi vaihtoehto"},
+    "UV01": {
+        "en": "Parliamentary Group of the Independence Party",
+        "fi": "Eduskuntaryhmä Uusi vaihtoehto",
+    },
 }
 
 #: The shorthand the speaker record carries (`puhuja.lisatieto`). Both spellings are accepted because the API
 #: mixes the long key in one field with the short one in the other.
 PARTY_SHORTHAND: dict[str, str] = {
-    "sd": "SD01", "sdp": "SD01",
+    "sd": "SD01",
+    "sdp": "SD01",
     "kok": "KOK01",
     "ps": "PS01",
     "kesk": "KESK01",
     "vihr": "VIHR01",
     "vas": "VAS01",
-    "r": "R01", "rkp": "R01",
+    "r": "R01",
+    "rkp": "R01",
     "kd": "KD01",
-    "liik": "LIIK01", "liike": "LIIK01",
+    "liik": "LIIK01",
+    "liike": "LIIK01",
     "uv": "UV01",
 }
 
