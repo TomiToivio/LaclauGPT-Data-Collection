@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
@@ -159,7 +160,20 @@ def download_and_archive(
     """
     result = MediaResult(source_url=source_url)
     try:
-        payload = fetcher.fetch(media_url)
+        staged = None
+        if staging_dir is not None:
+            staging_dir.mkdir(parents=True, exist_ok=True)
+            identity = hashlib.sha256(source_url.encode("utf-8")).hexdigest()
+            staged = staging_dir / f"{identity}.mp4"
+        # A previous upload failure may have left complete local bytes. Retry those first:
+        # the signed TikTok URL might have expired while the uploader was unavailable.
+        payload = staged.read_bytes() if staged is not None and staged.is_file() else b""
+        if not looks_playable(payload):
+            try:
+                payload = fetcher.fetch(media_url)
+            except Exception as exc:
+                # Network exceptions can contain signed URLs. Persist only the exception class.
+                raise DownloadError(f"fetch failed ({type(exc).__name__})") from None
         if not looks_playable(payload):
             raise DownloadError(
                 "response is not playable media (HTML error page, empty body, or unknown container)"
@@ -167,13 +181,26 @@ def download_and_archive(
         digest = hashlib.sha256(payload).hexdigest()
         result.sha256, result.bytes = digest, len(payload)
 
-        if staging_dir is not None:
-            staging_dir.mkdir(parents=True, exist_ok=True)
-            staged = staging_dir / f"{source_id}-{digest[:12]}.mp4"
-            staged.write_bytes(payload)
+        if staged is not None:
+            # Write atomically: a killed worker must not leave a partial file for recovery.
+            with tempfile.NamedTemporaryFile(dir=staging_dir, delete=False) as handle:
+                temporary = Path(handle.name)
+                try:
+                    handle.write(payload)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                    handle.close()
+                    temporary.replace(staged)
+                finally:
+                    temporary.unlink(missing_ok=True)
 
         key = media_key(source_type, source_id, digest)
-        result.allas_uri = uploader.put(key, payload, content_type="video/mp4")
+        try:
+            result.allas_uri = uploader.put(key, payload, content_type="video/mp4")
+        except UploadError:
+            raise
+        except Exception as exc:
+            raise UploadError(f"upload failed ({type(exc).__name__})") from None
         if not result.allas_uri:
             raise UploadError("uploader returned no reference")
         return result
