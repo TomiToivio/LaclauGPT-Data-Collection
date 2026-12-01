@@ -53,6 +53,20 @@ def open_database(settings: Settings, *, uri: str | None = None) -> Any:
     return collection
 
 
+def _uploader_for(settings: Settings, supplied: download.Uploader | None) -> download.Uploader:
+    """Resolve the archive writer without inventing a destination.
+
+    A parse-only run, or a run with ``upload_to_allas = false``, must not construct the real
+    ``AllasUploader``: that would make a missing bucket fail records that have no media to archive.
+    When upload is disabled the refusing uploader is deliberate: media stays pending and says why.
+    """
+    if supplied is not None:
+        return supplied
+    if not settings.download or not settings.upload_to_allas:
+        return _RefusingUploader()
+    return download.AllasUploader()
+
+
 def ingest(
     payload: Any,
     *,
@@ -73,10 +87,10 @@ def ingest(
         limit=settings.max_videos,
         request_url=request_url,
     )
-    inserted = updated = archived = failed = 0
+    inserted = updated = archived = failed = skipped_media = 0
     reasons: dict[str, str] = {}
     fetcher = fetcher or download.HttpFetcher()
-    uploader = uploader or download.AllasUploader()
+    uploader = _uploader_for(settings, uploader)
 
     for record in records:
         if not collection.find_one({"source_url": record["source_url"]}) and collection.count_documents({}) >= settings.max_videos:
@@ -90,6 +104,9 @@ def ingest(
             {"source_downloaded": 1, "source_allas": 1, "source_file": 1},
         )
         if not stored or not stored.get("source_file") or stored.get("source_downloaded"):
+            continue
+        if not settings.download:
+            skipped_media += 1
             continue
 
         result = download.download_and_archive(
@@ -127,6 +144,7 @@ def ingest(
         "updated": updated,
         "archived": archived,
         "failed": failed,
+        "skipped_media": skipped_media,
         "errors": reasons,
     }
 

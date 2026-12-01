@@ -52,7 +52,10 @@ flock -n /tmp/tiktok-handoff.lock python -m collection.tiktok.cron.handoff --lim
 ```
 
 A missing `LACLAUGPT_S3_BUCKET` makes the uploader raise rather than write somewhere unexpected, and
-`--no-upload` exists so a parse-only run cannot be mistaken for an archived one.
+`--no-upload` exists so a parse-only run cannot be mistaken for an archived one. The settings file is
+honoured before any network work: `download = false` stores records without fetching media, and
+`upload_to_allas = false` leaves media pending with an explicit upload-disabled reason instead of
+constructing a real uploader.
 
 ## What is verified, and what is not
 
