@@ -275,6 +275,8 @@ Two conditions are now checked, because either alone means a dead stage:
 Exit `0` healthy, `2` alert; the JSON carries `last_success_at`, `age_hours`, `consecutive_failures` and the
 reasons. Override with `--max-age-hours`, `--max-consecutive-failures`, `--log`, or `--now` (which replays a
 past log — the incident window reproduces as *12 consecutive failures, last success 12.32 h old*).
+`--now` also truncates the log at that instant: replaying 00:30 EET during the incident reports
+*alert, 7 consecutive failures, 7.32 h old*, not the later recovery that a whole-log read would see.
 
 **Wiring.** Add one line to the same crontab that runs collection, so a dead stage becomes a cron failure
 (mail or whatever the host routes) rather than a quiet log:
