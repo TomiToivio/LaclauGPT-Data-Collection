@@ -45,30 +45,3 @@ keywords:
 license: CC0-1.0
 version: "0.1.0"
 
-preferred-citation:
-  type: article
-  title: "Studying the 2024 European Elections through Short Videos: An AC/DT Approach"
-  authors:
-    - given-names: Mia Emilia Elisabeth
-      family-names: Palonen
-    - given-names: Alexander
-      family-names: Alekseev
-      orcid: "https://orcid.org/0000-0003-1406-7348"
-    - given-names: Tomi
-      family-names: Toivio
-      orcid: "https://orcid.org/0000-0002-1335-0478"
-    - given-names: Juha
-      family-names: Koljonen
-    - given-names: Kleber
-      family-names: Carrilho
-      orcid: "https://orcid.org/0000-0001-7175-3673"
-    - given-names: Vaibhav
-      family-names: Agarwal
-      orcid: "https://orcid.org/0009-0001-0770-1008"
-  journal: "Anali Hrvatskog politološkog društva"
-  volume: 23
-  issue: 1
-  year: 2026
-  month: 10
-  doi: "10.20901/an.23.06"
-  url: "https://doi.org/10.20901/an.23.06"
