@@ -117,6 +117,18 @@ def _universal_data(data: dict) -> list[dict]:
     )
     if _is_post(detail):
         posts.append(detail)
+
+    # #568: a profile page embeds its videos under `webapp.user-detail.userInfo.itemList`, a shape the first
+    # version of this parser did not read. A profile capture therefore yielded zero posts while the page carried
+    # a dozen — the kind of silent emptiness that looks like "this account has no videos".
+    user_detail = scope.get("webapp.user-detail") or {}
+    user_items = (user_detail.get("userInfo") or {}).get("itemList")
+    if isinstance(user_items, list):
+        for row in user_items:
+            candidate = row.get("itemStruct") if isinstance(row, dict) else None
+            candidate = candidate or row
+            if _is_post(candidate):
+                posts.append(candidate)
     return posts
 
 
