@@ -25,6 +25,8 @@ from ..schema import utc_now
 
 def run(limit: int = 10, config: str | None = None) -> dict[str, object]:
     settings = load(config) if config else load()
+    if not settings.enabled or not settings.download or not settings.upload_to_allas:
+        return {"archived": 0, "failed": 0, "errors": {}, "skipped": "media recovery disabled"}
     collection = open_database(settings)
     fetcher = download.HttpFetcher()
     uploader = download.AllasUploader()
