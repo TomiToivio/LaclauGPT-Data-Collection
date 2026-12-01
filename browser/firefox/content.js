@@ -59,6 +59,16 @@
         }
         const detail = scope["webapp.video-detail"]?.itemInfo?.itemStruct;
         if (detail && !detail.liveRoomInfo) items.push(detail);
+
+        // #568: a profile page embeds its videos under webapp.user-detail.userInfo.itemList. Without this a
+        // profile capture sent an empty payload while the page carried the account's videos.
+        const profileItems = scope["webapp.user-detail"]?.userInfo?.itemList;
+        if (Array.isArray(profileItems)) {
+          for (const entry of profileItems) {
+            const item = entry?.itemStruct ?? entry;
+            if (item && !item.liveRoomInfo) items.push(item);
+          }
+        }
         if (items.length) {
           payloads.push({ kind: "UNIVERSAL_DATA", body: { itemList: items } });
         }
