@@ -55,7 +55,7 @@ BROWSER_REQUIRED_KINDS = frozenset(
 
 #: Everything else — feeds, scholarly queries, Mastodon/Bluesky/youtube — is fair game for any worker.
 NON_BROWSER_KINDS = frozenset(
-    {"web_source", "bluesky_account", "mastodon_account", "youtube_source", "scholarly_query"}
+    {"web_source", "bluesky_account", "mastodon_account", "youtube_source", "scholarly_query", "eduskunta_query"}
 )
 
 LASKIN_CAPABILITIES = frozenset({"non_browser"})
