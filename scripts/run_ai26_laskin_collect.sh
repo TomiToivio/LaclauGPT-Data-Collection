@@ -13,6 +13,10 @@ SOURCE_MANIFEST=${LACLAUGPT_AI26_SOURCE_MANIFEST:-"$ROOT_DIR/data/config/ai26.so
 # enforced -- a drift line in the cycle log makes a stale deployment visible.
 TRACKED_PLAN=${LACLAUGPT_AI26_TRACKED_PLAN:-"$ROOT_DIR/configs/studies/ai26.sources.example.toml"}
 LOCK_FILE=${LACLAUGPT_AI26_COLLECT_LOCK:-"$ROOT_DIR/data/tmp/ai26-laskin-collect.lock"}
+# #552: consecutive-failure state, consumed by the daily maintenance reader.
+HEALTH_FILE=${LACLAUGPT_AI26_COLLECT_HEALTH:-"$ROOT_DIR/data/status/ai26-laskin-collect.health.json"}
+HEALTH_THRESHOLD=${LACLAUGPT_AI26_FAILURE_ALERT_THRESHOLD:-2}
+HEALTH_STALE_HOURS=${LACLAUGPT_AI26_STALE_HOURS:-2.5}
 
 mkdir -p "$ROOT_DIR/data/tmp" "$ROOT_DIR/data/logs"
 [[ -f "$ENV_FILE" ]] || { echo "missing env file: $ENV_FILE" >&2; exit 2; }
@@ -60,6 +64,24 @@ else
   RUN=(python3 -m laclaugpt_data_collection.ai26_laskin_runner)
 fi
 
+# #552: record every terminal tick so two consecutive failures become a visible
+# alert instead of a log line nobody reads. The helper is optional in synthetic
+# checkout tests and must never change the runner's exit status.
+record_health() {
+  local tick_status=$1
+  local helper="$ROOT_DIR/scripts/check_ai26_collection_health.py"
+  local py="$ROOT_DIR/.venv/bin/python"
+  [[ -f "$helper" ]] || return 0
+  [[ -x "$py" ]] || py=python3
+  "$py" "$helper" \
+    --record \
+    --status "$tick_status" \
+    --state "$HEALTH_FILE" \
+    --threshold "$HEALTH_THRESHOLD" \
+    --stale-hours "$HEALTH_STALE_HOURS" \
+    --quiet || true
+}
+
 # Always report a terminal marker, including signals and abnormal shell exits.
 # The trap is registered immediately before the runner and runs exactly once.
 cycle_finished=0
@@ -77,6 +99,7 @@ emit_end_marker() {
     else
       echo "[$(date -Is)] AI26 Laskin collection end runner_status=$status (tick partial/interrupted; see status/errors above)"
     fi
+    record_health "$status"
   fi
 }
 trap emit_end_marker EXIT
