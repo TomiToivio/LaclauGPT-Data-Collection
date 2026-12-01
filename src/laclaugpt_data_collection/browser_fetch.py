@@ -50,6 +50,8 @@ with sync_playwright() as p:
     context = browser.new_context(
         user_agent=request["ua"], locale="en-US", viewport={"width": 1366, "height": 900}
     )
+    if request.get("text_only"):
+        context.route("**/*", lambda route: route.abort() if route.request.resource_type in {"image", "media", "font"} else route.continue_())
     page = context.new_page()
     try:
         response = page.goto(request["url"], wait_until="domcontentloaded",
@@ -103,6 +105,7 @@ def firefox_fetch(
     timeout: float = DEFAULT_TIMEOUT,
     max_bytes: int = DEFAULT_MAX_BYTES,
     headless: bool = True,
+    text_only: bool = False,
     python: str | None = None,
     runner: Callable[..., subprocess.CompletedProcess] | None = None,
 ) -> BrowserPage:
@@ -118,6 +121,7 @@ def firefox_fetch(
             "timeout_ms": int(timeout * 1000),
             "max_chars": max_bytes,
             "headless": headless,
+            "text_only": text_only,
         }
     )
     run = runner or subprocess.run
