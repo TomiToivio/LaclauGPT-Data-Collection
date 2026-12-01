@@ -35,7 +35,6 @@ SOURCE_TABLES: tuple[str, ...] = (
     "mastodon_account",
     "youtube_source",
     "scholarly_query",
-    "eduskunta_query",
     "x_account",
     "browser_source",
 )
@@ -55,7 +54,6 @@ _IDENTITY_FIELDS: dict[str, tuple[str, ...]] = {
     "mastodon_account": ("acct", "actor", "handle"),
     "youtube_source": ("channel_url", "channel_id", "url", "name"),
     "scholarly_query": ("name",),
-    "eduskunta_query": ("name",),
     "x_account": ("handle", "name"),
     "browser_source": ("url", "name"),
 }

@@ -13,7 +13,7 @@ import tomllib
 from datetime import datetime, timezone
 from pathlib import Path
 
-KINDS = ("feed", "web_source", "x_account", "bluesky_account", "mastodon_account", "arxiv_query", "eduskunta_query")
+KINDS = ("feed", "web_source", "x_account", "bluesky_account", "mastodon_account", "arxiv_query")
 
 
 def identities(document: dict) -> set[tuple[str, str]]:

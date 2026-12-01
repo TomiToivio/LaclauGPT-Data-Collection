@@ -1,196 +1,229 @@
-"""Public Finnish plenary speech search; one canonical record per speech."""
+"""Finnish Parliament keyword-selected speech collector (#558)."""
 from __future__ import annotations
 
 import hashlib
 import json
 import time
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Callable
 from urllib.parse import quote
 
 import httpx
 
-from ..models import (
-    CanonicalRecord,
-    CollectionProvenance,
-    ContentSection,
-    RawCaptureSection,
-    SourceSection,
-)
+from ..models import CanonicalRecord, CollectionProvenance, NormalizedRecord
+from ..realtime import RealtimePolicy, parse_source_time
+from .base import CollectionResult
 
-API = "https://api.eduskunta.fi/api/v1/search/quick-search"
+ENDPOINT = "https://api.eduskunta.fi/api/v1/search/quick-search"
 PARTIES = {
-    "kok": ("National Coalition Party", "Kansallinen Kokoomus"),
     "ps": ("Finns Party", "Perussuomalaiset"),
+    "kok": ("National Coalition Party", "Kansallinen Kokoomus"),
     "sd": ("Social Democratic Party of Finland", "Suomen Sosialidemokraattinen Puolue"),
+    "sdp": ("Social Democratic Party of Finland", "Suomen Sosialidemokraattinen Puolue"),
     "kesk": ("Centre Party (Finland)", "Suomen Keskusta"),
     "vihr": ("Green League", "Vihreä liitto"),
     "vas": ("Left Alliance (Finland)", "Vasemmistoliitto"),
-    "r": ("Swedish People's Party of Finland", "Ruotsalainen kansanpuolue"),
+    "r": ("Swedish People's Party of Finland", "Suomen ruotsalainen kansanpuolue"),
     "kd": ("Christian Democrats (Finland)", "Suomen Kristillisdemokraatit"),
     "liik": ("Movement Now", "Liike Nyt"),
 }
 
 
-def parse_speech(hit: dict[str, Any], query: str, captured_at: str) -> CanonicalRecord:
-    """Preserve the exact Finnish source and keep procedural speech separate."""
-    p = hit["puheenvuoro"]
-    sid = p["id"]
-    if not isinstance(sid, str) or not sid.startswith("PUH ") or hit.get("id") != sid:
-        raise ValueError("speech ID mismatch")
-    if hit.get("type") != "Puheenvuoro":
+def speech_record(item: dict[str, Any], query: str) -> NormalizedRecord:
+    """Map the unmodified speech, never highlights or the chair's utterance."""
+    speech = item.get("puheenvuoro")
+    if item.get("type") != "Puheenvuoro" or not isinstance(speech, dict):
         raise ValueError("not a speech")
-    original = p["puheenvuoro"]
-    if not isinstance(original, str) or not original.strip():
-        raise ValueError("missing original speech")
-    start = datetime.fromisoformat(p["aloitushetki"])
-    if start.tzinfo is None:
-        raise ValueError("missing speech timezone")
-    speaker = p.get("puhuja") or {}
+    identity = str(speech.get("id") or "").strip()
+    body = speech.get("puheenvuoro")
+    if not identity.startswith("PUH ") or not isinstance(body, str) or not body.strip():
+        raise ValueError("missing speech identity or text")
+    outer_id = item.get("id")
+    if outer_id and str(outer_id) != identity:
+        raise ValueError("outer/nested speech identity mismatch")
+    speaker = speech.get("puhuja") or {}
     person = str(speaker.get("henkilonro") or "")
-    name = " ".join(str(speaker.get(k) or "").strip() for k in ("etunimi", "sukunimi")).strip()
-    abbreviation = str(speaker.get("lisatieto") or "").strip().casefold()
-    party = PARTIES.get(abbreviation)
-    group = str(speaker.get("eduskuntaryhma_tunnus") or "")
-    matter = (p.get("asia") or {}).get("fi") or {}
-    agenda = (p.get("poytakirjanasiankohta") or {}).get("fi") or {}
-    checksum = hashlib.sha256(json.dumps(p, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
-    metadata = {
-        "speech_id": sid, "speaker_id": f"FI-Eduskunta:{person}" if person else None,
-        "speaker_name": name, "speaker_role": speaker.get("asema"),
-        "party_abbreviation": abbreviation, "parliamentary_group": group,
-        "party_name_en": party[0] if party else None, "party_name_fi": party[1] if party else None,
-        "party_attribution": "speech_api_descriptor_unverified_membership" if party else "unknown",
-        "party_context_urls": [
-            "https://en.wikipedia.org/wiki/" + quote(party[0].replace(" ", "_")),
-            "https://fi.wikipedia.org/wiki/" + quote(party[1].replace(" ", "_")),
-        ] if party else [],
-        "speech_end": p.get("lopetushetki"), "local_clock": p.get("kellonaika"),
-        "minutes": p.get("tunnus"), "approval_status": p.get("tila"),
-        "historical": p.get("historiallinen"), "speech_genre_code": p.get("puheenvuorotyyppikoodi"),
-        "speech_genre": p.get("puheenvuorotyyppinimi"), "session": p.get("valtiopaiva"),
-        "session_year": p.get("valtiopaivavuosi"), "plenary_number": p.get("taysistuntonumero"),
-        "matter": p.get("asia"), "agenda": p.get("poytakirjanasiankohta"),
-        "matter_id": matter.get("eduskuntatunnus"), "agenda_item": agenda.get("kohtanumero"),
-        "agenda_id": f"{agenda.get('eduskuntatunnus')}:{agenda.get('kohtanumero')}"
-        if agenda.get("eduskuntatunnus") and agenda.get("kohtanumero") else None,
-        "document_references": p.get("asiakirjaviitteet"),
-        "chair_procedural_turn": p.get("puheenjohtajanRepliikki"),
-        "api_url": API, "search_query": query, "keyword_selected": True,
-        "transcript_permalink_status": "unresolved", "translation_status": "pending",
-        "translation_source_language": "fi", "translation_target_language": "en",
-        "debate_context_status": "keyword_search_only", "explicit_reply_target": None,
-        "content_sha256": hashlib.sha256(original.encode()).hexdigest(),
-        "speech_revision": checksum,
-    }
-    record = CanonicalRecord(
-        source_url="urn:fi:eduskunta:speech:" + quote(sid, safe=""),
-        source_native_ids={"document_id": sid},
-        source=SourceSection(platform="eduskunta", source_type="PARLIAMENTARY_SPEECH",
-                             author=name, author_fullname=name, country="FI", language="fi",
-                             created_at=start.astimezone(UTC).isoformat(), collected_at=captured_at,
-                             collector="eduskunta-quick-search", collection_method="api",
-                             raw_metadata=metadata),
-        content=ContentSection(text=original, language="fi", title=matter.get("nimeketeksti")),
-        raw_capture=RawCaptureSection(payload=p, checksum=checksum, content_type="application/json",
-                                      captured_at=captured_at, metadata={"api_url": API}),
-        provenance=[CollectionProvenance(module="eduskunta-quick-search", method="POST",
-                                         api_url=API, visited_url=API, captured_at=captured_at,
-                                         metadata={"query": query, "speech_id": sid})],
+    name = " ".join(str(speaker.get(key) or "").strip() for key in ("etunimi", "sukunimi")).strip()
+    published = parse_source_time(speech.get("aloitushetki"))
+    if published is None:
+        raise ValueError("missing or invalid speech start")
+    stamp = datetime.now(UTC).isoformat()
+    # This is explicitly a semantic URI, not an invented official permalink.
+    url = "urn:fi:eduskunta:speech:" + quote(identity, safe="")
+    revision = hashlib.sha256(json.dumps(speech, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    record = NormalizedRecord(
+        document_id=identity, platform="web", source_url=url, text=body,
+        author=name, language="fi", timestamp=published.isoformat(),
+        collected_at=stamp, raw_payload=item, raw_content_type="application/json",
+        collection_provenance=CollectionProvenance(
+            module="eduskunta-quick-search", visited_url=ENDPOINT, api_url=ENDPOINT,
+            transformations=["nested-speech-map"],
+            metadata={"query": query, "speech_id": identity, "revision": revision},
+        ),
     )
-    record.refresh_human_readable()
+    record.source.source_type = "parliamentary_speech"
+    record.source.country = "FI"
+    record.source_native_ids["speech_id"] = identity
+    record.source_native_ids["person_id"] = person
+    matter = speech.get("asia") or {}
+    matter_fi = matter.get("fi") or {}
+    record.content.title = str(matter_fi.get("nimeketeksti") or identity)
+    alias = str(speaker.get("lisatieto") or "").strip().casefold()
+    party = PARTIES.get(alias)
+    metadata = record.source.raw_metadata
+    metadata.update({
+        "speech_id": identity, "speaker_id": f"FI-Eduskunta:{person}" if person else None,
+        "speaker_name": name, "speaker_role": speaker.get("asema"),
+        "party_descriptor": speaker.get("lisatieto"),
+        "parliamentary_group": speaker.get("eduskuntaryhma_tunnus"),
+        "party_candidate": {"english": party[0], "finnish": party[1],
+                            "en_wikipedia": "https://en.wikipedia.org/wiki/" + quote(party[0].replace(" ", "_")),
+                            "fi_wikipedia": "https://fi.wikipedia.org/wiki/" + quote(party[1].replace(" ", "_")),
+                            "status": "speech_descriptor_unverified"} if party else None,
+        "speech_end": speech.get("lopetushetki"), "display_clock": speech.get("kellonaika"),
+        "minutes": speech.get("tunnus"), "approval_status": speech.get("tila"),
+        "historical": speech.get("historiallinen"), "genre_code": speech.get("puheenvuorotyyppikoodi"),
+        "genre": speech.get("puheenvuorotyyppinimi"),
+        "session": speech.get("valtiopaiva"), "session_year": speech.get("valtiopaivavuosi"),
+        "plenary_number": speech.get("taysistuntonumero"), "matter": matter,
+        "agenda": speech.get("poytakirjanasiankohta"), "document_references": speech.get("asiakirjaviitteet"),
+        "chair_utterance": speech.get("puheenjohtajanRepliikki") or item.get("puheenjohtajanRepliikki"),
+        "explicit_reply_target": None,
+        "keyword_selected": True,
+        "official_permalink": None, "api_url": ENDPOINT, "query": query,
+        "content_revision": revision, "text_completeness": "full_text",
+        "translation_status": "pending", "debate_context_status": "keyword_matches_only",
+    })
     return record
 
 
-def scan(query: str = "tekoäly", *, page_size: int = 20, max_pages: int = 100,
-         transport: httpx.BaseTransport | None = None, sleep=time.sleep
-         ) -> tuple[list[CanonicalRecord], list[str]]:
-    """Page by actual result count, never by date or search rank."""
+def _request(client: httpx.Client, payload: dict[str, Any]) -> dict[str, Any]:
+    for attempt in range(3):
+        try:
+            response = client.post(ENDPOINT, json=payload)
+            response.raise_for_status()
+            value = response.json()
+            if not isinstance(value, dict):
+                raise ValueError("non-object response")
+            return value
+        except (httpx.TransportError, httpx.HTTPStatusError) as exc:
+            if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code not in {429, 500, 502, 503, 504}:
+                raise
+            if attempt == 2:
+                raise
+            time.sleep(2 ** attempt)
+    raise AssertionError("unreachable")
+
+
+def scan_speeches(
+    fetch: Callable[[dict[str, Any]], dict[str, Any]], *, query: str = "tekoäly",
+    max_pages: int = 100, page_size: int = 20,
+) -> CollectionResult:
     if not query.strip() or not 1 <= page_size <= 20 or not 1 <= max_pages <= 500:
         raise ValueError("invalid bounded speech search")
-    records: dict[str, CanonicalRecord] = {}
-    warnings: list[str] = []
+    result = CollectionResult()
+    previous_total = None
+    seen: set[str] = set()
     offset = 0
-    total = None
-    seen_pages: set[tuple[str, ...]] = set()
-    with httpx.Client(timeout=30, transport=transport) as client:
-        for _ in range(max_pages):
-            for attempt in range(3):
-                try:
-                    response = client.post(API, json={"query": query, "langCode": "fi",
-                        "category": "puheenvuoro", "maxResults": page_size, "startFromIndex": offset})
-                    response.raise_for_status()
-                    break
-                except (httpx.TimeoutException, httpx.NetworkError, httpx.HTTPStatusError) as exc:
-                    if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code not in {429, 500, 502, 503, 504}:
-                        raise
-                    if attempt == 2:
-                        raise
-                    sleep(2 ** attempt)
-            payload = response.json()
-            meta, hits = payload["searchMetadata"], payload["results"]
-            actual, reported = meta["actualResultCount"], meta["totalResultCount"]
-            if not isinstance(hits, list) or actual != len(hits) or meta["startFromIndex"] != offset:
-                warnings.append("eduskunta: invalid page count/index; incomplete scan")
-                break
-            if total is not None and reported != total:
-                warnings.append("eduskunta: changing search total; possible incomplete scan")
-            total = reported
-            if not hits:
-                if offset < reported:
-                    warnings.append("eduskunta: empty page before reported total")
-                break
-            page_ids = tuple(str(h.get("id")) if isinstance(h, dict) else "" for h in hits)
-            if page_ids in seen_pages:
-                warnings.append("eduskunta: repeated page; incomplete scan")
-                break
-            seen_pages.add(page_ids)
-            stamp = datetime.now(UTC).isoformat()
-            for hit in hits:
-                try:
-                    record = parse_speech(hit, query, stamp)
-                except (KeyError, TypeError, ValueError, AttributeError):
-                    warnings.append("eduskunta: malformed speech skipped")
-                    continue
-                records[record.source_url] = record
-            offset += actual
-            if offset >= reported:
-                break
-            sleep(0.25)
-        else:
-            warnings.append("eduskunta: page limit reached; incomplete scan")
-    if total is not None and len(records) != total:
-        warnings.append(f"eduskunta: unique={len(records)} reported={total}; coverage not exhaustive")
-    ordered = sorted(records.values(), key=lambda r: (r.source.created_at or "", r.source_url))
-    groups: dict[str, list[CanonicalRecord]] = {}
-    for record in ordered:
-        agenda = record.source.raw_metadata["agenda_id"]
+    for _ in range(max_pages):
+        payload = {"query": query, "langCode": "fi", "category": "puheenvuoro",
+                   "maxResults": page_size, "startFromIndex": offset}
+        result.requests_seen += 1
+        response = fetch(payload)
+        items = response.get("results")
+        metadata = response.get("searchMetadata")
+        if not isinstance(items, list) or not isinstance(metadata, dict):
+            raise ValueError("malformed search response")
+        actual = metadata.get("actualResultCount")
+        total = metadata.get("totalResultCount")
+        start = metadata.get("startFromIndex", offset)
+        if not isinstance(actual, int) or actual != len(items) or start != offset:
+            raise ValueError("inconsistent pagination metadata")
+        result.bodies_seen += 1
+        result.raw_items_seen += actual
+        if previous_total is not None and total != previous_total:
+            result.warnings.append("eduskunta changing search total; possible incomplete scan")
+        previous_total = total
+        if not items:
+            if isinstance(total, int) and offset < total:
+                result.warnings.append("eduskunta empty page before reported total")
+            break
+        new = 0
+        for item in items:
+            try:
+                record = speech_record(item, query)
+            except (ValueError, TypeError, AttributeError) as exc:
+                result.warnings.append(f"eduskunta malformed speech: {type(exc).__name__}")
+                continue
+            if record.source_url not in seen:
+                seen.add(record.source_url)
+                result.records.append(record)
+                new += 1
+        if not new and items:
+            result.warnings.append("eduskunta repeated or invalid page; scan incomplete")
+            break
+        offset += actual
+        if isinstance(total, int) and offset >= total:
+            break
+        time.sleep(0.1)
+    else:
+        result.warnings.append("eduskunta page cap reached; scan may be incomplete")
+    if isinstance(previous_total, int) and len(seen) != previous_total:
+        result.warnings.append(f"eduskunta unique={len(seen)} reported={previous_total}; coverage not exhaustive")
+    return result
+
+
+def collect_speeches(*, query: str, limit: int, max_pages: int = 100,
+                     already_collected: Callable[[NormalizedRecord], bool] = lambda _: False,
+                     pending: list[CanonicalRecord] | None = None) -> CollectionResult:
+    from .news import translate
+
+    pending = pending or []
+    try:
+        with httpx.Client(timeout=30, follow_redirects=False, trust_env=False) as client:
+            result = scan_speeches(lambda payload: _request(client, payload), query=query, max_pages=max_pages)
+    except (httpx.HTTPError, ValueError):
+        if not pending:
+            raise
+        result = CollectionResult(warnings=["eduskunta API scan failed; retrying stored translations"])
+
+    floor = RealtimePolicy.ai26().publication_date_floor
+    all_records = result.records
+    matching = []
+    for record in all_records:
+        meta = record.source.raw_metadata
+        agenda = meta["agenda"]
         if agenda:
-            groups.setdefault(agenda, []).append(record)
-    for group in groups.values():
-        for i, record in enumerate(group):
-            record.source.raw_metadata["keyword_matched_neighbours"] = [
-                {"speech_id": other.source_native_ids["document_id"],
-                 "speaker": other.source.author, "speech_start": other.source.created_at}
-                for other in group[max(0, i-2):i+3] if other is not record
+            peers = [r for r in all_records if r.source_url != record.source_url
+                     and r.source.raw_metadata["agenda"] == agenda
+                     and r.source.raw_metadata["minutes"] == meta["minutes"]]
+            meta["keyword_matched_context"] = [
+                {"speech_id": p.source_native_ids["speech_id"], "speaker": p.source.author,
+                 "start": p.source.created_at, "source_url": p.source_url}
+                for p in sorted(peers, key=lambda p: p.source.created_at or "")[:20]
             ]
-    return list(reversed(ordered)), warnings
-
-
-def translate(record: CanonicalRecord) -> bool:
-    """Use the existing translation adapter, retaining original Finnish on failure."""
-    from .news_fi_sv import translate_markdown
-
-    result = translate_markdown(record.content.text, source_language="fi")
-    metadata = record.source.raw_metadata
-    metadata["translation_status"] = "ok" if result.get("status") == "ok" and result.get("text") else "pending"
-    metadata["translation_backend"] = result.get("backend")
-    metadata["translation_attempt_status"] = result.get("status")
-    if metadata["translation_status"] != "ok":
-        return False
-    record.content.translated_text = result["text"]
-    record.provenance.append(CollectionProvenance(
-        stage="translation", module="eduskunta", method=str(result.get("backend") or ""),
-        metadata={"source_language": "fi", "target_language": "en", "model_version": "not_reported"},
-    ))
-    return True
+        published = parse_source_time(record.source.created_at)
+        if floor and published and published < floor:
+            continue
+        if not already_collected(record):
+            matching.append(record)
+    result.warnings.append(f"eduskunta scanned={len(all_records)} eligible_new={len(matching)}; older speeches excluded")
+    latest = {r.source_url: r for r in matching}
+    # Reuse the latest scanned revision if present; never overwrite it with an older pending one.
+    candidates = [latest.pop(r.source_url, r) for r in pending]
+    candidates += sorted(latest.values(), key=lambda r: r.source.created_at or "", reverse=True)
+    result.records = [NormalizedRecord.model_validate(r.model_dump()) for r in candidates[:limit]]
+    for record in result.records:
+        try:
+            record.content.translated_text = translate(record.content.text, "fi")
+            record.intermediate.translations.append({"language": "en", "source_language": "fi",
+                                                     "backend": "google/deep-translator"})
+            record.source.raw_metadata["translation_status"] = "complete"
+            record.provenance.append(CollectionProvenance(
+                stage="translation", module="eduskunta", method="google/deep-translator",
+                metadata={"source_language": "fi", "target_language": "en",
+                          "model_version": "not_reported"},
+            ))
+        except Exception:
+            result.warnings.append("eduskunta translation pending")
+    return result

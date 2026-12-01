@@ -1,46 +1,53 @@
-# AI26 Finnish parliamentary speech collection (#558)
+# Finnish Parliament speech collection (#558)
 
-The scheduler's `eduskunta_query` source searches the official public API
-(POST https://api.eduskunta.fi/api/v1/search/quick-search) for `tekoäly`.
-It rescans all bounded result pages daily, using actual page length and
-reported total, not chronological rank. The normal AI26 publication floor
-excludes earlier speeches from analysis handoff; matched earlier turns can
-appear as context identifiers. Fresh and changed eligible speeches are
-selected before pending translation retries, within existing tick limits.
-Repeated current revisions are skipped. More than one tick may be needed
-for the initial ingestion; count remaining candidates rather than claim
-complete coverage after one run.
+The tracked AI26 manifest contains `eduskunta_ai_speeches`, a web-source
+adapter run through the existing Laskin scheduler and MongoDB handoff.
+Use the normal deployment manifest workflow; this change does not install
+or activate the runtime configuration. The scope is keyword-selected text
+(`tekoäly`), not all speeches. No media or Allas is involved.
 
-The canonical identity is a stable URN derived from the exact nested speech ID,
-not a guessed permalink. The API URL and query are provenance; the official
-human-readable transcript URL remains unresolved unless separately verified.
-Original Finnish speech text is the evidence; the chair's procedural reply
-is a separate metadata field. English translation uses the existing
-news translation adapter, when available, and stays beside the original.
-No published date is manufactured, no media is requested, and no stance
-or direct reply is inferred from speaker identity, group or adjacency.
+The POST request uses the supplied nested search response contract, with
+20 results per page and a configurable 100-page bound. Each run rescans,
+deduplicates speech IDs and compares content revision plus translation
+status in MongoDB. Only publication-window records are admitted; older
+matches are counted within the scan, not collected as observations.
+The scheduler write budget limits each run, so an initial sweep may
+require multiple ticks. Translation-pending records are retried from
+MongoDB independently of search availability. Finnish original text is
+never modified. Existing handoff fields carry the translated text and
+translation provenance; no canonical schema version change is necessary.
+Amended speech text is retained in a bounded ten-entry revision history.
 
-The existing canonical schema is unchanged; normalized fields are in
-`source.raw_metadata`, original structured speech in `raw_capture.payload`,
-and translations in `content.translated_text`. Party aliases are provisional
-from the API's speech-time descriptor, not verified historical membership.
-Wikipedia URLs are lookup candidates, not speech evidence or retrieved pages.
-Matched neighbours are only keyword-selected turns in the same minutes
-agenda, not a reconstruction of the entire debate. Full official minutes,
-matter documents, non-keyword turns, verified membership and downstream
-DA/DNA/export integration still require verification.
+Identity is a stable semantic URN, not a clickable URL. The verified API
+endpoint is recorded as provenance; a canonical official transcript
+permalink remains null until verified. The API example is from issue #558,
+not an independently captured live response. The synthetic tests reproduce
+the supplied structure; they are not a full copy of the 20-result fixture.
 
-## Deployment gate
+## Analysis boundary
 
-Public smoke on 2026-12-01: HTTP 200, total reported 926; offset 0 with
-page size 1 returned one result, offset 20 with page size 20 returned 20.
-The response has the documented nested speech text and ID. This is not a
-complete sweep or proof of permission/limits beyond the observed requests.
+`source.raw_metadata` carries speaker identifier, role, raw party descriptor,
+group, matter, agenda, referenced documents and separate chair utterance.
+Known party descriptors have candidate Finnish/English names and Wikipedia
+URLs, explicitly unverified against historical membership; no stance or
+party affiliation is inferred from the group. Context currently comprises
+only other keyword hits from the same minutes and agenda, ordered by
+speech time, not inferred response edges. Full agenda reconstruction,
+official permalink resolution and authoritative historical affiliation
+require confirmed documented endpoints and live validation. DA/DNA should
+use only original Finnish evidence spans, treat translation as assistance,
+preserve person/speech identities and avoid duplication or adjacency-as-stance.
+The collector does not assign concepts, polarity or ideological labels.
 
-On Laskin, review the inventory diff with
-`python scripts/deploy_ai26_sources.py`, then use its normal reviewed
-`--apply` workflow. Run the existing scheduler with the private AI26
-configuration. Inspect the source outcome, counts, publication-floor
-exclusions, pending translations and Mongo handoff. No Allas, media or
-other study access is required. Do not report recovered coverage or
-downstream analysis until the live records have been verified.
+## Validation
+
+Live POST failed with DNS resolution errors in the restricted development
+environment. Before deployment confirm OpenAPI contract, pagination limits,
+full minutes and membership endpoints, official permalink and live translation.
+Verify a small smoke sample on Laskin before an initial sweep, and report
+counts, pending translation, latest dates and downstream metadata/graph
+compatibility. No production deployment has been attempted.
+
+PR #564 also reports a public API smoke on 2026-12-01: HTTP 200, total 926,
+with one result at offset 0 (page size 1) and 20 at offset 20. This is
+reported evidence, not a complete scan or independent deployment validation.

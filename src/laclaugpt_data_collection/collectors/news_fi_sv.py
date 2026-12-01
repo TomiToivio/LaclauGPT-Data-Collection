@@ -27,51 +27,28 @@ from html import unescape
 from html.parser import HTMLParser
 from typing import Any, Iterable
 
+from .news_sources import ALIASES, NEWS_SOURCES
+
+#: The standalone collector's run reports use the publisher's own name where the manifest uses a short
+#: profile key; one key per source, so a feed is never polled twice under two names.
+_DISPLAY = {canonical: alias for alias, canonical in ALIASES.items()}
+
 #: One rule per publisher. `container` is the publisher's own editorial element (the issue names them);
 #: `fallback` is used only when the container yields nothing, and is always reported in the metadata.
+# The five sources live in one table (`news_sources.py`) shared with the runner path; this module holds
+# no literals of its own for them. `tests/test_issue553_source_table.py` fails if the two drift apart.
 SOURCE_RULES: dict[str, dict[str, Any]] = {
-    "yle_uutiset": {
-        "feed_url": "https://yle.fi/rss/uutiset/tuoreimmat",
-        "language": "fi",
-        "keyword": "tekoäly",
-        "match_categories": True,
-        "container": "article",
-        "paywall_categories": (),
-    },
-    "svenska_yle": {
-        "feed_url": "https://svenska.yle.fi/rss/senaste-nytt",
-        "language": "sv",
-        "keyword": "artificiell intelligens",
-        "match_categories": True,
-        "container": "article",
-        "paywall_categories": (),
-    },
-    "helsingin_sanomat": {
-        "feed_url": "https://www.hs.fi/rss/tuoreimmat.xml",
-        "language": "fi",
-        "keyword": "tekoäly",
-        "match_categories": False,
-        "container": "article",
-        "paywall_categories": ("tilaajille",),
-    },
-    "iltalehti": {
-        "feed_url": "https://www.iltalehti.fi/rss/rss.xml",
-        "language": "fi",
-        "keyword": "tekoäly",
-        "match_categories": False,
-        "container": "div.article-body",
-        "paywall_categories": (),
-    },
-    "ilta_sanomat": {
-        "feed_url": "https://www.is.fi/rss/tuoreimmat.xml",
-        "language": "fi",
-        "keyword": "tekoäly",
-        "match_categories": False,
-        "container": "section.article-body",
-        "paywall_categories": (),
-    },
+    _DISPLAY.get(name, name): {
+        "feed_url": str(rule["feed_url"]),
+        "language": str(rule["language"]),
+        "keyword": str(rule["keyword"]),
+        "match_categories": bool(rule["match_categories"]),
+        "container": str(rule["selector"]),
+        "paywall_categories": tuple(str(marker) for marker in rule["paywall_markers"]),  # type: ignore[union-attr]
+        "profile": name,
+    }
+    for name, rule in NEWS_SOURCES.items()
 }
-
 _TAG = re.compile(r"<[^>]+>")
 _CDATA = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
 _SPACE = re.compile(r"\s+")
@@ -272,52 +249,93 @@ def extract_body(html: str, selector: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------------------- translation
 
 
+#: Backends tried in order, with the language pair each one expects. Google answers 429 from many
+#: hosts (measured on Laskin, 2026-12-01: `TooManyRequests` on the first request), and a single-backend
+#: implementation would therefore translate nothing at all while still looking implemented.
+_BACKEND_ORDER = ("google", "mymemory")
+_MYMEMORY_PAIRS = {"fi": "fi-FI", "sv": "sv-SE", "en": "en-GB", "et": "et-EE", "de": "de-DE"}
+
+
+def _backend(name: str, source_language: str, target_language: str) -> tuple[str, Any]:
+    """Resolve one translation backend to `(label, translator)`; `deep_translator` stays optional."""
+    import deep_translator
+
+    if name == "google":
+        return (
+            "deep-translator/google",
+            deep_translator.GoogleTranslator(source=source_language, target=target_language),
+        )
+    if name == "mymemory":
+        source = _MYMEMORY_PAIRS.get(source_language, source_language)
+        target = _MYMEMORY_PAIRS.get(target_language, target_language)
+        return (
+            "deep-translator/mymemory",
+            deep_translator.MyMemoryTranslator(source=source, target=target),
+        )
+    raise ValueError(f"unknown translation backend {name!r}")
+
+
 def translate_markdown(
     markdown: str,
     *,
     source_language: str,
     target_language: str = "en",
     max_chars: int = 4500,
+    backends: tuple[str, ...] = _BACKEND_ORDER,
 ) -> dict[str, Any]:
-    """Translate paragraph by paragraph, preserving structure; report status, never raise.
+    """Translate paragraph by paragraph, trying each backend in turn; report status, never raise.
 
-    Paragraph-level chunks keep the Markdown readable and stay inside the backend's per-request limit.
-    A failure is recorded with its reason and the original text is untouched: the record is still
-    valid evidence, it simply has no translation yet.
+    Paragraph-level chunks keep the Markdown readable and stay inside the per-request limits. A backend
+    that fails is recorded and the next one is tried from the beginning of the document, so a record is
+    never half-translated by two engines. If every backend fails, the status names all of them and the
+    original text is untouched: the record is still valid evidence, it simply has no translation yet.
     """
     if not markdown.strip():
         return {"status": "empty", "text": "", "backend": ""}
     try:
-        from deep_translator import GoogleTranslator
+        import deep_translator  # noqa: F401
     except ImportError:
         return {"status": "backend_unavailable", "text": "", "backend": "deep-translator"}
 
-    translator = GoogleTranslator(source=source_language, target=target_language)
-    translated: list[str] = []
-    for block in markdown.split("\n\n"):
-        if not block.strip():
-            continue
+    blocks = [block for block in markdown.split("\n\n") if block.strip()]
+    for block in blocks:
         if len(block) > max_chars:
             return {
                 "status": "too_long",
                 "text": "",
-                "backend": "deep-translator",
+                "backend": "",
                 "detail": f"block of {len(block)} characters exceeds {max_chars}",
             }
+
+    failures: list[dict[str, str]] = []
+    for name in backends:
         try:
-            translated.append(str(translator.translate(block)))
-        except Exception as exc:  # noqa: BLE001 - a translation failure must not lose the article
+            label, translator = _backend(name, source_language, target_language)
+        except Exception as exc:  # noqa: BLE001 - an unavailable backend is reported, not fatal
+            failures.append({"backend": name, "error": type(exc).__name__})
+            continue
+        translated: list[str] = []
+        for block in blocks:
+            try:
+                translated.append(str(translator.translate(block)))
+            except Exception as exc:  # noqa: BLE001
+                failures.append({"backend": label, "error": type(exc).__name__})
+                translated = []
+                break
+        if translated:
             return {
-                "status": "failed",
-                "text": "",
-                "backend": "deep-translator",
-                "detail": type(exc).__name__,
+                "status": "ok",
+                "text": "\n\n".join(translated),
+                "backend": label,
+                "target": target_language,
+                "attempts": [failure["backend"] for failure in failures],
             }
     return {
-        "status": "ok",
-        "text": "\n\n".join(translated),
-        "backend": "deep-translator/google",
-        "target": target_language,
+        "status": "failed",
+        "text": "",
+        "backend": "",
+        "detail": "; ".join(f"{failure['backend']}: {failure['error']}" for failure in failures),
+        "failures": failures,
     }
 
 

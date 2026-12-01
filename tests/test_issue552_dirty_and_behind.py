@@ -110,3 +110,27 @@ def test_an_untracked_virtualenv_does_not_make_a_checkout_stale(behind_and_dirty
     assert finding.ok is True
     assert "== origin/main" in finding.detail
     assert "untracked only" in finding.detail
+
+
+def test_a_feature_branch_checkout_names_the_branch(tmp_path: Path):
+    """#552: 'must be on main' alone did not say whether the tree was detached or parked
+    on someone's feature branch — which is exactly how the stage went down at 07:10."""
+    repo = tmp_path / "feature"
+    repo.mkdir()
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "config", "user.email", "t@example.org")
+    git(repo, "config", "user.name", "T")
+    (repo / "probe.py").write_text("x = 1\n", encoding="utf-8")
+    git(repo, "add", "probe.py")
+    git(repo, "commit", "-q", "-m", "base")
+    bare = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+    git(repo, "remote", "add", "origin", str(bare))
+    git(repo, "push", "-q", "origin", "main")
+    git(repo, "checkout", "-q", "-b", "feat/553-news-fi-sv")
+
+    finding = compare_checkout("code (checkout)", repo, fetch=True)
+
+    assert finding.ok is False
+    assert "must be on main" in finding.detail
+    assert "feat/553-news-fi-sv" in finding.detail

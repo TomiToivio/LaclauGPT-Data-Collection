@@ -200,6 +200,19 @@ class MongoRecordStore:
         payload = self._payload(record)
         if existing:
             _carry_forward_media_state(payload, existing)
+            if record.source.source_type == "parliamentary_speech":
+                previous = (existing.get("source") or {}).get("raw_metadata") or {}
+                current = record.source.raw_metadata
+                prior_revision = previous.get("content_revision")
+                history = list(previous.get("speech_revision_history") or [])
+                if prior_revision and prior_revision != current.get("content_revision"):
+                    history.append({
+                        "revision": prior_revision,
+                        "collected_at": (existing.get("source") or {}).get("collected_at"),
+                        "text": (existing.get("content") or {}).get("text"),
+                    })
+                payload["source"]["raw_metadata"]["speech_revision_history"] = history[-10:]
+
             if self.project_id == "ai26":
                 _preserve_ai26_raw_history(payload, existing)
             # Recompute AFTER restoring durable references (#287).
@@ -250,19 +263,6 @@ class MongoRecordStore:
             query["collection_id"] = collection_id
         return self._collection.find_one(query, {"_id": 1}) is not None
 
-    def eduskunta_revision_status(self, record: CanonicalRecord, *, collection_id: str) -> str:
-        """Scope replay detection to the immutable speech identity and source revision."""
-        previous = self._collection.find_one({
-            "source_url": record.source_url, "project_id": self.project_id,
-            "collection_id": collection_id,
-        }, {"source.raw_metadata.speech_revision": 1, "content.translated_text": 1})
-        if not previous:
-            return "new"
-        metadata = (previous.get("source") or {}).get("raw_metadata") or {}
-        if metadata.get("speech_revision") != record.source.raw_metadata.get("speech_revision"):
-            return "changed"
-        return "complete" if (previous.get("content") or {}).get("translated_text") else "pending"
-
     def news_already_collected(self, source_url: str, *, collection_id: str) -> bool:
         """Skip existing article identities except explicitly retryable translations."""
         query = {
@@ -270,6 +270,26 @@ class MongoRecordStore:
             "project_id": self.project_id,
             "collection_id": collection_id,
             "source.raw_metadata.translation_status": {"$ne": "retry"},
+        }
+        return self._collection.find_one(query, {"_id": 1}) is not None
+
+    def pending_eduskunta_translations(self, *, collection_id: str, limit: int) -> list[CanonicalRecord]:
+        query = {
+            "project_id": self.project_id, "collection_id": collection_id,
+            "source.source_type": "parliamentary_speech",
+            "source.raw_metadata.translation_status": "pending",
+        }
+        rows = self._collection.find(query).sort("source.created_at", 1).limit(limit)
+        return [CanonicalRecord.model_validate({
+            key: value for key, value in row.items() if key in CanonicalRecord.model_fields
+        }) for row in rows]
+
+    def eduskunta_revision_collected(self, record: CanonicalRecord, *, collection_id: str) -> bool:
+        query = {
+            "source_url": record.source_url, "project_id": self.project_id,
+            "collection_id": collection_id,
+            "source.raw_metadata.content_revision": record.source.raw_metadata["content_revision"],
+            "source.raw_metadata.translation_status": "complete",
         }
         return self._collection.find_one(query, {"_id": 1}) is not None
 
