@@ -328,3 +328,64 @@ def test_phase0_store_upserts_by_stable_document_id() -> None:
         assert query == {"document_id": "article-1"}
         assert update["$set"]["source_url"] == "https://example.org/article"
         assert upsert is True
+
+
+def test_news_collection_options_use_remote_services_only_when_needed(monkeypatch):
+    from laclaugpt_data_collection.server_runner import _news_collection_options
+
+    assert _news_collection_options(
+        SimpleNamespace(distributed_requested=False), [{"name": "news"}], collection_id="ai26"
+    ) == {}
+    assert _news_collection_options(SimpleNamespace(), [], collection_id="ai26") == {}
+
+    calls = []
+
+    class NewsStore:
+        def __init__(self, *args, **kwargs):
+            calls.append(("store", args, kwargs))
+
+        def news_already_collected(self, url, *, collection_id):
+            calls.append(("seen", url, collection_id))
+            return True
+
+    class Coordinator:
+        def __init__(self, *args):
+            calls.append(("redis", args))
+
+        def acquire_once(self, key, *, ttl_seconds):
+            calls.append(("claim", key, ttl_seconds))
+            return False
+
+    monkeypatch.setattr("laclaugpt_data_collection.storage.remote.MongoRecordStore", NewsStore)
+    monkeypatch.setattr("laclaugpt_data_collection.storage.remote.RedisCoordinator", Coordinator)
+    namespace = SimpleNamespace(mongo_collection=lambda name: f"ai26__{name}")
+    settings = SimpleNamespace(
+        distributed_requested=True,
+        mongodb_uri="mongodb://example.invalid",
+        mongodb_database="test",
+        distributed_namespace=namespace,
+        project_id="ai26",
+        messaging_backend="redis",
+        redis_url="redis://example.invalid",
+    )
+    options = _news_collection_options(settings, [{"name": "news"}], collection_id="ai26")
+    url = "https://example.org/article"
+    assert options["news_already_collected"](url) is True
+    assert options["news_should_poll"]({"name": "news", "poll_interval_seconds": 1}) is False
+    assert options["news_should_poll"]({"name": "news"}) is False
+    assert options["news_claim_url"](url) is False
+
+    import hashlib
+
+    assert calls == [
+        ("store", ("mongodb://example.invalid", "test"),
+         {"collection": "ai26__records", "project_id": "ai26"}),
+        ("redis", ("redis://example.invalid", namespace)),
+        ("seen", url, "ai26"),
+        ("claim", "news-feed:news", 60),
+        ("claim", "news-feed:news", 7200),
+        ("claim", "news-url:" + hashlib.sha256(url.encode()).hexdigest(), 900),
+    ]
+    settings.messaging_backend = "none"
+    options = _news_collection_options(settings, [{"name": "news"}], collection_id="ai26")
+    assert set(options) == {"news_already_collected"}
