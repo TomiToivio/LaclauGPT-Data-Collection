@@ -27,6 +27,7 @@ from .attribution import match_account
 from .capture import BrowserCapture
 from .collectors.platforms import PARSERS, tiktok_extras
 from .config import Settings
+from .immediate_media import ImmediateMediaQueue
 from .media import CaptureTimeMediaHandoff, is_tiktok_media_host
 from .models import CanonicalRecord, CollectionProvenance, MediaReference, NormalizedRecord
 from .normalize import normalise
@@ -240,6 +241,7 @@ class CaptureServer(ThreadingHTTPServer):
         port: int = 8765,
         project_id: str = "",
         capture_media_inline: bool = False,
+        capture_media_immediate: bool = False,
         capture_media_max_bytes: int = 64 * 1024 * 1024,
         allow_bridge: bool = False,
         machine: str | None = None,
@@ -255,6 +257,15 @@ class CaptureServer(ThreadingHTTPServer):
         self.store = CollectionStore(data_root)
         self.media_handoff = CaptureTimeMediaHandoff(self.store)
         self.capture_media_inline = capture_media_inline
+        # #568: the cron media runner is recovery, not ingestion. When the pilot asks for it, a
+        # detected video is downloaded now, while its signed URL is still the one the browser saw.
+        self.capture_media_immediate = capture_media_immediate and capture_media_inline
+        self.immediate_media = (
+            ImmediateMediaQueue(self.store, workers=1, capacity=16,
+                                on_failure=self._log_immediate_media_failure)
+            if self.capture_media_immediate
+            else None
+        )
         self.capture_media_max_bytes = max(1, capture_media_max_bytes)
         # #378: set by ai26_browser.run_backend when a distributed mirror runs alongside this
         # server. None means the profile is local-only, which /status must say out loud rather
@@ -270,6 +281,7 @@ class CaptureServer(ThreadingHTTPServer):
             "media_captures": 0,
             "media_linked": 0,
             "media_rejected": 0,
+            "media_immediate_submitted": 0,
             "x_unattributed": 0,
         }
         self.run_id = utc_stamp()
@@ -484,6 +496,18 @@ class Handler(BaseHTTPRequestHandler):
             self.server.stats["media_linked"] += int(result["linked"])
         self._json(200, {"ok": True, **result})
 
+    def _log_immediate_media_failure(self, job, reason: str) -> None:
+        """A failed immediate download is normal (expired URL, transient 403); say so once."""
+        print(
+            f"[laclaugpt-collector] immediate media download failed: {job.media_key} ({reason})",
+            flush=True,
+        )
+
+    def close(self) -> None:
+        queue = getattr(self, "immediate_media", None)
+        if queue is not None:
+            queue.close()
+
     def _process_capture(self, data: dict[str, Any]) -> int:
         platform = data.get("platform", "")
         api_url = data.get("api_url", "")
@@ -584,6 +608,13 @@ class Handler(BaseHTTPRequestHandler):
                     self.server.stats["media_linked"] += self.server.media_handoff.register_record(
                         record
                     )
+                    queue = getattr(self.server, "immediate_media", None)
+                    if queue is not None:
+                        # Only references the store does not already hold are worth a download;
+                        # the queue also de-duplicates, which covers repeated page loads.
+                        accepted = queue.submit_record(record)
+                        if accepted:
+                            self.server.stats["media_immediate_submitted"] += accepted
                 if inserted:
                     new_posts += 1
                     new_records.append(record)
