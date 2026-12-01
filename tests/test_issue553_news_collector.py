@@ -298,6 +298,7 @@ FEED_XML = """<?xml version="1.0" encoding="UTF-8"?>
 
 def test_every_refusal_reason_is_counted() -> None:
     """A quiet week and a broken filter must be distinguishable in the run report."""
+    pytest.importorskip("feedparser", reason="the news collector needs the [feeds] extra")
     module = _script("collect_news_fi_sv")
 
     admitted, counts = module.qualified_entries(FEED_XML.encode("utf-8"), "helsingin_sanomat")

@@ -37,6 +37,16 @@ provenance entry. A quotation always resolves to what the publisher wrote.
 
 No media is downloaded: `media_references` and `file_references` are empty by construction.
 
+## Requirements
+
+The collector needs the repository's `[feeds]` extra (`feedparser`), plus `.venv/bin/python`:
+
+```bash
+.venv/bin/pip install -e '.[feeds]'
+```
+
+`deep-translator` is the separate, optional `[news-translation]` extra.
+
 ## Running it
 
 ```bash
