@@ -75,6 +75,9 @@ class Settings(BaseSettings):
     browser_host: str = "127.0.0.1"
     browser_port: int = 8765
     capture_media_inline: bool = False
+    #: #568: download a detected TikTok video immediately instead of waiting for the cron runner.
+    #: Requires ``capture_media_inline``; both stay off for normal AI26 text-only collection.
+    capture_media_immediate: bool = False
     #: Allow the capture backend to listen beyond loopback (#503 follow-up). Off by default: the
     #: capture surface is meant to be reachable only from the machine that runs the browser. It is
     #: needed on a WSL2 laptop in NAT mode, where the Windows Firefox and the backend are on two
@@ -241,6 +244,7 @@ class Settings(BaseSettings):
             "browser_host": self.browser_host,
             "browser_port": str(self.browser_port),
             "capture_media_inline": str(self.capture_media_inline),
+            "capture_media_immediate": str(self.capture_media_immediate),
             "capture_media_max_bytes": str(self.capture_media_max_bytes),
             "ai26_tiktok_pilot": str(self.ai26_tiktok_pilot),
             "ai26_collection_id": self.ai26_collection_id,

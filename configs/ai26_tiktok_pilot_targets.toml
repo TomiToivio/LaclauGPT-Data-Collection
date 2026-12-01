@@ -1,0 +1,113 @@
+# TikTok multimodal pilot targets (#568).
+#
+# Public handles and search surfaces only: no credentials, no cookies, no signed URLs. The caps here are the
+# pilot's own, smaller than any production sampling frame, because this is a technical test of the capture →
+# download → upload path, not a probability sample and not a political corpus.
+#
+# `verify` runs against each entry and records what it actually observed:
+#   python tools/verify_tiktok_pilot_targets.py --json
+#
+# A handle listed as a candidate has to earn its place: if the page has no items, or the items are not about AI,
+# it is reported as unavailable/irrelevant rather than registered quietly.
+
+[pilot]
+name = "ai26_tiktok_multimodal_test"
+issue = 568
+per_surface_cap = 10
+total_cap = 50
+#: The pilot collects video only. Image posts and livestreams are excluded and counted, not silently dropped.
+modality = "video"
+require_analysis_profile = "roihu"
+
+# --- required accounts -----------------------------------------------------------------------------------
+[[targets]]
+kind = "profile"
+handle = "distilled_ai"
+required = true
+language = "en"
+provenance = "named in issue #568"
+
+[[targets]]
+kind = "profile"
+handle = "mauton1"
+required = true
+language = "fi"
+provenance = "named in issue #568"
+
+[[targets]]
+kind = "profile"
+handle = "aiagentti"
+required = true
+language = "fi"
+provenance = "named in issue #568"
+
+# --- required search and hashtag surfaces -----------------------------------------------------------------
+[[targets]]
+kind = "search"
+url = "https://www.tiktok.com/search?q=teko%C3%A4ly&t=1796106382617"
+label = "search:tekoäly (with volatile t parameter, as given)"
+required = true
+language = "fi"
+provenance = "named in issue #568"
+
+[[targets]]
+kind = "search"
+url = "https://www.tiktok.com/search?q=teko%C3%A4ly"
+label = "search:tekoäly (canonical, no t parameter)"
+required = true
+language = "fi"
+provenance = "canonical form of the same search, per the issue"
+
+[[targets]]
+kind = "tag"
+url = "https://www.tiktok.com/tag/teko%C3%A4ly"
+label = "tag:tekoäly"
+required = true
+language = "fi"
+provenance = "named in issue #568"
+
+# --- candidate accounts: verify before enabling -----------------------------------------------------------
+[[targets]]
+kind = "profile"
+handle = "tekoalyolli"
+required = false
+language = "fi"
+provenance = "candidate from a third-party ranking; not verified live when the issue was written"
+
+[[targets]]
+kind = "profile"
+handle = "minishagoel_ai"
+required = false
+language = "en"
+provenance = "candidate named by a TikTok newsroom post linked in the issue"
+
+[[targets]]
+kind = "profile"
+handle = "mattrwolfe"
+required = false
+language = "en"
+provenance = "candidate from a third-party listing"
+
+[[targets]]
+kind = "profile"
+handle = "liamottley"
+required = false
+language = "en"
+provenance = "candidate from a third-party listing"
+
+# --- smoke surfaces for the English query ----------------------------------------------------------------
+[[targets]]
+kind = "search"
+url = "https://www.tiktok.com/search?q=artificial%20intelligence"
+label = "search:artificial intelligence"
+required = false
+language = "en"
+provenance = "optional smoke target named in the issue"
+
+[[targets]]
+kind = "tag"
+url = "https://www.tiktok.com/tag/artificialintelligence"
+label = "tag:artificialintelligence"
+required = false
+language = "en"
+provenance = "optional smoke target named in the issue"

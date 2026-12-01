@@ -376,6 +376,7 @@ def run_backend(
         project_id=settings.project_id,
         machine=settings.machine,
         capture_media_inline=getattr(settings, "capture_media_inline", False),
+        capture_media_immediate=getattr(settings, "capture_media_immediate", False),
         capture_media_max_bytes=getattr(settings, "capture_media_max_bytes", 64 * 1024 * 1024),
         allow_bridge=getattr(settings, "browser_allow_bridge", False),
         media_backend=media_backend,

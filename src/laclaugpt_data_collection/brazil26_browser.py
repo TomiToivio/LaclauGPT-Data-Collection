@@ -300,6 +300,7 @@ def run_backend(
         port=port,
         project_id=settings.project_id,
         capture_media_inline=getattr(settings, "capture_media_inline", False),
+        capture_media_immediate=getattr(settings, "capture_media_immediate", False),
         capture_media_max_bytes=getattr(settings, "capture_media_max_bytes", 64 * 1024 * 1024),
     )
     if mirror is not None:

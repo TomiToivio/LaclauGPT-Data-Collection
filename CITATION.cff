@@ -1,0 +1,47 @@
+cff-version: 1.2.0
+title: "LaclauGPT: Data Collection"
+message: "If you use LaclauGPT Data Collection in your research, please cite the following publication."
+type: software
+
+authors:
+  - given-names: Tomi
+    family-names: Toivio
+    email: tomi.toivio@helsinki.fi
+    affiliation: University of Helsinki
+    orcid: "https://orcid.org/0000-0002-1335-0478"
+
+repository-code: "https://github.com/TomiToivio/LaclauGPT-Data-Collection"
+url: "https://tomitoivio.github.io/LaclauGPT/"
+
+abstract: >-
+  LaclauGPT Data Collection is the data collection component
+  of LaclauGPT, an open-source social data science framework
+  for computational discourse analysis based on Ernesto
+  Laclau's discourse theory.
+
+  It provides tools for collecting, extracting, normalizing,
+  storing and managing textual and multimodal research data
+  from digital sources.
+
+  It supports reproducible computational social science
+  research through interoperable data structures, source
+  provenance and integration with LaclauGPT Data Analysis
+  and Data Visualization.
+
+keywords:
+  - data collection
+  - social data science
+  - computational social science
+  - computational discourse analysis
+  - web scraping
+  - social media research
+  - digital methods
+  - multimodal data
+  - data provenance
+  - research software
+  - political science
+  - Ernesto Laclau
+
+license: CC0-1.0
+version: "0.1.0"
+

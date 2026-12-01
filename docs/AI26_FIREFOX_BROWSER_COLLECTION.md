@@ -1,6 +1,6 @@
 # AI26 Firefox browser collection
 
-AI26 uses the shared LaclauGPT Firefox collector with a localhost-only capture backend and the distributed AI26 storage stack. Firefox remains interactive on the research workstation; structured records are mirrored to the configured remote MongoDB, coordination uses Redis, and raw/media objects use CSC Allas/S3. Media downloading is independent from browser capture and is intended to run from cron.
+AI26 uses the shared LaclauGPT Firefox collector with a localhost-only capture backend and the distributed AI26 storage stack. Firefox remains interactive on the research workstation; structured records are mirrored to the configured remote MongoDB, coordination uses Redis, and raw/media objects use CSC Allas/S3. Media downloading is independent from browser capture and runs from cron — except in the TikTok multimodal pilot, where a detected video is downloaded immediately because its signed URL expires: see [AI26 TikTok media pilot](AI26_TIKTOK_MEDIA_PILOT.md).
 
 Operational configuration is private. The canonical private location is `<private-config-root>/ai26/`. Do not copy real credentials, endpoints, machine paths, account lists, study targets, raw captures or `.env` files into this public repository.
 

@@ -1700,3 +1700,15 @@ source_family = "mainstream news"
 sampling_rationale = "AI keyword-matched public news; no ideological classification."
 arena = "parliamentary"
 priority = "P1"
+
+[[web_source]]
+name = "eduskunta_ai_speeches"
+homepage = "https://api.eduskunta.fi/"
+collector = "eduskunta"
+query = "tekoäly"
+max_pages = 100
+language = "fi"
+arena = "parliamentary"
+source_family = "Finnish legislature / plenary speech"
+sampling_rationale = "Keyword-selected legislative debate; not a census or ideological classification."
+priority = "P1"
