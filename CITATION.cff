@@ -1,0 +1,74 @@
+cff-version: 1.2.0
+title: "LaclauGPT: Data Collection"
+message: "If you use LaclauGPT Data Collection in your research, please cite the following publication."
+type: software
+
+authors:
+  - given-names: Tomi
+    family-names: Toivio
+    email: tomi.toivio@helsinki.fi
+    affiliation: University of Helsinki
+    orcid: "https://orcid.org/0000-0002-1335-0478"
+
+repository-code: "https://github.com/TomiToivio/LaclauGPT-Data-Collection"
+url: "https://tomitoivio.github.io/LaclauGPT/"
+
+abstract: >-
+  LaclauGPT Data Collection is the data collection component
+  of LaclauGPT, an open-source social data science framework
+  for computational discourse analysis based on Ernesto
+  Laclau's discourse theory.
+
+  It provides tools for collecting, extracting, normalizing,
+  storing and managing textual and multimodal research data
+  from digital sources.
+
+  It supports reproducible computational social science
+  research through interoperable data structures, source
+  provenance and integration with LaclauGPT Data Analysis
+  and Data Visualization.
+
+keywords:
+  - data collection
+  - social data science
+  - computational social science
+  - computational discourse analysis
+  - web scraping
+  - social media research
+  - digital methods
+  - multimodal data
+  - data provenance
+  - research software
+  - political science
+  - Ernesto Laclau
+
+license: CC0-1.0
+version: "0.1.0"
+
+preferred-citation:
+  type: article
+  title: "Studying the 2024 European Elections through Short Videos: An AC/DT Approach"
+  authors:
+    - given-names: Mia Emilia Elisabeth
+      family-names: Palonen
+    - given-names: Alexander
+      family-names: Alekseev
+      orcid: "https://orcid.org/0000-0003-1406-7348"
+    - given-names: Tomi
+      family-names: Toivio
+      orcid: "https://orcid.org/0000-0002-1335-0478"
+    - given-names: Juha
+      family-names: Koljonen
+    - given-names: Kleber
+      family-names: Carrilho
+      orcid: "https://orcid.org/0000-0001-7175-3673"
+    - given-names: Vaibhav
+      family-names: Agarwal
+      orcid: "https://orcid.org/0009-0001-0770-1008"
+  journal: "Anali Hrvatskog politološkog društva"
+  volume: 23
+  issue: 1
+  year: 2026
+  month: 10
+  doi: "10.20901/an.23.06"
+  url: "https://doi.org/10.20901/an.23.06"
