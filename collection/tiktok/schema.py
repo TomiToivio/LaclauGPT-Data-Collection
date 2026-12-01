@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Mapping
 
 #: The authoritative field list, in the order Tomi fixed it in the issue.
@@ -93,7 +93,7 @@ def _check_timestamp(name: str, value: Any) -> None:
         parsed = datetime.fromisoformat(value)
     except ValueError as exc:
         raise SchemaViolation(f"{name} must be ISO-8601, got {value!r}") from exc
-    if parsed.tzinfo is None:
+    if parsed.utcoffset() != timedelta(0):
         raise SchemaViolation(f"{name} must carry a UTC offset, got {value!r}")
 
 
@@ -136,7 +136,7 @@ def validate(record: Mapping[str, Any]) -> dict[str, Any]:
             f"source_json must be an embedded document, got {type(payload).__name__}"
         )
     try:
-        json.dumps(payload)
+        json.dumps(payload, allow_nan=False)
     except (TypeError, ValueError) as exc:
         raise SchemaViolation(f"source_json must be JSON-compatible: {exc}") from exc
 
