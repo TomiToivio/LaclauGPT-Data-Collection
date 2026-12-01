@@ -72,6 +72,56 @@ python -m pip install -e '.[distributed]'
 
 AI26 is currently text-first. The bounded RSS worker is `laclaugpt-server-rss`; browser capture and scheduled workers write through the canonical storage boundary. Existing production namespaces and settings remain unchanged.
 
+## Where to read the Python code
+
+Start with the implementation file, not the scheduler. The table maps implemented sources (including optional and compatibility adapters); it is **not** a list of enabled production sources. AI26 is the only active study, and its private manifest determines which sources actually run.
+
+| Source | Main Python file | Start reading at |
+| --- | --- | --- |
+| RSS / Atom | [`collectors/rss.py`](src/laclaugpt_data_collection/collectors/rss.py) | `RSSCollector.collect; _entry_to_record` |
+| X / Twitter browser capture | [`collectors/platforms/twitter.py`](src/laclaugpt_data_collection/collectors/platforms/twitter.py) | `capture; map_item` |
+| Instagram browser capture | [`collectors/platforms/instagram.py`](src/laclaugpt_data_collection/collectors/platforms/instagram.py) | `capture; map_item` |
+| TikTok browser capture | [`collectors/platforms/tiktok.py`](src/laclaugpt_data_collection/collectors/platforms/tiktok.py) | `capture; map_item` |
+| TikTok auxiliary records (compatibility) | [`collectors/platforms/tiktok_extras.py`](src/laclaugpt_data_collection/collectors/platforms/tiktok_extras.py) | `capture; to_record` |
+| Bluesky | [`collectors/bluesky.py`](src/laclaugpt_data_collection/collectors/bluesky.py) | `BlueskyCollector.collect` |
+| Mastodon | [`collectors/mastodon.py`](src/laclaugpt_data_collection/collectors/mastodon.py) | `MastodonCollector.collect` |
+| Telegram (optional) | [`collectors/telegram.py`](src/laclaugpt_data_collection/collectors/telegram.py) | `TelegramCollector.collect` |
+| X via Apify (optional) | [`collectors/x_apify.py`](src/laclaugpt_data_collection/collectors/x_apify.py) | `XApifyCollector.collect` |
+| YouTube published text | [`collectors/youtube.py`](src/laclaugpt_data_collection/collectors/youtube.py) | `YouTubeCollector.collect` |
+| Podcast transcripts | [`collectors/podcast.py`](src/laclaugpt_data_collection/collectors/podcast.py) | `PodcastTranscriptCollector.collect` |
+| arXiv | [`collectors/arxiv.py`](src/laclaugpt_data_collection/collectors/arxiv.py) | `ArxivCollector.collect` |
+| OpenAlex | [`collectors/openalex.py`](src/laclaugpt_data_collection/collectors/openalex.py) | `OpenAlexCollector.collect` |
+| Finnish parliamentary speeches | [`collectors/eduskunta.py`](src/laclaugpt_data_collection/collectors/eduskunta.py) | `collect_speeches` |
+| Finnish/Swedish news | [`collectors/news.py`](src/laclaugpt_data_collection/collectors/news.py) | `collect_news` |
+| News extraction and translation | [`collectors/news_fi_sv.py`](src/laclaugpt_data_collection/collectors/news_fi_sv.py) | `extract_body; build_record_data` |
+| Web pages | [`web_fetch.py`](src/laclaugpt_data_collection/web_fetch.py) | `fetch_html_page; fetch_web_child` |
+| Documents (optional) | [`collectors/documents.py`](src/laclaugpt_data_collection/collectors/documents.py) | `extract_document` |
+| Minet (optional transport) | [`collectors/minet_backend.py`](src/laclaugpt_data_collection/collectors/minet_backend.py) | `fetch_pages` |
+
+### Repository directory guide
+
+| Path | Responsibility |
+| --- | --- |
+| [collectors/](src/laclaugpt_data_collection/collectors/) | Source-specific fetching, parsing and mapping |
+| [collectors/platforms/](src/laclaugpt_data_collection/collectors/platforms/) | Browser response parsers; shared helpers in `common.py` |
+| [browser/](browser/) | Browser extension and capture transport |
+| [extraction/](src/laclaugpt_data_collection/extraction/) | Shared document and HTML extraction |
+| [storage/](src/laclaugpt_data_collection/storage/) | Canonical persistence and storage interfaces |
+| [configs/](configs/) | Public-safe example configuration; never real credentials |
+| [scripts/](scripts/) | Operational checks, launchers, backfills and maintenance |
+| [tests/](tests/) | Synthetic fixtures and regression tests |
+| [docs/](docs/) | Research contracts and operational guidance |
+
+### Follow one record
+
+1. **Discovery and scheduling:** [server_runner.py](src/laclaugpt_data_collection/server_runner.py) selects configured RSS feeds; [ai26_laskin_runner.py](src/laclaugpt_data_collection/ai26_laskin_runner.py) dispatches non-browser jobs. Browser events enter [capture_server.py](src/laclaugpt_data_collection/capture_server.py); [collectors/ingest.py](src/laclaugpt_data_collection/collectors/ingest.py) routes captured responses to their source parser. Optional sources do not become active merely because their adapters exist.
+2. **Fetch and parse:** open the relevant source file above. For example RSS fetches a feed, maps each entry, retains publication time and language evidence, and distinguishes a publisher-provided body from an excerpt. [web_discovery.py](src/laclaugpt_data_collection/web_discovery.py) and [rss_body_enrichment.py](src/laclaugpt_data_collection/rss_body_enrichment.py) support web discovery and article text enrichment.
+3. **Normalize:** [models.py](src/laclaugpt_data_collection/models.py) defines the canonical record and compatibility constructor; [normalize.py](src/laclaugpt_data_collection/normalize.py) maps browser parser output into that record. Do not invent missing publication times or text.
+4. **Identify and persist:** [distributed_capture.py](src/laclaugpt_data_collection/distributed_capture.py) handles distributed ingestion; [storage/mongodb.py](src/laclaugpt_data_collection/storage/mongodb.py) and [storage/remote.py](src/laclaugpt_data_collection/storage/remote.py) implement persistence. The stable canonical source URL identifies the post, not the database ID. [study_discovery.py](src/laclaugpt_data_collection/study_discovery.py) records opt-in independent discovery events without deciding project membership.
+5. **Handoff:** [handoff.py](src/laclaugpt_data_collection/handoff.py) builds analysis-ready routing and revision metadata. Analysis Step 0, not Collection, assesses relevance or membership. Redis coordinates workers; MongoDB persists records. AI26 remains text-only with no Allas/S3 requirement.
+
+The simple source files are the readability target; keep scheduling, retries, distributed storage and compatibility boundaries separate. Historical identifiers and adapters are not new deployment targets.
+
 ## Privacy and public-repo rules
 
 Read [`docs/PRIVACY.md`](docs/PRIVACY.md) before adding any source, configuration or fixture. The repository is intended to remain public-safe at every commit.
