@@ -8,7 +8,7 @@
 
 LaclauGPT releases are archived in Zenodo.
 
-- Software DOI: [https://doi.org/10.5281/zenodo.24714838](https://doi.org/10.5281/zenodo.24714908)
+- Software DOI: https://doi.org/10.5281/zenodo.24714908
 - Citation metadata: [CITATION.cff](CITATION.cff)
 
 Acquire, extract and normalize public digital research material into canonical records with source identity and provenance. Collection does not perform discourse analysis.
