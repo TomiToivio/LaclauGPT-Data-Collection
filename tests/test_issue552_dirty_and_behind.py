@@ -46,6 +46,11 @@ def behind_and_dirty(tmp_path: Path) -> Path:
     git(repo, "commit", "-q", "-m", "upstream work")
     upstream = git(repo, "rev-parse", "HEAD").strip()
     git(repo, "update-ref", "refs/remotes/origin/main", upstream)
+    # a real local origin, so the production path (fetch=True) can be exercised offline
+    bare = tmp_path / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+    git(repo, "remote", "add", "origin", str(bare))
+    git(repo, "push", "-q", "origin", "main")
     git(repo, "reset", "-q", "--hard", base)
 
     # and a dirty path, exactly as the incident had
@@ -85,8 +90,23 @@ def test_dirty_alone_still_names_the_paths(behind_and_dirty: Path):
     git(behind_and_dirty, "reset", "-q", "--hard", "refs/remotes/origin/main")
     (behind_and_dirty / "probe.py").unlink()
 
-    finding = compare_checkout("code", behind_and_dirty, fetch=False)
+    finding = compare_checkout("code", behind_and_dirty, fetch=True)
 
     assert finding.ok is False
     assert "local changes" in finding.detail
     assert "probe.py" in finding.detail
+
+def test_an_untracked_virtualenv_does_not_make_a_checkout_stale(behind_and_dirty: Path):
+    """Issue #277 pins this: a checkout that merely contains its own .venv is not stale.
+
+    The #552 fix must not undo it while making tracked deletions blocking.
+    """
+    git(behind_and_dirty, "reset", "-q", "--hard", "refs/remotes/origin/main")
+    (behind_and_dirty / ".venv" / "bin").mkdir(parents=True)
+    (behind_and_dirty / ".venv" / "bin" / "python").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+
+    finding = compare_checkout("code", behind_and_dirty, fetch=False)
+
+    assert finding.ok is True
+    assert "== origin/main" in finding.detail
+    assert "untracked only" in finding.detail
