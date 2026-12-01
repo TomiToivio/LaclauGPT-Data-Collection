@@ -361,6 +361,18 @@ def _records_for_job(
         return [_stamp(r, row, collection_id=collection_id, worker_id=worker_id) for r in result.records], list(result.warnings)
 
     if kind == "web_source":
+        if row.get("collector") == "eduskunta":
+            from .collectors.eduskunta import collect_speeches
+
+            result = collect_speeches(
+                query=str(row.get("query") or "tekoäly"),
+                limit=per_source_limit,
+                max_pages=int(row.get("max_pages", 100)),
+                already_collected=row.get("_already_collected") or (lambda _: False),
+                pending=row.get("_pending_translations"),
+            )
+            return [_stamp(r, row, collection_id=collection_id, worker_id=worker_id)
+                    for r in result.records], list(result.warnings)
         url = str(row.get("homepage") or row.get("url") or "").strip()
         if not url:
             raise SourceJobError("missing_web_url")
@@ -719,6 +731,11 @@ def run_phase1_laskin(
             dispatch_finish(dispatch, row, outcome, worker_id=worker_id)
             continue
         try:
+            if row.get("collector") == "eduskunta":
+                row = {**row, "_already_collected": lambda record: sink.records.eduskunta_revision_collected(
+                    record, collection_id=routed),
+                       "_pending_translations": sink.records.pending_eduskunta_translations(
+                           collection_id=routed, limit=max(1, per_source_limit // 2))}
             records, source_warnings = _records_for_job(
                 row,
                 collection_id=routed,
