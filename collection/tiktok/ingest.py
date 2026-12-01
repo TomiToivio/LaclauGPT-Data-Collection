@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""Ingest one captured TikTok payload into the frozen schema and archive its media (#581).
+
+This is the entry point the capture side calls per page/API response, and the one an operator can run
+by hand against a saved payload file:
+
+    python -m collection.tiktok.ingest --capture page.html --surface https://www.tiktok.com/@distilled_ai
+
+It writes records, starts the download immediately, and records the verified Allas reference. It
+never claims a media archive it did not verify: a failed download leaves ``source_downloaded=false``
+with the reason in ``source_json.media``.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from . import database, download, scraper
+from .config import Settings, load
+from .schema import utc_now
+
+
+def open_database(settings: Settings, *, uri: str | None = None) -> Any:
+    """A client for the configured database. Credentials come from the environment only."""
+    from pymongo import MongoClient
+
+    resolved = uri or os.environ.get("LACLAUGPT_MONGODB_URI", "")
+    if not resolved:
+        raise SystemExit(
+            "LACLAUGPT_MONGODB_URI is not set; it belongs in the ignored environment file"
+        )
+    client = MongoClient(resolved, serverSelectionTimeoutMS=5000)
+    collection = client[settings.database][settings.collection]
+    database.ensure_indexes(collection)
+    return collection
+
+
+def ingest(
+    payload: Any,
+    *,
+    settings: Settings,
+    collection: Any,
+    surface: str,
+    fetcher: download.Fetcher | None = None,
+    uploader: download.Uploader | None = None,
+) -> dict[str, Any]:
+    """Parse, upsert, and immediately archive. Returns a summary, including every failure."""
+    records = scraper.records_from_capture(
+        payload,
+        surface_url=surface,
+        project=settings.project,
+        reason=settings.reason,
+        captured_at=datetime.now(tz=UTC).isoformat(),
+        limit=settings.max_videos,
+    )
+    inserted = updated = archived = failed = 0
+    reasons: dict[str, str] = {}
+    fetcher = fetcher or download.HttpFetcher()
+    uploader = uploader or download.AllasUploader()
+
+    for record in records:
+        action = database.upsert(collection, record)
+        inserted += action == "inserted"
+        updated += action == "updated"
+
+        stored = collection.find_one(
+            {"source_url": record["source_url"]},
+            {"source_downloaded": 1, "source_allas": 1, "source_file": 1},
+        )
+        if not stored or not stored.get("source_file") or stored.get("source_downloaded"):
+            continue
+
+        result = download.download_and_archive(
+            source_url=record["source_url"],
+            source_id=record["source_id"],
+            source_type=record["source_type"],
+            media_url=stored["source_file"],
+            fetcher=fetcher,
+            uploader=uploader,
+            staging_dir=settings.staging_dir,
+        )
+        if result.error:
+            failed += 1
+            reasons[record["source_url"]] = result.error
+            collection.update_one(
+                {"source_url": record["source_url"]},
+                {
+                    "$set": {
+                        "source_update": utc_now(),
+                        "source_json.media.last_error": result.error,
+                        "source_json.media.attempted_at": utc_now(),
+                    }
+                },
+            )
+            continue
+
+        database.mark_downloaded(
+            collection, record["source_url"], allas_uri=result.allas_uri, now=utc_now()
+        )
+        archived += 1
+
+    return {
+        "parsed": len(records),
+        "inserted": inserted,
+        "updated": updated,
+        "archived": archived,
+        "failed": failed,
+        "errors": reasons,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--capture", required=True, type=Path, help="saved HTML or JSON payload")
+    parser.add_argument("--surface", required=True, help="the URL the payload was captured from")
+    parser.add_argument("--config", type=Path, default=None)
+    parser.add_argument("--no-upload", action="store_true", help="parse and store, archive nothing")
+    args = parser.parse_args(argv)
+
+    settings = load(args.config) if args.config else load()
+    payload = args.capture.read_text(encoding="utf-8", errors="replace")
+    if payload.lstrip().startswith(("{", "[")):
+        payload = json.loads(payload)
+
+    collection = open_database(settings)
+    result = ingest(
+        payload,
+        settings=settings,
+        collection=collection,
+        surface=args.surface,
+        uploader=None if not args.no_upload else _RefusingUploader(),
+    )
+    print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0 if not result["failed"] else 1
+
+
+class _RefusingUploader:
+    """Used by ``--no-upload``: proves nothing was archived rather than silently skipping."""
+
+    def put(self, key: str, payload: bytes, *, content_type: str = "video/mp4") -> str:
+        raise download.UploadError("upload disabled by --no-upload")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

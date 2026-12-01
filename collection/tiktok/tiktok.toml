@@ -1,0 +1,26 @@
+# TikTok collector v2 — the one file a researcher edits (#581).
+#
+# Secrets live in the ignored environment file (LACLAUGPT_MONGODB_URI, LACLAUGPT_S3_*), never here.
+
+[collection]
+enabled = true
+dataset = "ai26_tiktok_test"
+project = "AI26"
+reason = "AI26 multimodal pilot: public TikTok content on AI and work"
+max_videos = 50          # the pilot is bounded on purpose; 30–50 per the issue
+
+[tiktok]
+accounts = ["distilled_ai", "mauton1", "aiagentti"]
+searches = ["tekoäly"]
+hashtags = ["tekoäly"]
+
+[media]
+download = true
+upload_to_allas = true
+parallel_downloads = 3
+staging_dir = "data/tiktok-staging"
+
+[database]
+name = "laclaugpt"
+collection = "laclaugpt_data_collection"
+analysis_name = "laclaugpt_data_analysis"
