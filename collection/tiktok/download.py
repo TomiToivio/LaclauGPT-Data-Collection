@@ -127,13 +127,18 @@ class AllasUploader:
             ContentType=content_type,
             Metadata={"sha256": digest},
         )
-        head = self._client.head_object(Bucket=self.bucket, Key=key)
-        stored_digest = (head.get("Metadata") or {}).get("sha256")
-        if stored_digest != digest or int(head.get("ContentLength", -1)) != len(payload):
-            raise UploadError(
-                f"stored object does not match what was sent (sha256 {stored_digest!r}, "
-                f"{head.get('ContentLength')} bytes vs {len(payload)})"
-            )
+        response = self._client.get_object(Bucket=self.bucket, Key=key)
+        body = response["Body"]
+        checksum = hashlib.sha256()
+        size = 0
+        try:
+            for chunk in iter(lambda: body.read(1024 * 1024), b""):
+                checksum.update(chunk)
+                size += len(chunk)
+        finally:
+            body.close()
+        if checksum.hexdigest() != digest or size != len(payload):
+            raise UploadError("stored object bytes do not match the uploaded video")
         return f"s3://{self.bucket}/{key}"
 
 

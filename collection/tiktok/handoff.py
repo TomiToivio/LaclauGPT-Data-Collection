@@ -15,7 +15,7 @@ from __future__ import annotations
 from typing import Any
 
 from . import database
-from .schema import utc_now
+from .schema import utc_now, validate
 
 
 def copy_to_analysis(collection: Any, analysis: Any, *, limit: int = 50) -> dict[str, int]:
@@ -25,12 +25,17 @@ def copy_to_analysis(collection: Any, analysis: Any, *, limit: int = 50) -> dict
     for record in database.pending_handoff(collection, limit=limit):
         # `_id` is Mongo's identity for *this* collection. Carrying it across would either collide with
         # a different document's id or try to change an immutable field; the analysis side gets its own.
-        payload = {key: value for key, value in record.items() if key != "_id"}
-        analysis.update_one(
+        payload = validate({key: value for key, value in record.items() if key != "_id"})
+        # The original signed download URL is operational data, not analysis input.
+        if payload["source_file"] is not None:
+            payload["source_file"] = payload["source_allas"]
+        result = analysis.update_one(
             {"source_url": payload["source_url"]},
-            {"$set": {**payload, "source_update": utc_now()}},
+            {"$setOnInsert": payload},
             upsert=True,
         )
+        if not result.acknowledged:
+            continue
         # Acknowledged by the server, so the flag is now a fact rather than an intention.
         database.mark_processing(collection, record["source_url"], now=utc_now())
         copied += 1
