@@ -44,6 +44,9 @@ phase1-non-browser = [
   "atproto>=0.0.55,<1",
 ]
 x-apify = ["apify-client>=1.8,<3"]
+# #553: English translation of Finnish/Swedish news. Optional by design: without it the collector keeps
+# the original text and records translation_status=backend_unavailable.
+news-translation = ["deep-translator>=1.11,<2"]
 interop = ["pyarrow>=17,<26"]
 web-mining = [
   "beautifulsoup4>=4.12,<5",

@@ -197,7 +197,11 @@ Then schedule it:
 ```cron
 10 * * * * /bin/bash <repo>/scripts/run_ai26_laskin_collect.sh >> <repo>/data/logs/ai26-laskin-collect.log 2>&1
 30 * * * * /bin/bash <repo>/scripts/run_ai26_laskin_media.sh   >> <repo>/data/logs/ai26-laskin-media.log   2>&1
+50 */2 * * * /bin/bash <repo>/scripts/run_ai26_news_collect.sh >> <repo>/data/logs/ai26-news-fi-sv.log 2>&1
 ```
+
+The news poll runs every two hours at `:50` (#553) — its own lock, so a publisher redesign cannot stop
+the hourly collection; see `docs/AI26_NEWS_FI_SV.md`.
 
 ### Cross-machine media discovery
 
