@@ -16,6 +16,7 @@ modules agree with this file, so the drift is a red test rather than a quiet cor
 names them. The standalone collector's historical names are kept as aliases in `ALIASES` — renaming a
 key that appears in logs and run reports would break older evidence for no gain.
 """
+
 from __future__ import annotations
 
 NEWS_SOURCES: dict[str, dict[str, object]] = {
