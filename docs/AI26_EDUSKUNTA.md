@@ -47,3 +47,7 @@ full minutes and membership endpoints, official permalink and live translation.
 Verify a small smoke sample on Laskin before an initial sweep, and report
 counts, pending translation, latest dates and downstream metadata/graph
 compatibility. No production deployment has been attempted.
+
+PR #564 also reports a public API smoke on 2026-12-01: HTTP 200, total 926,
+with one result at offset 0 (page size 1) and 20 at offset 20. This is
+reported evidence, not a complete scan or independent deployment validation.

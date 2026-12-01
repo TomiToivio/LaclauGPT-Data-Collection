@@ -36,7 +36,7 @@ def speech_record(item: dict[str, Any], query: str) -> NormalizedRecord:
         raise ValueError("not a speech")
     identity = str(speech.get("id") or "").strip()
     body = speech.get("puheenvuoro")
-    if not identity or not isinstance(body, str) or not body.strip():
+    if not identity.startswith("PUH ") or not isinstance(body, str) or not body.strip():
         raise ValueError("missing speech identity or text")
     outer_id = item.get("id")
     if outer_id and str(outer_id) != identity:
@@ -87,7 +87,9 @@ def speech_record(item: dict[str, Any], query: str) -> NormalizedRecord:
         "session": speech.get("valtiopaiva"), "session_year": speech.get("valtiopaivavuosi"),
         "plenary_number": speech.get("taysistuntonumero"), "matter": matter,
         "agenda": speech.get("poytakirjanasiankohta"), "document_references": speech.get("asiakirjaviitteet"),
-        "chair_utterance": speech.get("puheenjohtajanRepliikki"),
+        "chair_utterance": speech.get("puheenjohtajanRepliikki") or item.get("puheenjohtajanRepliikki"),
+        "explicit_reply_target": None,
+        "keyword_selected": True,
         "official_permalink": None, "api_url": ENDPOINT, "query": query,
         "content_revision": revision, "text_completeness": "full_text",
         "translation_status": "pending", "debate_context_status": "keyword_matches_only",
@@ -117,7 +119,10 @@ def scan_speeches(
     fetch: Callable[[dict[str, Any]], dict[str, Any]], *, query: str = "tekoäly",
     max_pages: int = 100, page_size: int = 20,
 ) -> CollectionResult:
+    if not query.strip() or not 1 <= page_size <= 20 or not 1 <= max_pages <= 500:
+        raise ValueError("invalid bounded speech search")
     result = CollectionResult()
+    previous_total = None
     seen: set[str] = set()
     offset = 0
     for _ in range(max_pages):
@@ -136,7 +141,12 @@ def scan_speeches(
             raise ValueError("inconsistent pagination metadata")
         result.bodies_seen += 1
         result.raw_items_seen += actual
+        if previous_total is not None and total != previous_total:
+            result.warnings.append("eduskunta changing search total; possible incomplete scan")
+        previous_total = total
         if not items:
+            if isinstance(total, int) and offset < total:
+                result.warnings.append("eduskunta empty page before reported total")
             break
         new = 0
         for item in items:
@@ -158,6 +168,8 @@ def scan_speeches(
         time.sleep(0.1)
     else:
         result.warnings.append("eduskunta page cap reached; scan may be incomplete")
+    if isinstance(previous_total, int) and len(seen) != previous_total:
+        result.warnings.append(f"eduskunta unique={len(seen)} reported={previous_total}; coverage not exhaustive")
     return result
 
 
@@ -207,6 +219,11 @@ def collect_speeches(*, query: str, limit: int, max_pages: int = 100,
             record.intermediate.translations.append({"language": "en", "source_language": "fi",
                                                      "backend": "google/deep-translator"})
             record.source.raw_metadata["translation_status"] = "complete"
+            record.provenance.append(CollectionProvenance(
+                stage="translation", module="eduskunta", method="google/deep-translator",
+                metadata={"source_language": "fi", "target_language": "en",
+                          "model_version": "not_reported"},
+            ))
         except Exception:
             result.warnings.append("eduskunta translation pending")
     return result

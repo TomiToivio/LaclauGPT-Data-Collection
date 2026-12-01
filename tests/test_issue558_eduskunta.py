@@ -90,3 +90,30 @@ def test_current_handoff():
     record = speech_record(source, "tekoäly")
     record.content.translated_text = "Madam Speaker! Artificial intelligence."
     assert build_handoff(record.model_dump(), project_id="ai26")["status"] == "ready"
+
+
+def test_incomplete_empty_page_and_changing_total(monkeypatch):
+    monkeypatch.setattr("laclaugpt_data_collection.collectors.eduskunta.time.sleep", lambda _: None)
+
+    def fetch(payload):
+        offset = payload["startFromIndex"]
+        return {"searchMetadata": {"actualResultCount": int(offset == 0),
+                                   "totalResultCount": 3 if offset == 0 else 4,
+                                   "startFromIndex": offset},
+                "results": [item()] if offset == 0 else []}
+
+    result = scan_speeches(fetch, page_size=1)
+    assert len(result.records) == 1
+    assert any("changing search total" in warning for warning in result.warnings)
+    assert any("empty page" in warning for warning in result.warnings)
+
+
+def test_outer_chair_and_identity_guard():
+    source = item()
+    del source["puheenvuoro"]["puheenjohtajanRepliikki"]
+    source["puheenjohtajanRepliikki"] = {"text": "Next speaker"}
+    record = speech_record(source, "tekoäly")
+    assert record.source.raw_metadata["chair_utterance"] == {"text": "Next speaker"}
+    assert record.source.raw_metadata["explicit_reply_target"] is None
+    with pytest.raises(ValueError):
+        speech_record(item("not-a-speech"), "tekoäly")
