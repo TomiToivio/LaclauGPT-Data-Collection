@@ -1,4 +1,5 @@
 """Text-only mainstream news RSS adapters (#553)."""
+
 from __future__ import annotations
 
 import hashlib
@@ -64,7 +65,9 @@ def extract_article(html: str, selector: str) -> str:
     body = soup.select_one(selector)
     if body is None:
         return ""
-    for node in body.select("script, style, nav, aside, footer, iframe, video, audio, img, picture, figure, button, .advertisement, .related-articles"):
+    for node in body.select(
+        "script, style, nav, aside, footer, iframe, video, audio, img, picture, figure, button, .advertisement, .related-articles"
+    ):
         node.decompose()
     return str(markdownify(str(body), heading_style="ATX")).strip()
 
@@ -102,14 +105,51 @@ def translate(text: str, language: str) -> str:
         "import _translate_chunks; print(json.dumps(_translate_chunks(*json.load(sys.stdin))))"
     )
     result = subprocess.run(
-        [sys.executable, "-c", code], input=json.dumps([text, language]),
-        capture_output=True, text=True, timeout=90, check=True,
+        [sys.executable, "-c", code],
+        input=json.dumps([text, language]),
+        capture_output=True,
+        text=True,
+        timeout=90,
+        check=True,
     )
     return str(json.loads(result.stdout))
 
 
-def collect_news(feed_url: str, profile: str, *, limit: int, seen: set[str], already_collected: Callable[[str], bool] = lambda _: False,
-                 claim_url: Callable[[str], bool] = lambda _: True) -> CollectionResult:
+def _fetch_article(
+    url: str,
+    selector: str,
+    *,
+    allowed: Callable[[str], bool],
+) -> tuple[str, str, str] | None:
+    """Fetch one news article, trying HTTP before the browser.
+
+    Returns ``(canonical_url, markdown, transport)`` or ``None``. Keeping the
+    fallback here makes the collection loop about selection and record building,
+    while this function owns the one policy that matters: a page is accepted
+    only when its final URL is still on the publisher's domain.
+    """
+    for mode in ("http", "browser"):
+        fetched = fetch_html_page(
+            url,
+            fetch_profile=mode,
+            browser_fetch=partial(firefox_fetch, text_only=True),
+        )
+        if fetched and allowed(fetched[0]):
+            body = extract_article(fetched[1], selector)
+            if body:
+                return canonicalize_source_url(fetched[0]), body, mode
+    return None
+
+
+def collect_news(
+    feed_url: str,
+    profile: str,
+    *,
+    limit: int,
+    seen: set[str],
+    already_collected: Callable[[str], bool] = lambda _: False,
+    claim_url: Callable[[str], bool] = lambda _: True,
+) -> CollectionResult:
     import feedparser
 
     language, _, selector, _, domain = PROFILES[profile]
@@ -134,32 +174,29 @@ def collect_news(feed_url: str, profile: str, *, limit: int, seen: set[str], alr
         if not claim_url(url):
             continue
         try:
-            body = ""
-            transport = "http"
-            for mode in ("http", "browser"):
-                fetched = fetch_html_page(url, fetch_profile=mode,
-                                          browser_fetch=partial(firefox_fetch, text_only=True))
-                if fetched and allowed(fetched[0]):
-                    body = extract_article(fetched[1], selector)
-                    if body:
-                        url = canonicalize_source_url(fetched[0])
-                        transport = mode
-                        break
-            if not body:
+            fetched_article = _fetch_article(url, selector, allowed=allowed)
+            if fetched_article is None:
                 result.warnings.append(f"{profile}: article retrieval failed: {url}")
                 continue
+            url, body, transport = fetched_article
             if url in seen or already_collected(url):
                 continue
             title = clean(str(entry.get("title", "")))
             record = NormalizedRecord(
                 document_id=hashlib.sha256(url.encode()).hexdigest(),
-                platform="rss", source_url=url, text=body,
-                author=str(entry.get("author", "")), language=language,
+                platform="rss",
+                source_url=url,
+                text=body,
+                author=str(entry.get("author", "")),
+                language=language,
                 timestamp=str(entry.get("published") or entry.get("updated") or ""),
                 collected_at=datetime.now(UTC).isoformat(),
-                raw_payload=dict(entry), raw_content_type="application/feed+json",
+                raw_payload=dict(entry),
+                raw_content_type="application/feed+json",
                 collection_provenance=CollectionProvenance(
-                    module="mainstream-news-rss", visited_url=feed_url, api_url=url,
+                    module="mainstream-news-rss",
+                    visited_url=feed_url,
+                    api_url=url,
                     transformations=["rss-filter", "article-markdown"],
                     metadata={"text_completeness": "full_text", "transport": transport},
                 ),
@@ -170,10 +207,14 @@ def collect_news(feed_url: str, profile: str, *, limit: int, seen: set[str], alr
                 english = translate(body, language)
                 english_title = translate(title, language) if title else ""
                 record.content.translated_text = english
-                record.intermediate.translations.append({
-                    "language": "en", "source_language": language,
-                    "title": english_title, "backend": "google/deep-translator",
-                })
+                record.intermediate.translations.append(
+                    {
+                        "language": "en",
+                        "source_language": language,
+                        "title": english_title,
+                        "backend": "google/deep-translator",
+                    }
+                )
                 record.source.raw_metadata["translation_status"] = "complete"
             except Exception:
                 record.source.raw_metadata["translation_status"] = "retry"
