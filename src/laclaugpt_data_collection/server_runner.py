@@ -250,16 +250,25 @@ def collect_rss_records(
     polled = 0
     polled_names: list[str] = []
     stopped_early = False
+    seen_urls: set[str] = set()
     for feed in feeds:
         feed_url = str(feed["feed_url"])
         polled += 1
         polled_names.append(str(feed.get("name") or feed_url))
-        result = RSSCollector(
-            [feed_url],
-            max_items_per_feed=per_feed_limit,
-            source_name=str(feed.get("name") or ""),
-            **({"safe_agent_feed": True} if feed.get("agent_registered") else {}),
-        ).collect()
+        if str(feed.get("profile") or "") == "finnish_news":
+            from .collectors.finnish_news import FinnishNewsCollector, FinnishNewsFeed
+
+            result = FinnishNewsCollector(
+                FinnishNewsFeed.from_row({**feed, "max_items": per_feed_limit}),
+                seen_urls=seen_urls,
+            ).collect()
+        else:
+            result = RSSCollector(
+                [feed_url],
+                max_items_per_feed=per_feed_limit,
+                source_name=str(feed.get("name") or ""),
+                **({"safe_agent_feed": True} if feed.get("agent_registered") else {}),
+            ).collect()
         warnings.extend(result.warnings)
         for record in result.records:
             stamped = _stamp_source_metadata(
@@ -298,6 +307,7 @@ def select_feed_window(
     *,
     max_feeds: int,
     rotation: int = 0,
+    tick_hour: int | None = None,
 ) -> list[dict[str, Any]]:
     """Pick a bounded feed window without permanently starving the manifest tail.
 
@@ -308,15 +318,29 @@ def select_feed_window(
     manifest entry is eventually polled, while high-priority feeds stay at the
     front of each cycle. ``sorted`` is stable, so equal priorities keep their
     manifest order.
+
+    ``poll_interval_hours`` is honoured when ``tick_hour`` is supplied: a row
+    declaring two hours is absent on odd hourly ticks. The ordinary hourly
+    stage passes the hour; direct callers/tests that omit it keep the old
+    every-tick behaviour.
     """
+    if tick_hour is not None:
+        due = []
+        for feed in feeds:
+            try:
+                interval = max(1, int(feed.get("poll_interval_hours") or 1))
+            except (TypeError, ValueError):
+                interval = 1
+            if tick_hour % interval == 0:
+                due.append(feed)
+        feeds = due
     if max_feeds < 1:
         raise ValueError("max_feeds must be at least 1")
     if not feeds:
         return []
     ordered = sorted(feeds, key=_priority_rank)
     shift = rotation % len(ordered)
-    rotated = ordered[shift:] + ordered[:shift]
-    return rotated[:max_feeds]
+    return (ordered[shift:] + ordered[:shift])[:max_feeds]
 
 
 def run_distributed_rss(
@@ -343,6 +367,7 @@ def run_distributed_rss(
         load_feed_manifest(source_manifest),
         max_feeds=max_feeds,
         rotation=rotation,
+        tick_hour=int(time.time() // 3600),
     )
     records, warnings = collect_rss_records(
         feeds,
@@ -437,6 +462,7 @@ def run_phase1_rss(
         manifest_feeds,
         max_feeds=max_feeds,
         rotation=rotation,
+        tick_hour=int(time.time() // 3600),
     )
     # #293: fetch only what this cycle can store. `limit` is the store budget, and
     # records the study floor will drop do not consume it, so the fetch stops at

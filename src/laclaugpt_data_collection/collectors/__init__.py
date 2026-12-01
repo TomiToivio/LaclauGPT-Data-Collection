@@ -4,6 +4,7 @@ from typing import Any
 from .arxiv import ArxivCollector
 from .base import CollectionResult, Collector
 from .bluesky import BlueskyCollector
+from .finnish_news import FinnishNewsCollector
 from .mastodon import MastodonCollector
 from .rss import RSSCollector
 from .spool import DirectorySpool
@@ -31,6 +32,7 @@ __all__ = [
     "CollectionResult",
     "Collector",
     "DirectorySpool",
+    "FinnishNewsCollector",
     "MastodonCollector",
     "RSSCollector",
     "TelegramCollector",

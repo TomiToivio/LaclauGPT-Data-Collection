@@ -20,6 +20,107 @@
 # from a detected one.
 
 # ---------------------------------------------------------------------------
+# Finnish / Swedish mainstream AI news (#553)
+# ---------------------------------------------------------------------------
+#
+# These five rows use the dedicated `finnish_news` profile: language-specific
+# keyword/category filtering, full article fetch, Markdown extraction and an
+# English translation in the same canonical record. They are text-only and do
+# not download media. `poll_interval_hours = 2` keeps them on the two-hour
+# cadence while the ordinary hourly stage continues to rotate the rest.
+
+[[feed]]
+name = "yle_uutiset_ai"
+feed_url = "https://yle.fi/rss/uutiset/tuoreimmat"
+homepage = "https://yle.fi/uutiset"
+arena = "parliamentary"
+source_family = "Finnish mainstream news / public AI debate"
+sampling_rationale = "Finnish-language public broadcaster coverage; AI term may appear in the title, description or a category. The category branch is why this profile differs from the generic RSS collector."
+priority = "P1"
+profile = "finnish_news"
+language = "fi"
+keyword = "tekoäly"
+match_categories = true
+body_selector = "article"
+translation_target = "en"
+fetch_profile = "http"
+poll_interval_hours = 2
+browser_fallback = true
+
+[[feed]]
+name = "svenska_yle_ai"
+feed_url = "https://svenska.yle.fi/rss/senaste-nytt"
+homepage = "https://svenska.yle.fi"
+arena = "parliamentary"
+source_family = "Swedish-language Finnish public broadcaster / public AI debate"
+sampling_rationale = "Finland-Swedish public-service coverage; matches the Swedish AI term in title, description or category."
+priority = "P1"
+profile = "finnish_news"
+language = "sv"
+keyword = "artificiell intelligens"
+match_categories = true
+body_selector = "article"
+translation_target = "en"
+fetch_profile = "http"
+poll_interval_hours = 2
+browser_fallback = true
+
+[[feed]]
+name = "hs_ai"
+feed_url = "https://www.hs.fi/rss/tuoreimmat.xml"
+homepage = "https://www.hs.fi"
+arena = "parliamentary"
+source_family = "Finnish national newspaper / public AI debate"
+sampling_rationale = "Finnish national daily; title/description-only matching and unconditional exclusion of `Tilaajille` (subscriber-only) items before article fetch."
+priority = "P1"
+profile = "finnish_news"
+language = "fi"
+keyword = "tekoäly"
+match_categories = false
+paywall_category = "Tilaajille"
+body_selector = "article"
+translation_target = "en"
+fetch_profile = "http"
+poll_interval_hours = 2
+browser_fallback = true
+
+[[feed]]
+name = "iltalehti_ai"
+feed_url = "https://www.iltalehti.fi/rss/rss.xml"
+homepage = "https://www.iltalehti.fi"
+arena = "parliamentary"
+source_family = "Finnish tabloid / public AI debate"
+sampling_rationale = "Finnish tabloid coverage; Finnish AI term in title or description only, full article body from div.article-body."
+priority = "P1"
+profile = "finnish_news"
+language = "fi"
+keyword = "tekoäly"
+match_categories = false
+body_selector = "div.article-body"
+translation_target = "en"
+fetch_profile = "http"
+poll_interval_hours = 2
+browser_fallback = true
+
+[[feed]]
+name = "ilta_sanomat_ai"
+feed_url = "https://www.is.fi/rss/tuoreimmat.xml"
+homepage = "https://www.is.fi"
+arena = "parliamentary"
+source_family = "Finnish tabloid / public AI debate"
+sampling_rationale = "Finnish tabloid coverage; Finnish AI term in title or description only, full article body from section.article-body."
+priority = "P1"
+profile = "finnish_news"
+language = "fi"
+keyword = "tekoäly"
+match_categories = false
+body_selector = "section.article-body"
+translation_target = "en"
+fetch_profile = "http"
+poll_interval_hours = 2
+browser_fallback = true
+
+# ---------------------------------------------------------------------------
 # RSS / Atom backbone
 # ---------------------------------------------------------------------------
 
