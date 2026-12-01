@@ -39,12 +39,12 @@ Preserve multimodal interfaces and historical code for future work, but make
 media downloads opt-in only after a separately documented policy decision.
 **Issue #491 (2026-11-30): AI26 requires no Allas/S3 at all.** Preserve text, raw JSON and provenance in MongoDB. Disable raw-object uploads/replay and media processing until explicit reauthorization. Historical Allas objects and references must not be deleted. Validate on deployed machines before declaring integration solved.
 
-## AI26 active pipeline scope
+## Generic collection scope and active deployment
 
-**This repository's `main` branch contains the continuous AI26 implementation.**
+**One generic Collection pipeline supports independent discovery across versioned research studies. AI26 is the only active deployment.**
 
-- AI26 is the only active/default study in this repository. New code, configuration, tests, examples, documentation, commands and agent work MUST assume AI26 unless Tomi explicitly says otherwise.
-- EP24, Hungary26 and Brazil26 are out of scope here. They will live in separate project repositories. Do not add new EP24/Hungary26/Brazil26 pipelines, codebooks, launchers, dashboards, adapters, deployment documentation or project-specific defaults here.
+- AI26 remains the active/default study. Generic multi-study discovery development is authorized under #571; FI27 is planned and disabled. A source may be discovered independently by several studies. Discovery is not membership; Analysis Step 0 assesses each study separately. No live expansion or namespace migration.
+- EP24 remains a restricted historical case; Hungary26 and Brazil26 historical compatibility stays separate. Do not activate those studies or add study-specific pipeline forks.
 - Historical compatibility code may remain temporarily when removing it would create unnecessary risk, but agents must treat it as dormant legacy. Do not extend, polish, modernize or use it as an architectural target.
 - The human-readable publication/researcher-facing versions belong in the legacy EP24 repositories or other project-specific repositories. These three AI26 repositories do **not** need to optimize for human readability right now.
 - Prefer machine-readable canonical records, provenance, evidence, reproducible current-pipeline processing and operational correctness over prose reports, human-readable summaries, researcher workbenches, exhibition views or legacy dashboards.
@@ -134,7 +134,7 @@ Agent-triggered runs must identify their caller in provenance/execution metadata
 
 Agent-assisted work in this repository falls into three roles. The same canonical API, record contract and privacy boundary apply to all of them; only the output differs.
 
-- **Data collection agent.** Runs the canonical collectors against public sources and submits canonical records. Recognises relevance, filters obvious non-relevance, preserves ambiguous material for later human assessment, records source identity and collection provenance, and leaves interpretation to Analysis.
+- **Data collection agent.** Runs the canonical collectors against public sources and submits canonical records. Records discovery and sampling provenance and preserves ambiguous material for independent Analysis Step 0 assessment; never assigns study membership or ideology from source identity.
 - **Digital ethnographer.** Independently searches for relevant public material, observes how communities and discourse change over time, and writes separate research notes. Notes are researcher interpretation, not participant speech, and must be stored as a distinct source type rather than merged into collected records.
 - **Research assistant.** Answers questions about the project, the collected data and the methodology; inspects and summarises collection state; runs bounded read-only queries and scripts; and reports trends, gaps or blockers.
 
