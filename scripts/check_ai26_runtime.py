@@ -182,6 +182,7 @@ def compare_checkout(name: str, checkout: Path, *, fetch: bool) -> Finding:
     """
     if not (checkout / ".git").exists():
         return Finding(name, False, f"not a Git checkout: {checkout}")
+    dirty_paths: list[str] = []
     if fetch:
         try:
             for args in (["fetch", "--quiet", "origin", "+refs/heads/main:refs/remotes/origin/main"],
@@ -190,8 +191,12 @@ def compare_checkout(name: str, checkout: Path, *, fetch: bool) -> Finding:
                                         text=True, check=True, timeout=30)
                 if args[0] == "symbolic-ref" and result.stdout.strip() != "main":
                     return Finding(name, False, "production checkout must be on main")
-                if args[0] == "status" and result.stdout.strip():
-                    return Finding(name, False, "production checkout contains local changes")
+                if args[0] == "status":
+                    # #552: a dirty tree used to return here, which hid a 20-commit deployment lag
+                    # behind one "local changes" line. Report both conditions in one finding, so an
+                    # operator fixing the tree does not discover the lag only on the next cycle.
+                    # Untracked paths are tolerated here for the same reason as below (#277).
+                    dirty_paths = [line.strip() for line in result.stdout.splitlines() if line.strip()]
         except (OSError, subprocess.SubprocessError):
             return Finding(name, False, "cannot verify clean checkout against freshly fetched origin/main")
     head = git("rev-parse", "--short", "HEAD", cwd=checkout)
@@ -202,8 +207,21 @@ def compare_checkout(name: str, checkout: Path, *, fetch: bool) -> Finding:
     if len(counts.split()) != 2 or not all(n.isdigit() for n in counts.split()):
         return Finding(name, False, "cannot verify revision counts")
     ahead, behind = counts.split()
-    dirty = len(git("status", "--porcelain", cwd=checkout).splitlines())
-    suffix = f", {dirty} uncommitted path(s)" if dirty else ""
+    if not dirty_paths:
+        dirty_paths = [line.strip() for line in git("status", "--porcelain", cwd=checkout).splitlines()
+                       if line.strip()]
+    # #277: untracked paths (a checkout's own .venv, logs, caches) are visible but not blocking;
+    # #552: a *tracked* modification is blocking when the caller asked for a truthful comparison
+    # against a fetched origin, because then the code that would run is not the reviewed code.
+    tracked_changes = [entry for entry in dirty_paths if not entry.startswith("??")]
+    untracked = len(dirty_paths) - len(tracked_changes)
+    suffix = ""
+    if dirty_paths:
+        preview = ", ".join(dirty_paths[:3])
+        more = f" (+{len(dirty_paths) - 3} more)" if len(dirty_paths) > 3 else ""
+        suffix = f", {len(dirty_paths)} uncommitted path(s): {preview}{more}"
+        if untracked and not tracked_changes:
+            suffix += " (untracked only)"
     if ahead.strip() not in ("", "0"):
         return Finding(
             name,
@@ -211,6 +229,15 @@ def compare_checkout(name: str, checkout: Path, *, fetch: bool) -> Finding:
             f"{ahead.strip()} commit(s) ahead of origin/main (HEAD {head}, origin/main {upstream})"
             f" - not the reviewed revision{suffix}",
         )
+    if behind.strip() not in ("", "0") and tracked_changes:
+        return Finding(
+            name,
+            False,
+            f"{behind.strip()} commit(s) behind origin/main (HEAD {head}, origin/main {upstream})"
+            f" and dirty{suffix}",
+        )
+    if tracked_changes and fetch:
+        return Finding(name, False, f"production checkout contains local changes{suffix}")
     if behind.strip() in ("", "0"):
         return Finding(name, True, f"{head} == origin/main {upstream}{suffix}")
     return Finding(

@@ -253,3 +253,51 @@ An editable install means `git pull` alone updates the code; the `pip install` r
 11. A deliberately overlapping wrapper invocation exits via `flock`.
 12. Logs contain status information without credentials/tokens.
 13. No Firefox/browser/X collector is enabled on this host.
+
+## 10. Is the stage actually alive? (#552)
+
+The wrapper fails closed, which is correct: when the runtime guard sees an unverified checkout it refuses to
+collect. What it cannot do is tell anyone. On 2026-11-30 18:10 → 2026-12-01 06:01 the stage failed closed on
+**twelve consecutive hourly cycles** and the only reason it was noticed was a human reading the log.
+
+Two conditions are now checked, because either alone means a dead stage:
+
+```bash
+.venv/bin/python scripts/audit_ai26_collection_health.py          # human-readable
+.venv/bin/python scripts/audit_ai26_collection_health.py --json   # for a timer or the daily health reader
+```
+
+| condition | what it catches | default |
+| --- | --- | --- |
+| newest **successful** end marker older than the threshold | the stage stopped being scheduled at all — silence, with no failures to count | 2.5 h |
+| **consecutive failed cycles** at or above the threshold | cron is firing and the stage keeps refusing | 2 |
+
+Exit `0` healthy, `2` alert; the JSON carries `last_success_at`, `age_hours`, `consecutive_failures` and the
+reasons. Override with `--max-age-hours`, `--max-consecutive-failures`, `--log`, or `--now` (which replays a
+past log — the incident window reproduces as *12 consecutive failures, last success 12.32 h old*).
+
+**Wiring.** Add one line to the same crontab that runs collection, so a dead stage becomes a cron failure
+(mail or whatever the host routes) rather than a quiet log:
+
+```
+20 * * * * cd <absolute-repo-path> && .venv/bin/python scripts/audit_ai26_collection_health.py --json >/dev/null || echo "AI26 COLLECTION ALERT" >&2
+```
+
+The daily health reader should consume the `--json` form; an alert here is a reason to look at
+`data/logs/ai26-laskin-collect.log`, where the failing cycle's own verdict is three lines above its end
+marker.
+
+### The two blocking conditions are now distinguishable
+
+The runtime guard used to report a dirty checkout *instead of* a deployment lag: it returned at the first
+condition, so the incident's output said only `production checkout contains local changes` and never mentioned
+that `HEAD` was 20 commits behind `origin/main`. Fixing the tree would have unblocked nothing.
+
+`compare_checkout()` now reports both in one finding and names the offending paths:
+
+```
+20 commit(s) behind origin/main (HEAD 821aec5, origin/main 965af17) and dirty, 1 uncommitted path(s): D .probe508.py
+```
+
+That is still one blocking verdict — the guard's job is unchanged — but it tells an operator the whole truth
+in the place they are already reading.
