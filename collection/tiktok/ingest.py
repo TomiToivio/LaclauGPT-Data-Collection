@@ -16,9 +16,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import socket
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from . import database, download, scraper
 from .config import Settings, load
@@ -28,13 +30,24 @@ from .schema import utc_now
 def open_database(settings: Settings, *, uri: str | None = None) -> Any:
     """A client for the configured database. Credentials come from the environment only."""
     from pymongo import MongoClient
+    from redis import Redis
+
+    if socket.gethostname().split(".")[0].lower() != "noopunk":
+        raise SystemExit("Live pilot is restricted to NooPunk")
+    if not settings.enabled:
+        raise SystemExit("Pilot disabled")
 
     resolved = uri or os.environ.get("LACLAUGPT_MONGODB_URI", "")
     if not resolved:
         raise SystemExit(
             "LACLAUGPT_MONGODB_URI is not set; it belongs in the ignored environment file"
         )
+    redis_url = os.environ.get("REDIS_URL", "")
+    if any(urlparse(url).hostname not in ("localhost", "127.0.0.1") for url in (resolved, redis_url)):
+        raise SystemExit("Use local MongoDB and Redis")
+    Redis.from_url(redis_url).ping()
     client = MongoClient(resolved, serverSelectionTimeoutMS=5000)
+    client.admin.command("ping")
     collection = client[settings.database][settings.collection]
     database.ensure_indexes(collection)
     return collection
@@ -46,6 +59,7 @@ def ingest(
     settings: Settings,
     collection: Any,
     surface: str,
+    request_url: str | None = None,
     fetcher: download.Fetcher | None = None,
     uploader: download.Uploader | None = None,
 ) -> dict[str, Any]:
@@ -57,6 +71,7 @@ def ingest(
         reason=settings.reason,
         captured_at=datetime.now(tz=UTC).isoformat(),
         limit=settings.max_videos,
+        request_url=request_url,
     )
     inserted = updated = archived = failed = 0
     reasons: dict[str, str] = {}
@@ -64,6 +79,8 @@ def ingest(
     uploader = uploader or download.AllasUploader()
 
     for record in records:
+        if not collection.find_one({"source_url": record["source_url"]}) and collection.count_documents({}) >= settings.max_videos:
+            continue
         action = database.upsert(collection, record)
         inserted += action == "inserted"
         updated += action == "updated"

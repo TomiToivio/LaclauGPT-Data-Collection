@@ -23,8 +23,8 @@ from ..ingest import open_database
 from ..schema import utc_now
 
 
-def run(limit: int = 10) -> dict[str, object]:
-    settings = load()
+def run(limit: int = 10, config: str | None = None) -> dict[str, object]:
+    settings = load(config) if config else load()
     collection = open_database(settings)
     fetcher = download.HttpFetcher()
     uploader = download.AllasUploader()
@@ -70,8 +70,9 @@ def run(limit: int = 10) -> dict[str, object]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit", type=int, default=10)
+    parser.add_argument("--config")
     args = parser.parse_args(argv)
-    print(json.dumps(run(limit=max(1, args.limit)), indent=2, ensure_ascii=False))
+    print(json.dumps(run(limit=max(1, args.limit), config=args.config), indent=2, ensure_ascii=False))
     return 0
 
 

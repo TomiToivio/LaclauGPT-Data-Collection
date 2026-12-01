@@ -38,17 +38,17 @@ Two state invariants are enforced rather than documented:
 | `handoff.py` | copy to analysis, then flag — safe to re-run after a crash |
 | `cron/media_recovery.py` | one-minute recovery for expired URLs and failed uploads |
 | `cron/handoff.py` | one-minute collection → analysis transfer |
-| `tiktok.toml` | the only settings file a researcher edits |
+| `tiktok.toml` | disabled settings template |
 
 ## Running it on NooPunk
 
 ```bash
 # the environment file (not in git) supplies LACLAUGPT_MONGODB_URI and, for Allas, LACLAUGPT_S3_*
-python -m collection.tiktok.ingest --capture page.html --surface https://www.tiktok.com/@distilled_ai
+python -m collection.tiktok.ingest --capture page.html --surface https://www.tiktok.com/@distilled_ai --config data/config/tiktok-v2.toml
 
 # recovery and handoff, every minute, each with its own lock
-flock -n /tmp/tiktok-media.lock   python -m collection.tiktok.cron.media_recovery --limit 10
-flock -n /tmp/tiktok-handoff.lock python -m collection.tiktok.cron.handoff --limit 25
+flock -n /tmp/tiktok-media.lock   python -m collection.tiktok.cron.media_recovery --limit 10 --config data/config/tiktok-v2.toml
+flock -n /tmp/tiktok-handoff.lock python -m collection.tiktok.cron.handoff --limit 25 --config data/config/tiktok-v2.toml
 ```
 
 A missing `LACLAUGPT_S3_BUCKET` makes the uploader raise rather than write somewhere unexpected, and
@@ -70,3 +70,18 @@ Not verified here, and deliberately not claimed:
   branch has not been pointed at a live page.
 - Media validation is a container-signature check, not a decode. Proving a video is playable belongs to
   the analysis side, and pretending otherwise here would move a lie downstream.
+
+## Firefox capture bridge
+
+On NooPunk only, copy the disabled template to an ignored local configuration, set
+the pilot database and authorized surfaces, and explicitly enable it. Supply
+local authenticated `LACLAUGPT_MONGODB_URI`, `REDIS_URL`, private Allas credentials
+and a random 32-character-or-longer `TIKTOK_CAPTURE_TOKEN` in the environment.
+Run:
+
+    python -m collection.tiktok.firefox_server --config data/config/tiktok-v2.toml
+
+Temporarily load `firefox/manifest.json` in Firefox via about:debugging, then enter
+the capture token in its popup and enable capture. The bridge listens on loopback,
+checks the authorized tab and uses the same ingest and schema as saved captures.
+No live testing on other hosts is authorized. Redis and MongoDB must respond locally.

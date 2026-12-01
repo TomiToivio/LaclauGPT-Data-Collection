@@ -148,6 +148,10 @@ def validate(record: Mapping[str, Any]) -> dict[str, Any]:
             "source_allas is set but the record has no media (source_file is null)"
         )
 
+    if not has_media and not record["source_downloaded"]:
+        raise SchemaViolation("No-media records must be ready")
+    if record["source_processing"] and not record["source_downloaded"]:
+        raise SchemaViolation("Cannot transfer unverified media")
     return dict(record)
 
 

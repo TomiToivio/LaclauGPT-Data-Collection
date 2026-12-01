@@ -126,6 +126,7 @@ def records_from_capture(
     reason: str,
     captured_at: str | None = None,
     limit: int = 50,
+    request_url: str | None = None,
 ) -> list[dict[str, Any]]:
     """Parse one captured page (or API payload) into records, bounded by ``limit``.
 
@@ -135,7 +136,7 @@ def records_from_capture(
     if limit < 1:
         raise ValueError("limit must be at least 1")
     items: Iterable[Mapping[str, Any]] = tiktok_parser.capture(
-        response, CANONICAL_PREFIX, surface_url
+        response, CANONICAL_PREFIX, request_url or surface_url
     )
     records, seen = [], set()
     for item in items:

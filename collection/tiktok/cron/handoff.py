@@ -22,8 +22,8 @@ from ..config import load
 from ..ingest import open_database
 
 
-def run(limit: int = 25) -> dict[str, object]:
-    settings = load()
+def run(limit: int = 25, config: str | None = None) -> dict[str, object]:
+    settings = load(config) if config else load()
     uri = os.environ.get("LACLAUGPT_MONGODB_URI", "")
     if not uri:
         raise SystemExit("LACLAUGPT_MONGODB_URI is not set")
@@ -38,8 +38,9 @@ def run(limit: int = 25) -> dict[str, object]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--limit", type=int, default=25)
+    parser.add_argument("--config")
     args = parser.parse_args(argv)
-    print(json.dumps(run(limit=max(1, args.limit)), indent=2, ensure_ascii=False))
+    print(json.dumps(run(limit=max(1, args.limit), config=args.config), indent=2, ensure_ascii=False))
     return 0
 
 
