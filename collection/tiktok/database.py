@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-from .schema import FIELDS, validate
+from .schema import FIELDS, utc_now, validate
 
 #: Content fields an upsert may overwrite. Everything else is state, managed by the named methods.
 CONTENT_FIELDS = tuple(
@@ -55,7 +55,10 @@ def upsert(collection: Any, record: Mapping[str, Any]) -> str:
     """
     clean = validate(record)
     update: dict[str, Any] = {
-        "$set": {name: clean[name] for name in CONTENT_FIELDS if name != "source_project"},
+        "$set": {
+            **{name: clean[name] for name in CONTENT_FIELDS if name != "source_project"},
+            "source_update": utc_now(),
+        },
         "$setOnInsert": {
             "source_insert": clean["source_insert"],
             "source_downloaded": clean["source_downloaded"],
