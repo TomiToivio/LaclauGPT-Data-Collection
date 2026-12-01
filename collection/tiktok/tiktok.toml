@@ -23,4 +23,5 @@ staging_dir = "data/tiktok-staging"
 [database]
 name = "laclaugpt"
 collection = "laclaugpt_data_collection"
-analysis_name = "laclaugpt_data_analysis"
+# Handoff target: a collection in this same database (one database, three collections).
+analysis_collection = "laclaugpt_data_analysis"

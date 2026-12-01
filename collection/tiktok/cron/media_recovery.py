@@ -72,7 +72,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=10)
     parser.add_argument("--config")
     args = parser.parse_args(argv)
-    print(json.dumps(run(limit=max(1, args.limit), config=args.config), indent=2, ensure_ascii=False))
+    print(
+        json.dumps(run(limit=max(1, args.limit), config=args.config), indent=2, ensure_ascii=False)
+    )
     return 0
 
 

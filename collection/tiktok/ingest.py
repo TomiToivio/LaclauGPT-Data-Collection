@@ -43,7 +43,9 @@ def open_database(settings: Settings, *, uri: str | None = None) -> Any:
             "LACLAUGPT_MONGODB_URI is not set; it belongs in the ignored environment file"
         )
     redis_url = os.environ.get("REDIS_URL", "")
-    if any(urlparse(url).hostname not in ("localhost", "127.0.0.1") for url in (resolved, redis_url)):
+    if any(
+        urlparse(url).hostname not in ("localhost", "127.0.0.1") for url in (resolved, redis_url)
+    ):
         raise SystemExit("Use local MongoDB and Redis")
     Redis.from_url(redis_url).ping()
     client = MongoClient(resolved, serverSelectionTimeoutMS=5000)
@@ -93,7 +95,10 @@ def ingest(
     uploader = _uploader_for(settings, uploader)
 
     for record in records:
-        if not collection.find_one({"source_url": record["source_url"]}) and collection.count_documents({}) >= settings.max_videos:
+        if (
+            not collection.find_one({"source_url": record["source_url"]})
+            and collection.count_documents({}) >= settings.max_videos
+        ):
             continue
         action = database.upsert(collection, record)
         inserted += action == "inserted"

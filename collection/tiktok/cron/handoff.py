@@ -13,7 +13,7 @@ import argparse
 import json
 from datetime import UTC, datetime
 
-from .. import database, handoff
+from .. import handoff
 from ..config import load
 from ..ingest import open_database
 
@@ -21,7 +21,7 @@ from ..ingest import open_database
 def run(limit: int = 25, config: str | None = None) -> dict[str, object]:
     settings = load(config) if config else load()
     collection = open_database(settings)
-    analysis = collection.database[database.ANALYSIS_COLLECTION]
+    analysis = collection.database[settings.analysis_collection]
     counts = handoff.copy_to_analysis(collection, analysis, limit=limit)
     return {"ran_at": datetime.now(tz=UTC).isoformat(), **counts}
 

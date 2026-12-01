@@ -1,4 +1,5 @@
 """Loopback Firefox capture bridge for the isolated NooPunk pilot."""
+
 import argparse
 import hmac
 import json
@@ -12,6 +13,7 @@ from .ingest import ingest, open_database
 
 def allowed_tab(url: str, settings: Settings) -> bool:
     from urllib.parse import parse_qs, unquote
+
     parts = urlparse(url)
     if parts.scheme != "https" or parts.hostname != "www.tiktok.com":
         return False
@@ -52,7 +54,13 @@ def main() -> None:
                 if not allowed_tab(payload["tab"], settings):
                     self.send_error(403)
                     return
-                ingest(payload["body"], settings=settings, collection=collection, surface=payload["tab"], request_url=payload["url"])
+                ingest(
+                    payload["body"],
+                    settings=settings,
+                    collection=collection,
+                    surface=payload["tab"],
+                    request_url=payload["url"],
+                )
                 self.send_response(204)
                 self.end_headers()
             except Exception:

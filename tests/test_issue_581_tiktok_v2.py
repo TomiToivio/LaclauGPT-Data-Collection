@@ -385,3 +385,29 @@ class TestConfig:
 
         with pytest.raises(ConfigError, match="between 1 and 500"):
             load(path)
+
+
+class TestHandoffTarget:
+    def test_the_analysis_target_is_a_collection_in_the_same_database(self):
+        """#581 says one database with three collections; a second database needs privileges we do not have."""
+        settings = load(Path(__file__).resolve().parents[1] / "collection/tiktok/tiktok.toml")
+
+        assert settings.analysis_collection == "laclaugpt_data_analysis"
+        assert not hasattr(settings, "analysis_database"), (
+            "a second database name invites the wrong handoff"
+        )
+
+    def test_the_handoff_writes_beside_the_source_collection(self, tmp_path):
+        from collection.tiktok import handoff as handoff_module
+
+        client = mongomock.MongoClient()
+        db = client.laclaugpt
+        source = db["laclaugpt_data_collection"]
+        analysis = db["laclaugpt_data_analysis"]
+        database.upsert(source, record())
+
+        counts = handoff_module.copy_to_analysis(source, analysis)
+
+        assert counts["copied"] == 1
+        assert analysis.count_documents({}) == 1
+        assert "laclaugpt_data_analysis" in db.list_collection_names()
