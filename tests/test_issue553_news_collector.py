@@ -29,6 +29,10 @@ from laclaugpt_data_collection.collectors.news_fi_sv import (  # noqa: E402
 )
 
 
+class TooManyRequestsError(Exception):
+    """Stand-in for deep_translator's 429 error, so these tests need no optional dependency."""
+
+
 def _script(name: str):
     """Import a repository script by path, so the CLI's own logic is testable."""
     spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
@@ -214,6 +218,39 @@ def test_provenance_names_the_publisher_selector_and_scheme() -> None:
 # ------------------------------------------------------------------------------------------ translation
 
 
+def _fake_backend(monkeypatch, *, google=None, mymemory=None) -> None:
+    """Install a fake `deep_translator` exposing the two backends the chain tries."""
+    module = type(sys)("deep_translator")
+
+    if google is not None:
+        module.GoogleTranslator = google
+    if mymemory is not None:
+        module.MyMemoryTranslator = mymemory
+    monkeypatch.setitem(sys.modules, "deep_translator", module)
+
+
+class _Raises:
+    def __init__(self, error: Exception) -> None:
+        self.error = error
+
+    def __call__(self, *args, **kwargs):
+        error = self.error
+
+        class Backend:
+            def translate(self, text: str) -> str:
+                raise error
+
+        return Backend()
+
+
+class _Echo:
+    def __init__(self, *args, **kwargs) -> None:
+        self.kwargs = kwargs
+
+    def translate(self, text: str) -> str:
+        return f"[en] {text}"
+
+
 def test_a_missing_translation_backend_is_a_status_not_a_crash(monkeypatch) -> None:
     monkeypatch.setitem(sys.modules, "deep_translator", None)
 
@@ -223,54 +260,74 @@ def test_a_missing_translation_backend_is_a_status_not_a_crash(monkeypatch) -> N
     assert result["text"] == ""
 
 
-def test_a_failing_backend_keeps_the_article(monkeypatch) -> None:
-    class Broken:
-        def __init__(self, *args, **kwargs) -> None:
-            pass
-
-        def translate(self, text: str) -> str:
-            raise TimeoutError("backend slow")
-
-    module = type(sys)("deep_translator")
-    module.GoogleTranslator = Broken
-    monkeypatch.setitem(sys.modules, "deep_translator", module)
-
-    result = translate_markdown("# Otsikko\n\nLeipäteksti.", source_language="fi")
-
-    assert result["status"] == "failed"
-    assert result["detail"] == "TimeoutError"
-    assert result["text"] == ""
-
-
-def test_translation_preserves_paragraph_structure(monkeypatch) -> None:
-    class Echo:
-        def __init__(self, *args, **kwargs) -> None:
-            pass
-
-        def translate(self, text: str) -> str:
-            return f"[en] {text}"
-
-    module = type(sys)("deep_translator")
-    module.GoogleTranslator = Echo
-    monkeypatch.setitem(sys.modules, "deep_translator", module)
+def test_a_rate_limited_backend_falls_through_to_the_next_one(monkeypatch) -> None:
+    """Measured on Laskin: Google answers 429 on the first request, so one backend translates nothing."""
+    _fake_backend(monkeypatch, google=_Raises(TooManyRequestsError()), mymemory=_Echo)
 
     result = translate_markdown("# Otsikko\n\nLeipäteksti.", source_language="fi")
 
     assert result["status"] == "ok"
+    assert result["backend"] == "deep-translator/mymemory"
     assert result["text"] == "[en] # Otsikko\n\n[en] Leipäteksti."
+    assert result["attempts"] == ["deep-translator/google"]
 
 
-def test_an_oversized_block_is_refused_by_length_not_truncated(monkeypatch) -> None:
-    class Echo:
+def test_a_partial_translation_is_discarded_rather_than_mixed(monkeypatch) -> None:
+    """If a backend dies mid-document the next backend restarts, so no record mixes two engines."""
+
+    class DiesOnSecond:
         def __init__(self, *args, **kwargs) -> None:
-            pass
+            self.calls = 0
+
+        def translate(self, text: str) -> str:
+            self.calls += 1
+            if self.calls == 2:
+                raise TimeoutError("slow")
+            return f"[google] {text}"
+
+    _fake_backend(monkeypatch, google=DiesOnSecond, mymemory=_Echo)
+
+    result = translate_markdown("# Otsikko\n\nLeipäteksti.", source_language="fi")
+
+    assert result["status"] == "ok"
+    assert result["backend"] == "deep-translator/mymemory"
+    assert "[google]" not in result["text"]
+
+
+def test_when_every_backend_fails_the_status_names_them(monkeypatch) -> None:
+    _fake_backend(
+        monkeypatch, google=_Raises(TooManyRequestsError()), mymemory=_Raises(ConnectionError())
+    )
+
+    result = translate_markdown("# Otsikko\n\nLeipäteksti.", source_language="fi")
+
+    assert result["status"] == "failed"
+    assert result["text"] == ""
+    assert result["detail"] == (
+        "deep-translator/google: TooManyRequestsError; deep-translator/mymemory: ConnectionError"
+    )
+
+
+def test_mymemory_receives_a_language_pair_it_accepts(monkeypatch) -> None:
+    """MyMemory rejects `fi`; it needs `fi-FI`. A wrong code fails every request silently."""
+    seen: dict[str, str] = {}
+
+    class Recorder:
+        def __init__(self, source: str, target: str) -> None:
+            seen["source"], seen["target"] = source, target
 
         def translate(self, text: str) -> str:
             return text
 
-    module = type(sys)("deep_translator")
-    module.GoogleTranslator = Echo
-    monkeypatch.setitem(sys.modules, "deep_translator", module)
+    _fake_backend(monkeypatch, google=_Raises(TooManyRequestsError()), mymemory=Recorder)
+
+    translate_markdown("# Otsikko", source_language="fi")
+
+    assert seen == {"source": "fi-FI", "target": "en-GB"}
+
+
+def test_an_oversized_block_is_refused_by_length_not_truncated(monkeypatch) -> None:
+    _fake_backend(monkeypatch, google=_Echo, mymemory=_Echo)
 
     result = translate_markdown("x" * 60, source_language="fi", max_chars=50)
 

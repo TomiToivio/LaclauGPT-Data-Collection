@@ -75,15 +75,25 @@ Disable translation for a run with `LACLAUGPT_AI26_NEWS_TRANSLATE=0`.
 
 ## Translation backend
 
-`deep-translator` (Google) is optional:
+`deep-translator` is an optional extra:
 
 ```bash
-.venv/bin/pip install 'laclaugpt-data-collection[news-translation]'
+.venv/bin/pip install -e '.[news-translation]'
 ```
 
 Without it the collector still runs: every record keeps its original text and carries
-`translation_status=backend_unavailable`. A backend error is recorded as `failed` with the exception
-type, and the article is still ingested — a broken translator must not cost a collected article.
+`translation_status=backend_unavailable`.
+
+**Two backends, tried in order.** `deep-translator/google`, then `deep-translator/mymemory`. Google
+answers `TooManyRequests` from this host on the very first request — measured on Laskin on 2026-12-01 —
+so a single-backend implementation would have translated nothing while looking implemented. MyMemory
+worked on the first attempt for the same text, and it needs language *pairs* (`fi-FI`, `sv-SE`, `en-GB`),
+not bare codes; the mapping lives in `_MYMEMORY_PAIRS`.
+
+A backend that dies mid-document is abandoned and the next one restarts from the beginning, so no record
+mixes two engines. If every backend fails, the status is `failed` and `detail` names each failure
+(`deep-translator/google: TooManyRequests; ...`), the original text is untouched, and the article is
+still ingested — a broken translator must not cost a collected article.
 
 Paragraph blocks are translated separately so the Markdown structure survives; a block longer than
 `max_chars` (4,500) is refused as `too_long` rather than silently truncated.
@@ -104,11 +114,9 @@ All five feeds answered, and the two admitted articles were extracted from their
 (Yle `article`, Ilta-Sanomat `section.article-body`). HS's 33 subscriber items were refused at the feed
 level — no article request was made for them.
 
-**Not verified:** live translation, because `deep-translator` is not installed in the runtime venv. The
-translation path is covered by tests with a stubbed backend (success, failure, missing backend, oversized
-block), but a real Google round-trip has not been exercised, and the backend's rate limits under a
-two-hourly schedule of a handful of articles have not been measured. Install the extra and run
-`--sources yle_uutiset --limit 1 --apply` to see it end to end before relying on it.
+**Verified on 2026-12-01** end to end on a live Yle article: body `ok` (1,149 characters), translation
+`ok` via `deep-translator/mymemory` after Google returned `TooManyRequests`, original and English text
+stored in separate fields, provenance stages `collection` + `translation`.
 
 **Also not verified:** whether HS's zero admitted articles is typical or a quiet window — 33 subscriber
 items out of 100 suggests HS paywalls much of its output, and an AI story that is subscriber-only will
