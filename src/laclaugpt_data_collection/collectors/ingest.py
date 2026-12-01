@@ -13,6 +13,7 @@ from ..models import NormalizedRecord
 from ..normalize import normalise, normalise_aux
 from .platforms import PARSERS, tiktok_extras
 
+
 def platform_from_url(url: str) -> str | None:
     """Recognize the platform from the visited page, not the response host."""
     host = urlparse(url).netloc.lower().removeprefix("www.")

@@ -143,6 +143,7 @@ class PodcastTranscriptCollector:
         self.index_limit = max(int(index_limit), 0)
 
     def collect(self) -> CollectionResult:
+        """Collect published transcript text from one episode or a bounded index."""
         if self.index_limit:
             return self._collect_index()
         return self._collect_episode(CollectionResult(), self.episode_url)

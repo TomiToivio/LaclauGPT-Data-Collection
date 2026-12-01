@@ -637,9 +637,8 @@ class Handler(BaseHTTPRequestHandler):
                     self.server.stats["media_linked"] += self.server.media_handoff.register_record(
                         record
                     )
-<<<<<<< HEAD
                 inserted = self.server.store.upsert_post(record, raw_ref)
-=======
+                if getattr(self.server, "capture_media_inline", False):
                     queue = getattr(self.server, "immediate_media", None)
                     if queue is not None:
                         # Only references the store does not already hold are worth a download;
@@ -647,7 +646,6 @@ class Handler(BaseHTTPRequestHandler):
                         accepted = queue.submit_record(record)
                         if accepted:
                             self.server.stats["media_immediate_submitted"] += accepted
->>>>>>> 7005690cb04ec7ba5e3ccaa827b75126d2718915
                 if inserted:
                     new_posts += 1
                     new_records.append(record)
