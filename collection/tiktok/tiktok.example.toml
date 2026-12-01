@@ -1,0 +1,17 @@
+[collection]
+enabled = false
+dataset = "ai26_tiktok_test"
+projects = ["AI26"]
+reason = "Technical multimodal pilot"
+max_videos = 50
+
+[tiktok]
+accounts = ["example_account"]
+searches = ["tekoäly"]
+hashtags = ["tekoäly"]
+
+[media]
+parallel_downloads = 3
+
+[database]
+name = "laclaugpt_test"
