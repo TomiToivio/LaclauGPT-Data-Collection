@@ -17,10 +17,10 @@ import argparse
 import json
 import os
 import socket
-from urllib.parse import urlparse
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from . import database, download, scraper
 from .config import Settings, load
@@ -59,6 +59,7 @@ def ingest(
     settings: Settings,
     collection: Any,
     surface: str,
+    request_url: str | None = None,
     fetcher: download.Fetcher | None = None,
     uploader: download.Uploader | None = None,
 ) -> dict[str, Any]:
@@ -70,6 +71,7 @@ def ingest(
         reason=settings.reason,
         captured_at=datetime.now(tz=UTC).isoformat(),
         limit=settings.max_videos,
+        request_url=request_url,
     )
     inserted = updated = archived = failed = 0
     reasons: dict[str, str] = {}

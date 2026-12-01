@@ -52,7 +52,7 @@ def main() -> None:
                 if not allowed_tab(payload["tab"], settings):
                     self.send_error(403)
                     return
-                ingest(payload["body"], settings=settings, collection=collection, surface=payload["tab"])
+                ingest(payload["body"], settings=settings, collection=collection, surface=payload["tab"], request_url=payload["url"])
                 self.send_response(204)
                 self.end_headers()
             except Exception:
