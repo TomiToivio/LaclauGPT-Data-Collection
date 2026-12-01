@@ -32,7 +32,7 @@ class Settings:
     parallel_downloads: int
     database: str
     collection: str
-    analysis_database: str
+    analysis_collection: str
     project: str
     reason: str
     staging_dir: Path
@@ -73,7 +73,10 @@ def load(path: str | Path = DEFAULT_CONFIG) -> Settings:
         parallel_downloads=max(1, int(media.get("parallel_downloads", 3))),
         database=str(database["name"]),
         collection=str(database["collection"]),
-        analysis_database=str(database.get("analysis_name") or "laclaugpt_data_analysis"),
+        # A collection in the same database, not a second database: #581 says one database with three
+        # collections, and a least-privilege user with readWrite on `laclaugpt` cannot create anything in
+        # another database — the handoff would fail at its first index.
+        analysis_collection=str(database.get("analysis_collection") or "laclaugpt_data_analysis"),
         project=str(collection.get("project") or "AI26"),
         reason=str(
             collection.get("reason")
