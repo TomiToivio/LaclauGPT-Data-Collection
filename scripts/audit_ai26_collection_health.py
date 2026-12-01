@@ -45,6 +45,13 @@ _END = re.compile(
     r"AI26 Laskin collection end(?:\s+runner_status=(?P<status>\d+))?"
 )
 
+#: What the wrapper logs when the guard stops a cycle. The detail after the colon is the
+#: guard's own blocking reason (#552), which is what an operator actually needs.
+_FAILURE = re.compile(
+    r"^\[(?P<ts>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2}))\]\s*"
+    r"AI26(?: Laskin collection)? runtime verification failed(?: closed)?[;:]?\s*(?P<detail>.*)$"
+)
+
 #: A cycle that died before reaching its end marker is still a failed cycle.
 _START = re.compile(
     r"^\[(?P<ts>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2}))\]\s*"
@@ -73,6 +80,19 @@ def read_cycles(lines: list[str]) -> list[dict[str, Any]]:
             }
         )
     return cycles
+
+
+def last_failure_detail(lines: list[str]) -> str:
+    """The newest failure line's own words, so an alert says *why* the stage stopped."""
+    for line in reversed(lines):
+        match = _FAILURE.match(line.strip())
+        if match:
+            detail = match.group("detail").strip()
+            # The wrapper's own trailer is not a reason; older log lines carry only that.
+            detail = detail.split("; collection stopped")[0]
+            detail = detail.replace("collection stopped", "").strip(" ;:—-")
+            return detail
+    return ""
 
 
 def trailing_start_without_end(lines: list[str]) -> bool:
@@ -107,6 +127,7 @@ def assess(
             "age_hours": None,
             "max_age_hours": max_age_hours,
             "max_consecutive_failures": max_consecutive_failures,
+            "last_failure_detail": "",
         }
 
     last_success = next((c for c in reversed(cycles) if c["status"] == 0), None)
@@ -126,9 +147,11 @@ def assess(
     else:
         reasons.append("no successful cycle has ever completed")
 
+    detail = last_failure_detail(lines)
     if consecutive >= max_consecutive_failures:
+        suffix = f": {detail}" if detail else ""
         reasons.append(
-            f"{consecutive} consecutive failed cycles (limit {max_consecutive_failures})"
+            f"{consecutive} consecutive failed cycles (limit {max_consecutive_failures}){suffix}"
         )
 
     if trailing_start_without_end(lines) and age_hours is not None and age_hours <= max_age_hours:
@@ -145,6 +168,7 @@ def assess(
         "consecutive_failures": consecutive,
         "last_success_at": last_success["at"].isoformat() if last_success else None,
         "last_cycle_status": cycles[-1]["status"],
+        "last_failure_detail": detail,
         "age_hours": age_hours,
         "max_age_hours": max_age_hours,
         "max_consecutive_failures": max_consecutive_failures,

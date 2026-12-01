@@ -283,9 +283,23 @@ past log — the incident window reproduces as *12 consecutive failures, last su
 20 * * * * cd <absolute-repo-path> && .venv/bin/python scripts/audit_ai26_collection_health.py --json >/dev/null || echo "AI26 COLLECTION ALERT" >&2
 ```
 
-The daily health reader should consume the `--json` form; an alert here is a reason to look at
+The daily health reader should consume the `--json` form. An alert is a reason to look at
 `data/logs/ai26-laskin-collect.log`, where the failing cycle's own verdict is three lines above its end
 marker.
+
+**The alert now says why.** Three changes make a stopped stage self-diagnosing, so nobody has to infer the
+cause from a log:
+
+- the wrapper's failure line carries the guard's own blocking reason —
+  `AI26 runtime verification failed closed: code (LaclauGPT-Data-Collection): unverified checkout state; collection stopped`
+  instead of a bare `failed closed`;
+- the runtime guard names the branch it found, so `production checkout must be on main (found feat/553-news-fi-sv)`
+  distinguishes a checkout parked on someone's feature branch from a detached HEAD;
+- `audit_ai26_collection_health.py --json` returns `last_failure_detail` with the newest failure's reason,
+  and folds it into `reasons` when it alerts.
+
+Older log lines that carry only `failed closed; collection stopped` produce an empty
+`last_failure_detail` — an absent reason is reported as absent, never guessed.
 
 ### The two blocking conditions are now distinguishable
 

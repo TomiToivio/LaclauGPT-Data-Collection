@@ -190,7 +190,10 @@ def compare_checkout(name: str, checkout: Path, *, fetch: bool) -> Finding:
                 result = subprocess.run(["git", *args], cwd=checkout, capture_output=True,
                                         text=True, check=True, timeout=30)
                 if args[0] == "symbolic-ref" and result.stdout.strip() != "main":
-                    return Finding(name, False, "production checkout must be on main")
+                    # #552: name the branch. "must be on main" alone left an operator guessing
+                    # whether the checkout was detached or parked on someone's feature branch.
+                    found = result.stdout.strip() or "(detached HEAD)"
+                    return Finding(name, False, f"production checkout must be on main (found {found})")
                 if args[0] == "status":
                     # #552: a dirty tree used to return here, which hid a 20-commit deployment lag
                     # behind one "local changes" line. Report both conditions in one finding, so an

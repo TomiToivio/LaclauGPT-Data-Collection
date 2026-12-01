@@ -20,7 +20,12 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from scripts.audit_ai26_collection_health import assess, parse_timestamp, trailing_start_without_end
+from scripts.audit_ai26_collection_health import (
+    assess,
+    last_failure_detail,
+    parse_timestamp,
+    trailing_start_without_end,
+)
 
 TZ = timezone(timedelta(hours=2))
 
@@ -126,3 +131,52 @@ def test_timestamps_with_and_without_a_colon_in_the_offset_parse_the_same():
     c = parse_timestamp("2026-12-01T03:10:03Z")
 
     assert a == b == c
+
+
+def test_the_alert_carries_the_reason_the_guard_gave():
+    """#552 follow-up: 'failed closed' is not a diagnosis; the guard's own reason is."""
+    lines = cycle(START)
+    at = START + timedelta(hours=1)
+    lines += [
+        f"[{ts(at)}] AI26 Laskin collection start",
+        f"[{ts(at + timedelta(seconds=2))}] AI26 runtime verification failed closed: "
+        "code (LaclauGPT-Data-Collection): unverified checkout state; collection stopped",
+        f"[{ts(at + timedelta(seconds=2))}] AI26 Laskin collection end runner_status=2 "
+        "(tick partial/interrupted; see status/errors above)",
+    ]
+    later = START + timedelta(hours=2)
+    lines += [
+        f"[{ts(later)}] AI26 Laskin collection start",
+        f"[{ts(later + timedelta(seconds=2))}] AI26 runtime verification failed closed: "
+        "code (LaclauGPT-Data-Collection): unverified checkout state; collection stopped",
+        f"[{ts(later + timedelta(seconds=2))}] AI26 Laskin collection end runner_status=2 "
+        "(tick partial/interrupted; see status/errors above)",
+    ]
+
+    verdict = assess(lines, now=START + timedelta(hours=2, minutes=10))
+
+    assert verdict["status"] == "alert"
+    assert verdict["last_failure_detail"] == (
+        "code (LaclauGPT-Data-Collection): unverified checkout state"
+    )
+    assert any("unverified checkout state" in reason for reason in verdict["reasons"])
+
+
+def test_an_old_style_failure_line_yields_no_reason_rather_than_a_wrong_one():
+    lines = cycle(START) + cycle(START + timedelta(hours=1), status=2)
+    verdict = assess(lines, now=START + timedelta(hours=1, minutes=10))
+
+    assert verdict["last_failure_detail"] == ""
+    assert verdict["status"] == "ok"
+
+
+def test_the_laskin_variant_of_the_failure_line_is_parsed():
+    line = "[2026-12-01T07:10:04+02:00] AI26 Laskin collection runtime verification failed closed; collection stopped"
+    assert last_failure_detail([line]) == ""
+    line_with_reason = (
+        "[2026-12-01T07:10:04+02:00] AI26 Laskin collection runtime verification failed closed: "
+        "production checkout must be on main (found feat/553-news-fi-sv); collection stopped"
+    )
+    assert last_failure_detail([line_with_reason]) == (
+        "production checkout must be on main (found feat/553-news-fi-sv)"
+    )
