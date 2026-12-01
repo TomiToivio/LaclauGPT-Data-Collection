@@ -296,9 +296,19 @@ class MediaDownloader:
 class CaptureTimeMediaHandoff:
     """Persist browser-authorized response bytes and reconcile canonical linkage."""
 
-    def __init__(self, store: CollectionStore, backend: MediaBackend | None = None) -> None:
+    def __init__(
+        self,
+        store: CollectionStore,
+        backend: MediaBackend | None = None,
+        on_captured: Callable[[MediaJob, dict], None] | None = None,
+    ) -> None:
         self.store = store
         self.backend = backend or FilesystemBackend(store.media_dir, store.root)
+        #: Optional distributed hook. It runs after the bytes are verified and the
+        #: local reference is completed; it must never turn a successful upload into
+        #: a failed capture, so callers are responsible for catching their own
+        #: persistence errors and reporting them in the media state.
+        self.on_captured = on_captured
 
     @staticmethod
     def _jobs(record: dict) -> list[MediaJob]:
@@ -321,6 +331,26 @@ class CaptureTimeMediaHandoff:
             ))
         return jobs
 
+    @staticmethod
+    def _attach_reference(record: dict, job: MediaJob, captured: dict) -> None:
+        """Copy a verified capture onto the canonical reference before it is written."""
+        content = record.setdefault("content", {})
+        refs = content.setdefault("media_references", [])
+        for position, ref in enumerate(refs):
+            if not isinstance(ref, dict):
+                continue
+            if int(ref.get("media_index", position)) != job.media_index:
+                continue
+            if str(ref.get("url") or "") != job.url:
+                continue
+            ref["object_ref"] = captured["local_path"]
+            ref["checksum"] = captured["sha256"]
+            metadata = ref.setdefault("metadata", {})
+            metadata["byte_size"] = captured["byte_size"]
+            metadata["mime_type"] = captured["mime_type"]
+            metadata["download_status"] = "completed"
+            return
+
     def register_record(self, record: dict) -> int:
         """Register references and reconcile bytes captured before canonical JSON."""
         reconciled = 0
@@ -331,6 +361,7 @@ class CaptureTimeMediaHandoff:
             captured = self.store.captured_media(job.url)
             if captured is not None:
                 self._complete(job, captured)
+                self._attach_reference(record, job, captured)
                 reconciled += 1
         return reconciled
 
@@ -345,18 +376,24 @@ class CaptureTimeMediaHandoff:
         assert captured is not None
         references = self.store.media_references_for_url(url)
         for ref in references:
-            self._complete(
-                MediaJob(
-                    media_key=ref["media_key"],
-                    collection_id=ref["media_key"].split(":", 1)[0],
-                    platform=ref["platform"],
-                    source_id=ref["document_id"],
-                    media_index=ref["media_index"],
-                    kind="unknown",
-                    url=url,
-                ),
-                captured,
+            job = MediaJob(
+                media_key=ref["media_key"],
+                collection_id=ref["media_key"].split(":", 1)[0],
+                platform=ref["platform"],
+                source_id=ref["document_id"],
+                media_index=ref["media_index"],
+                kind="unknown",
+                url=url,
             )
+            self._complete(job, captured)
+            if self.on_captured is not None:
+                try:
+                    self.on_captured(job, captured)
+                except Exception:  # noqa: BLE001 - bytes are durable; link repair is recoverable
+                    # The upload is already verified. Do not tell the browser the capture
+                    # failed and provoke a duplicate upload; the recovery worker will
+                    # reconcile the Mongo link from the verified media state.
+                    pass
         return {
             "status": "completed" if references else "pending_link",
             "local_path": path,

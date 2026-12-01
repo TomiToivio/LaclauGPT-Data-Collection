@@ -10,7 +10,8 @@ class FakeObjectStore:
     def __init__(self):
         self.calls = []
 
-    def put_bytes(self, key, payload, *, content_type="application/octet-stream"):
+    def put_bytes(self, key, payload, *, content_type="application/octet-stream", metadata=None):
+        del metadata
         self.calls.append((key, payload, content_type))
         return f"s3://bucket/projects/synthetic/{key}"
 

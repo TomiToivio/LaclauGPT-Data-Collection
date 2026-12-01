@@ -15,6 +15,7 @@ from typing import Any
 from .config import Settings
 from .deployment import validate_profile
 from .handoff import build_handoff
+from .media_state import MongoMediaStateStore
 from .models import CanonicalRecord, CollectionProvenance
 from .storage.remote import (
     MongoRecordStore,
@@ -115,6 +116,20 @@ class DistributedCaptureSink:
             if settings.messaging_backend == "redis"
             else None
         )
+        # #568: the TikTok pilot has a media lifecycle that is broader than the
+        # canonical row.  Keep it in MongoDB next to the records so a record and a
+        # captured video can be linked in either arrival order, and so a restart
+        # does not lose a verified object reference.
+        self.media_state = (
+            MongoMediaStateStore(
+                settings.mongodb_uri,
+                settings.mongodb_database,
+                namespace.mongo_collection("media"),
+                project_id=settings.project_id,
+            )
+            if settings.ai26_tiktok_pilot
+            else None
+        )
         self.notification_errors: list[str] = []
         #: Raw objects that could not be uploaded this pass (issue #396). Reported by the cycle.
         self.pending_raw_uploads = 0
@@ -151,6 +166,85 @@ class DistributedCaptureSink:
             "distributed study config must live below an ignored runtime config root "
             f"(LACLAUGPT_PRIVATE_CONFIG_DIR or data/config); allowed roots: {allowed}"
         )
+
+    def _merge_media_state(self, record: CanonicalRecord, collection_id: str) -> None:
+        """Attach verified objects to refs before the canonical row is written.
+
+        The URL is the stable join key: the browser can deliver the API envelope and
+        the video bytes in either order, and signed media URLs may expire before a
+        later cron pass.  A verified state document carries the Allas URI and SHA-256,
+        so the handoff becomes ``ready`` only after that link is real.
+        """
+        if self.media_state is None:
+            return
+        for ref in record.content.media_references:
+            if ref.object_ref or not ref.url:
+                continue
+            state = self.media_state.find(collection_id, ref.url)
+            if not state or state.get("status") != "verified":
+                continue
+            ref.object_ref = str(state.get("object_ref") or "")
+            ref.checksum = str(state.get("sha256") or "")
+            ref.metadata["byte_size"] = state.get("byte_size")
+            ref.metadata["mime_type"] = str(state.get("mime_type") or "")
+            ref.metadata["download_status"] = "completed"
+
+    def _ensure_pending_media(self, record: CanonicalRecord, collection_id: str) -> None:
+        """Make an unresolved media reference visible in MongoDB before bytes arrive."""
+        if self.media_state is None:
+            return
+        for position, ref in enumerate(record.content.media_references):
+            if ref.object_ref or not ref.url:
+                continue
+            self.media_state.ensure_pending(
+                collection_id=collection_id,
+                platform=str(record.source.platform or ""),
+                source_id=str(record.source_url or ""),
+                media_index=int(ref.media_index if ref.media_index is not None else position),
+                url=ref.url,
+            )
+
+    def link_captured_media(self, job: Any, captured: dict[str, Any]) -> None:
+        """Persist a verified browser capture and link it to an existing Mongo row.
+
+        Called from the capture server immediately after the Allas upload.  The local
+        canonical JSONL is a recovery fallback; MongoDB is the shared source of truth,
+        so a video that arrives after its metadata row is linked here rather than
+        waiting for the next hourly media cycle.
+        """
+        if self.media_state is None:
+            return
+        collection_id = str(getattr(job, "collection_id", "") or self.settings.project_id)
+        self.media_state.record_verified(
+            collection_id=collection_id,
+            platform=str(getattr(job, "platform", "") or ""),
+            source_id=str(getattr(job, "source_id", "") or ""),
+            media_index=int(getattr(job, "media_index", 0) or 0),
+            url=str(getattr(job, "url", "") or ""),
+            media_key=str(getattr(job, "media_key", "") or ""),
+            object_ref=str(captured.get("local_path") or ""),
+            sha256=str(captured.get("sha256") or ""),
+            byte_size=int(captured.get("byte_size") or 0),
+            mime_type=str(captured.get("mime_type") or ""),
+        )
+        self.records.link_media_reference(
+            collection_id=collection_id,
+            source_id=str(getattr(job, "source_id", "") or ""),
+            media_index=int(getattr(job, "media_index", 0) or 0),
+            url=str(getattr(job, "url", "") or ""),
+            object_ref=str(captured.get("local_path") or ""),
+            sha256=str(captured.get("sha256") or ""),
+            byte_size=int(captured.get("byte_size") or 0),
+            mime_type=str(captured.get("mime_type") or ""),
+        )
+
+    def record_media_failure(self, *, collection_id: str, url: str, reason: str) -> None:
+        if self.media_state is not None and url:
+            self.media_state.record_failed(
+                collection_id=collection_id or self.settings.project_id,
+                url=url,
+                reason=reason,
+            )
 
     def _raw_object(self, record: CanonicalRecord) -> str:
         payload = record.raw_capture.payload
@@ -223,6 +317,13 @@ class DistributedCaptureSink:
             source["raw_metadata"] = metadata
             canonical_data["source"] = source
         record = CanonicalRecord.model_validate(canonical_data)
+        # #568: merge a verified media object before validating the record's
+        # evidence, and register pending media for every unresolved reference.
+        # This is what makes the MongoDB row immediately say "video pending" even
+        # when the browser has not delivered the bytes yet.
+        if self.media_state is not None:
+            self._merge_media_state(record, collection_id)
+            self._ensure_pending_media(record, collection_id)
         # #322: refuse URL-only placeholders before touching S3, Mongo or Redis.
         has_text = bool((record.content.text or "").strip())
         has_raw = record.raw_capture.preserved

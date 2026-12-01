@@ -81,6 +81,11 @@ class Settings(BaseSettings):
     #: different loopbacks; a listener on 0.0.0.0 is then forwarded to Windows' own localhost.
     browser_allow_bridge: bool = False
     capture_media_max_bytes: int = 64 * 1024 * 1024
+    #: Explicitly re-authorize multimodal AI26 capture for the bounded TikTok pilot.
+    #: The normal AI26 profile stays text-only; this flag is the single opt-in that
+    #: turns on inline media and the Allas/Mongo pilot path (#568).
+    ai26_tiktok_pilot: bool = False
+    ai26_collection_id: str = "ai26_tiktok_multimodal_test"
 
     # Empty by default so auto mode never sends data to an unconfigured service.
     mongodb_uri: str = ""
@@ -167,8 +172,13 @@ class Settings(BaseSettings):
 
     @property
     def ai26_text_only(self) -> bool:
-        """AI26 object storage and media are disabled until explicitly reauthorized."""
-        return self.project_id.casefold() == "ai26"
+        """AI26 object storage and media are disabled unless the TikTok pilot is explicit.
+
+        The normal AI26 collection profile is text-only (#450).  #568 is a bounded
+        multimodal exception; it must be opted into, never inferred from a stray S3
+        setting left in an operator's environment.
+        """
+        return self.project_id.casefold() == "ai26" and not self.ai26_tiktok_pilot
 
     @property
     def distributed_requested(self) -> bool:
@@ -232,6 +242,8 @@ class Settings(BaseSettings):
             "browser_port": str(self.browser_port),
             "capture_media_inline": str(self.capture_media_inline),
             "capture_media_max_bytes": str(self.capture_media_max_bytes),
+            "ai26_tiktok_pilot": str(self.ai26_tiktok_pilot),
+            "ai26_collection_id": self.ai26_collection_id,
             "kg_enabled": str(self.kg_enabled),
             "kg_backend": self.kg_backend,
             "kg_export_root": str(self.kg_export_root),

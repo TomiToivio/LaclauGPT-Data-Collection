@@ -220,6 +220,13 @@ def status_payload(server: Any) -> dict[str, Any]:
         "study": server.cfg.study,
         "active": server.active(),
         "date": str(server.local_today()),
+        "collection_id": getattr(server, "collection_id", ""),
+        "ai26_tiktok_pilot": bool(getattr(server, "tiktok_pilot", False)),
+        "media_capture_backend": (
+            "s3" if getattr(getattr(server, "media_handoff", None), "backend", None) is not None
+            and hasattr(getattr(server, "media_handoff", None).backend, "object_store")
+            else "filesystem"
+        ),
         "stats": dict(server.stats),
         "publisher_outcomes": dict(getattr(server, "publisher_outcomes", {})),
         "seen_total": server.store.seen_count(),
@@ -243,6 +250,8 @@ class CaptureServer(ThreadingHTTPServer):
         capture_media_max_bytes: int = 64 * 1024 * 1024,
         allow_bridge: bool = False,
         machine: str | None = None,
+        media_backend: Any | None = None,
+        collection_id: str = "",
     ) -> None:
         # Loopback is the contract; a WSL2 guest talking to a Windows browser is the one case where
         # the two loopbacks are different machines, and the operator has to ask for that explicitly.
@@ -253,7 +262,9 @@ class CaptureServer(ThreadingHTTPServer):
             )
         self.cfg: StudyConfig = load_config(study_config)
         self.store = CollectionStore(data_root)
-        self.media_handoff = CaptureTimeMediaHandoff(self.store)
+        self.collection_id = collection_id.strip() or project_id.strip()
+        self.tiktok_pilot = False
+        self.media_handoff = CaptureTimeMediaHandoff(self.store, backend=media_backend)
         self.capture_media_inline = capture_media_inline
         self.capture_media_max_bytes = max(1, capture_media_max_bytes)
         # #378: set by ai26_browser.run_backend when a distributed mirror runs alongside this
@@ -478,8 +489,24 @@ class Handler(BaseHTTPRequestHandler):
         if not is_tiktok_media_host(host) or not mime_type.casefold().startswith("video/"):
             self._json(400, {"error": "unsupported media origin or type"})
             return
-        with self.server.lock:
+        try:
             result = self.server.media_handoff.capture(url, body, mime_type)
+        except Exception:  # noqa: BLE001 - never echo signed URLs or credentials
+            with self.server.lock:
+                self.server.stats["media_rejected"] += 1
+            sink = getattr(getattr(self.server, "mirror", None), "sink", None)
+            if sink is not None and hasattr(sink, "record_media_failure"):
+                try:
+                    sink.record_media_failure(
+                        collection_id=getattr(self.server, "collection_id", ""),
+                        url=url,
+                        reason="media_upload_failed",
+                    )
+                except Exception:  # noqa: BLE001 - state reporting is best effort
+                    pass
+            self._json(503, {"error": "media upload failed; retry is safe"})
+            return
+        with self.server.lock:
             self.server.stats["media_captures"] += 1
             self.server.stats["media_linked"] += int(result["linked"])
         self._json(200, {"ok": True, **result})
@@ -518,7 +545,7 @@ class Handler(BaseHTTPRequestHandler):
             "run_id": self.server.run_id,
             "study": self.server.cfg.study,
             "project_id": self.server.project_id,
-            "collection_id": self.server.project_id,
+            "collection_id": getattr(self.server, "collection_id", self.server.project_id),
             "account": account,
             "machine": self.server.machine,
         }
@@ -579,11 +606,14 @@ class Handler(BaseHTTPRequestHandler):
                     with self.server.lock:
                         self.server.stats["x_unattributed"] += 1
             for record in records:
-                inserted = self.server.store.upsert_post(record, raw_ref)
+                # Reconcile a media byte capture that arrived before this API payload
+                # before writing the canonical row. Otherwise the row is persisted with
+                # an empty object_ref and only a later media cycle can repair it.
                 if getattr(self.server, "capture_media_inline", False):
                     self.server.stats["media_linked"] += self.server.media_handoff.register_record(
                         record
                     )
+                inserted = self.server.store.upsert_post(record, raw_ref)
                 if inserted:
                     new_posts += 1
                     new_records.append(record)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 from contextlib import contextmanager
@@ -56,7 +57,13 @@ class S3MediaBackend(MediaBackend):
         self.object_store = object_store
 
     def save(self, key: str, data: bytes, mime_type: str) -> str:
-        return self.object_store.put_bytes(f"media/{key}", data, content_type=mime_type)
+        checksum = hashlib.sha256(data).hexdigest()
+        return self.object_store.put_bytes(
+            f"media/{key}",
+            data,
+            content_type=mime_type,
+            metadata={"sha256": checksum, "verification": "size+metadata"},
+        )
 
     def exists(self, key: str) -> bool:
         # MediaDownloader's durable SQLite media_index is the idempotency source.
@@ -262,15 +269,17 @@ def _run_local_media_unlocked(
     data_root: str | Path,
     workers: int,
     limit: int,
+    collection_id: str | None = None,
 ) -> dict[str, Any]:
     """Use the existing persistent media index without instantiating remote services."""
+    collection = collection_id or settings.project_id
     if not Path(study_config).is_file():
         raise FileNotFoundError("Private study configuration is required for media collection")
     records = [
         record
         for record in load_records(data_root)
         if routing_metadata(record, default_collection=settings.project_id)[0]
-        == settings.project_id
+        == collection
     ][:limit]
     store = CollectionStore(data_root)
     try:
@@ -322,24 +331,26 @@ def _run_distributed_media_unlocked(
     data_root: str | Path,
     workers: int,
     limit: int,
+    collection_id: str | None = None,
 ) -> dict[str, Any]:
+    collection = collection_id or settings.project_id
     sink = DistributedCaptureSink(settings)
     sink.assert_private_config(study_config)
 
     # Issue #287: resolved media can coexist with an obsolete waiting_media
     # envelope and is invisible to the pending-download query. Repair it first.
     handoffs_reconciled = sink.records.reconcile_waiting_media(
-        collection_id=settings.project_id, limit=limit
+        collection_id=collection, limit=limit
     )
 
     remote_records = sink.records.pending_media_records(
-        collection_id=settings.project_id,
+        collection_id=collection,
         limit=limit,
     )
     local_records = [
         record
         for record in load_records(data_root)
-        if routing_metadata(record, default_collection=settings.project_id)[0] == settings.project_id
+        if routing_metadata(record, default_collection=settings.project_id)[0] == collection
     ]
 
     # MongoDB is authoritative in distributed Phase 1 operation.  Local JSONL is
@@ -386,7 +397,7 @@ def _run_distributed_media_unlocked(
             repair_states = {
                 str(record.get("source_url") or ""): store.media_states(
                     str(record.get("source_url") or ""),
-                    collection_id=settings.project_id,
+                    collection_id=collection,
                 )
                 for record in records
                 if record.get("source_url")
@@ -394,7 +405,7 @@ def _run_distributed_media_unlocked(
             repaired = repair_media_references(
                 records,
                 repair_states,
-                default_collection=settings.project_id,
+                default_collection=collection,
             )
         except Exception as exc:  # noqa: BLE001
             sink.notification_errors.append(f"media-ref repair skipped: {exc}")
@@ -405,7 +416,7 @@ def _run_distributed_media_unlocked(
             records,
             jobs,
             results,
-            default_collection=settings.project_id,
+            default_collection=collection,
         )
         for record in touched:
             sink.ingest(record)
@@ -442,6 +453,7 @@ def run_distributed_media(
     data_root: str | Path,
     workers: int = 4,
     limit: int = 100,
+    collection_id: str | None = None,
     use_lock: bool = False,
 ) -> dict[str, Any]:
     """Download a bounded media batch, update MongoDB and emit readiness events."""
@@ -461,6 +473,7 @@ def run_distributed_media(
             data_root=data_root,
             workers=workers,
             limit=limit,
+            collection_id=collection_id,
         )
     with media_run_lock(data_root):
         return runner(
@@ -469,6 +482,7 @@ def run_distributed_media(
             data_root=data_root,
             workers=workers,
             limit=limit,
+            collection_id=collection_id,
         )
 
 
@@ -478,6 +492,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--data-root", required=True)
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--limit", type=int, default=100)
+    parser.add_argument(
+        "--collection-id",
+        default=os.environ.get("LACLAUGPT_AI26_COLLECTION_ID", "") or None,
+        help="collection scope; defaults to the project id",
+    )
     parser.add_argument("--lock", action="store_true", help="prevent overlapping cron runs")
     args = parser.parse_args(argv)
     try:
@@ -487,6 +506,7 @@ def main(argv: list[str] | None = None) -> int:
             data_root=args.data_root,
             workers=args.workers,
             limit=args.limit,
+            collection_id=args.collection_id,
             use_lock=args.lock,
         )
     except MediaRunLockedError as exc:

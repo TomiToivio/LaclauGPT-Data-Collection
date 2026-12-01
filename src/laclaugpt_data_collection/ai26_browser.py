@@ -18,7 +18,8 @@ from typing import Any
 from .capture_server import CaptureServer
 from .config import Settings
 from .distributed_capture import DistributedCaptureSink, HollowRecordError
-from .distributed_media_runner import MediaRunLockedError, run_distributed_media
+from .distributed_media_runner import MediaRunLockedError, S3MediaBackend, run_distributed_media
+from .storage.remote import S3ObjectStore
 from .store import utc_stamp
 from .study import load_config
 
@@ -61,6 +62,39 @@ def _text_browser_settings() -> Settings:
     return settings
 
 
+def _browser_settings() -> Settings:
+    """Resolve the normal text-only profile or the explicit TikTok media pilot.
+
+    #450 made AI26 text-only.  #568 is a bounded exception, so the default path
+    must not become multimodal just because an operator has S3 credentials in the
+    environment.  The pilot has to be named and complete: MongoDB for canonical
+    state, Allas for verified video bytes, and inline browser media capture.
+    """
+    settings = _ai26_settings()
+    if not settings.ai26_tiktok_pilot:
+        return _text_browser_settings()
+    missing = [
+        name
+        for name, value in (
+            ("LACLAUGPT_MONGODB_URI", settings.mongodb_uri),
+            ("LACLAUGPT_S3_BUCKET", settings.s3_bucket),
+            ("LACLAUGPT_S3_ENDPOINT_URL", settings.effective_s3_endpoint),
+        )
+        if not str(value or "").strip()
+    ]
+    if missing:
+        raise ValueError(
+            "AI26 TikTok pilot requires explicit distributed configuration: "
+            + ", ".join(missing)
+        )
+    if settings.record_backend not in {"auto", "mongodb"}:
+        raise ValueError("AI26 TikTok pilot requires the MongoDB record backend")
+    if settings.object_backend != "s3":
+        raise ValueError("AI26 TikTok pilot requires LACLAUGPT_OBJECT_BACKEND=s3")
+    settings.capture_media_inline = True
+    return settings
+
+
 class JsonlDistributedMirror:
     """Mirror newly appended canonical JSONL rows to the remote AI26 stack."""
 
@@ -71,8 +105,10 @@ class JsonlDistributedMirror:
         study_config: str | Path,
         data_root: str | Path,
         interval_seconds: float = 1.0,
+        collection_id: str = "",
     ) -> None:
         self.settings = settings
+        self.collection_id = collection_id.strip() or PROJECT_ID
         self.data_root = Path(data_root)
         self.normalized_dir = self.data_root / "normalized"
         self.state_path = self.data_root / ".ai26-distributed-offsets.json"
@@ -152,11 +188,11 @@ class JsonlDistributedMirror:
                     if not isinstance(record, dict):
                         raise ValueError(f"canonical row is not an object: {path}:{line_start}")
                     collection_id = str(record.get("collection_id") or PROJECT_ID)
-                    if collection_id != PROJECT_ID:
+                    if collection_id not in {PROJECT_ID, self.collection_id}:
                         raise ValueError(
                             f"AI26 mirror refuses collection_id={collection_id!r} in {path.name}"
                         )
-                    record["collection_id"] = PROJECT_ID
+                    record["collection_id"] = collection_id
                     try:
                         self.sink.ingest(record)
                     except HollowRecordError as exc:
@@ -281,13 +317,29 @@ def run_backend(
     sync_interval: float,
     forward_ports: tuple[int, ...] = (),
 ) -> int:
-    settings = _text_browser_settings()
+    settings = _browser_settings()
     if host not in _LOOPBACK and not settings.browser_allow_bridge:
         raise ValueError(
             "AI26 browser backend must bind to localhost/loopback "
             "(set LACLAUGPT_BROWSER_ALLOW_BRIDGE=1 only to bridge a WSL2 guest to a Windows browser)"
         )
     study = _ensure_ai26_study(study_config)
+    media_backend = None
+    if settings.ai26_tiktok_pilot:
+        # #568: the video response is uploaded before the request returns.  This
+        # backend is the existing S3/Allas adapter, not a second storage stack.
+        media_backend = S3MediaBackend(
+            S3ObjectStore(
+                bucket=settings.s3_bucket,
+                endpoint_url=settings.effective_s3_endpoint,
+                region_name=settings.s3_region,
+                access_key_id=settings.effective_s3_access_key,
+                secret_access_key=settings.effective_s3_secret_key,
+                prefix=f"{settings.s3_prefix_root}/{settings.project_id}",
+                signature_version=settings.s3_signature_version,
+                addressing_style=settings.s3_addressing_style,
+            )
+        )
     # #378: a host with no MongoDB/S3 credentials still has to be able to capture. Brazil26's
     # backend already degrades to local-only; AI26 used to construct the distributed sink
     # unconditionally and crashed at startup, which is why the Firefox path could not be
@@ -326,7 +378,14 @@ def run_backend(
         capture_media_inline=getattr(settings, "capture_media_inline", False),
         capture_media_max_bytes=getattr(settings, "capture_media_max_bytes", 64 * 1024 * 1024),
         allow_bridge=getattr(settings, "browser_allow_bridge", False),
+        media_backend=media_backend,
+        collection_id=settings.ai26_collection_id if settings.ai26_tiktok_pilot else "",
     )
+    server.tiktok_pilot = bool(settings.ai26_tiktok_pilot)
+    # The hook is installed only for the distributed pilot.  It records the
+    # verified Allas object and updates a canonical Mongo row that arrived first.
+    if mirror is not None and settings.ai26_tiktok_pilot:
+        server.media_handoff.on_captured = mirror.sink.link_captured_media
     # #378: /status reports what the mirror has done (or the error that stops it), so a host whose
     # captures never reach the shared plane cannot look healthy just because they are being written
     # to local JSONL.
@@ -382,12 +441,13 @@ def _mirror_if_distributed(
         study_config=study_config,
         data_root=data_root,
         interval_seconds=interval_seconds,
+        collection_id=settings.ai26_collection_id if settings.ai26_tiktok_pilot else "",
     )
 
 
 def run_check(*, study_config: str) -> int:
     study = _ensure_ai26_study(study_config)
-    settings = _text_browser_settings()
+    settings = _browser_settings()
     if not settings.mongodb_uri or settings.record_backend not in {"auto", "mongodb"}:
         raise ValueError("AI26 X capture requires the shared MongoDB record backend")
     try:
@@ -424,6 +484,7 @@ def run_media(
         data_root=data_root,
         workers=workers,
         limit=limit,
+        collection_id=settings.ai26_collection_id if settings.ai26_tiktok_pilot else None,
         use_lock=True,
     )
     result["study"] = PROJECT_ID

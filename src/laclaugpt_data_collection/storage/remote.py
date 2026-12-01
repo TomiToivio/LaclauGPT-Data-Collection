@@ -227,6 +227,67 @@ class MongoRecordStore:
         )
         return getattr(result, "upserted_id", None) is not None if result is not None else existing is None
 
+    def link_media_reference(
+        self,
+        *,
+        collection_id: str,
+        source_id: str,
+        media_index: int,
+        url: str,
+        object_ref: str,
+        sha256: str,
+        byte_size: int,
+        mime_type: str,
+    ) -> bool:
+        """Attach a verified object to one canonical row, immediately.
+
+        The browser can deliver a video after its API metadata row has already
+        reached MongoDB.  Waiting for the next media cycle would leave the row
+        ``waiting_media`` even though the bytes are already durable in Allas.
+        This targeted update is idempotent and recomputes the handoff envelope so
+        downstream analysis sees the new readiness without a rewrite race.
+        """
+        query = {
+            "project_id": self.project_id,
+            "collection_id": collection_id,
+            "source_url": source_id,
+        }
+        document = self._collection.find_one(query)
+        if document is None:
+            return False
+        content = document.get("content")
+        if not isinstance(content, dict):
+            return False
+        refs = content.get("media_references")
+        if not isinstance(refs, list):
+            return False
+        changed = False
+        for position, ref in enumerate(refs):
+            if not isinstance(ref, dict):
+                continue
+            if int(ref.get("media_index", position)) != media_index:
+                continue
+            if str(ref.get("url") or "") != url:
+                continue
+            ref["object_ref"] = object_ref
+            ref["checksum"] = sha256
+            metadata = ref.setdefault("metadata", {})
+            metadata["byte_size"] = byte_size
+            metadata["mime_type"] = mime_type
+            metadata["download_status"] = "completed"
+            changed = True
+            break
+        if not changed:
+            return False
+        document.pop("_id", None)
+        document["handoff"] = build_handoff(
+            document,
+            project_id=self.project_id,
+            run_id=str((document.get("handoff") or {}).get("run_id") or ""),
+        )
+        self._collection.replace_one(query, document)
+        return True
+
     def upsert_many(self, records: Iterable[CanonicalRecord]) -> None:
         try:
             from pymongo import ReplaceOne
@@ -483,6 +544,7 @@ class S3ObjectStore:
         payload: bytes,
         *,
         content_type: str = "application/octet-stream",
+        metadata: dict[str, str] | None = None,
         verify: bool = True,
     ) -> str:
         """Upload an object and, by default, confirm it actually landed.
@@ -504,6 +566,7 @@ class S3ObjectStore:
                 Key=resolved,
                 Body=payload,
                 ContentType=content_type,
+                Metadata=metadata or {},
             )
         except Exception as exc:  # noqa: BLE001 - classified below
             raise ObjectStoreError(
@@ -525,6 +588,13 @@ class S3ObjectStore:
                     f"upload truncated for {resolved}: sent {len(payload)} bytes, "
                     f"store reports {landed}",
                     reason="truncated_upload",
+                )
+            recorded = (head.get("Metadata") or {}).get("sha256")
+            if metadata and metadata.get("sha256") and recorded and recorded != metadata["sha256"]:
+                raise ObjectStoreError(
+                    f"upload checksum mismatch for {resolved}: "
+                    f"metadata reports {recorded}",
+                    reason="checksum_mismatch",
                 )
         return f"s3://{self.bucket}/{resolved}"
 

@@ -40,12 +40,31 @@ The SQLite path is runtime data and is ignored by Git. Use a path outside the re
 5. Start `laclaugpt-capture` locally.
 6. Navigate to a public source and click the extension button to capture the current page.
 
+## Automatic TikTok media path
+
+The extension also contains an explicit, backend-controlled response observer for
+public TikTok API and video responses. It is inactive unless `/status` advertises
+`capture_media_inline: true`; normal AI26 collection remains text-only. When the
+AI26 TikTok pilot is enabled (#568), TikTok video bytes are posted once to
+`/media-capture` and are never modified (`filter.write(event.data)` maintains the
+site's own response). The media request is bounded by
+`capture_media_max_bytes`; credentials, cookies and authorization headers are not
+sent. See `docs/AI26_TIKTOK_PILOT.md` for the operator runbook and the private
+Allas/Mongo requirements.
+
 ## Permissions
 
-The extension requests only storage, active-tab access, and localhost HTTP access for the capture service. It does not request broad social-platform host permissions or continuous webRequest interception by default.
+The extension requests only storage, active-tab access, localhost HTTP access for
+the capture service, and explicit platform host permissions for the supported
+public TikTok, Instagram, X/Twitter and TikTok CDN endpoints. It does not request
+cookies, history or broad `<all_urls>` access. Automatic response interception is
+limited to the declared platform endpoints and is controlled by the backend's
+`/status` response.
 
 ## Privacy and research safety
 
 Do not add real target lists, private endpoints, credentials or cookies to this directory. Do not commit captured payloads or browser profiles. If a future specialized extension needs broader permissions, document exactly what is captured, why the permission is needed, whether collection is automatic, and how the researcher starts/stops it.
 
-Historical automatic TikTok/API interception remains an architectural reference only. See `docs/COLLECTOR_MIGRATION.md` for the migration rationale.
+The automatic interception in `capture.js` is the current, backend-gated
+implementation described above. `docs/COLLECTOR_MIGRATION.md` remains the history
+of how the extension moved from click-only capture to this controlled path.
