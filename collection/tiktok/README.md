@@ -55,7 +55,9 @@ A missing `LACLAUGPT_S3_BUCKET` makes the uploader raise rather than write somew
 `--no-upload` exists so a parse-only run cannot be mistaken for an archived one. The settings file is
 honoured before any network work: `download = false` stores records without fetching media, and
 `upload_to_allas = false` leaves media pending with an explicit upload-disabled reason instead of
-constructing a real uploader.
+constructing a real uploader. The recovery cron also respects all three enable/download/upload switches;
+it never fetches other source types. If an upload fails after the local download, the complete staged
+file is reused on the next attempt, even if the original signed URL has expired.
 
 ## What is verified, and what is not
 
