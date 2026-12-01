@@ -1645,3 +1645,58 @@ sampling_rationale = "Tekniikka&Talous is the Finnish technology and industry tr
 priority = "P2"
 active = true
 last_verified = "2026-11-30"
+
+[[feed]]
+name = "yle_ai"
+feed_url = "https://yle.fi/rss/uutiset/tuoreimmat"
+news_profile = "yle_fi"
+poll_interval_seconds = 7200
+language = "fi"
+source_family = "mainstream news"
+sampling_rationale = "AI keyword-matched public news; no ideological classification."
+arena = "parliamentary"
+priority = "P1"
+
+[[feed]]
+name = "svenska_yle_ai"
+feed_url = "https://svenska.yle.fi/rss/senaste-nytt"
+news_profile = "yle_sv"
+poll_interval_seconds = 7200
+language = "sv"
+source_family = "mainstream news"
+sampling_rationale = "AI keyword-matched public news; no ideological classification."
+arena = "parliamentary"
+priority = "P1"
+
+[[feed]]
+name = "hs_ai"
+feed_url = "https://www.hs.fi/rss/tuoreimmat.xml"
+news_profile = "hs"
+poll_interval_seconds = 7200
+language = "fi"
+source_family = "mainstream news"
+sampling_rationale = "AI keyword-matched public news; no ideological classification."
+arena = "parliamentary"
+priority = "P1"
+
+[[feed]]
+name = "iltalehti_ai"
+feed_url = "https://www.iltalehti.fi/rss/rss.xml"
+news_profile = "iltalehti"
+poll_interval_seconds = 7200
+language = "fi"
+source_family = "mainstream news"
+sampling_rationale = "AI keyword-matched public news; no ideological classification."
+arena = "parliamentary"
+priority = "P1"
+
+[[feed]]
+name = "ilta_sanomat_ai"
+feed_url = "https://www.is.fi/rss/tuoreimmat.xml"
+news_profile = "ilta_sanomat"
+poll_interval_seconds = 7200
+language = "fi"
+source_family = "mainstream news"
+sampling_rationale = "AI keyword-matched public news; no ideological classification."
+arena = "parliamentary"
+priority = "P1"

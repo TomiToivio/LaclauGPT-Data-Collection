@@ -250,6 +250,16 @@ class MongoRecordStore:
             query["collection_id"] = collection_id
         return self._collection.find_one(query, {"_id": 1}) is not None
 
+    def news_already_collected(self, source_url: str, *, collection_id: str) -> bool:
+        """Skip existing article identities except explicitly retryable translations."""
+        query = {
+            "source_url": canonicalize_source_url(source_url),
+            "project_id": self.project_id,
+            "collection_id": collection_id,
+            "source.raw_metadata.translation_status": {"$ne": "retry"},
+        }
+        return self._collection.find_one(query, {"_id": 1}) is not None
+
     def count_by_source_since(
         self,
         source_name: str,
