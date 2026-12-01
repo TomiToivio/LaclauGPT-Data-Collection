@@ -209,6 +209,24 @@ Lock files live under `data/tmp/`. Their presence alone does not mean a process 
 
 A healthy tick logs one JSON line with `"status": "ok"` and `"errors": []`. `duplicate_leases` rising over time is **expected and healthy** — it means already-collected sources were skipped rather than duplicated. `records_synced: 0` with a positive `duplicate_leases` is a successful no-op tick, not a failure.
 
+### Consecutive-failure alert (#552)
+
+A single failed tick is normal log noise; twelve failed ticks are an outage. The wrapper records every terminal tick in `data/status/ai26-laskin-collect.health.json` and emits an explicit line to the log when the failure state crosses the threshold:
+
+```text
+AI26 COLLECTION ALERT: 2 consecutive non-zero ticks (threshold 2); state=.../data/status/ai26-laskin-collect.health.json; inspect data/logs/ai26-laskin-collect.log and restore a clean, deployed checkout
+```
+
+The daily maintenance reader must run the check and act on exit 2:
+
+```bash
+python scripts/check_ai26_collection_health.py --check
+# exit 0 = healthy; exit 2 = >=2 consecutive failures or no successful tick
+# for the last 2.5 hours. --json is available for an automated reader.
+```
+
+The check covers both observed failure modes: repeated `runner_status=2` ticks and a stage that stopped running while the last successful tick ages past 2.5 hours. Overrides: `LACLAUGPT_AI26_FAILURE_ALERT_THRESHOLD` (default 2), `LACLAUGPT_AI26_STALE_HOURS` (default 2.5), and `LACLAUGPT_AI26_COLLECT_HEALTH` (state path). The alert tells you to restore the checkout and deploy `origin/main`; it does not bypass the runtime guard.
+
 ## 8. Update safely
 
 ```bash
