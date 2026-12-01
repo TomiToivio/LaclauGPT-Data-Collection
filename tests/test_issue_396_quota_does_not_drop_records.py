@@ -63,6 +63,9 @@ def _sink(objects) -> DistributedCaptureSink:  # noqa: ANN001
     sink.records = _Records()
     sink.objects = objects
     sink.redis = None
+    # #568: the sink carries an optional media-state store; a stub built without __init__
+    # must say "none" explicitly rather than relying on the attribute being absent.
+    sink.media_state = None
     sink.notification_errors = []
     sink.pending_raw_uploads = 0
     return sink
