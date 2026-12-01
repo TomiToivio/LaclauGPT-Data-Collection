@@ -180,3 +180,22 @@ def test_the_laskin_variant_of_the_failure_line_is_parsed():
     assert last_failure_detail([line_with_reason]) == (
         "production checkout must be on main (found feat/553-news-fi-sv)"
     )
+
+
+def test_replay_ignores_cycles_after_the_assessed_instant():
+    """`--now` must replay a past window, not read the future part of the log.
+
+    Without this, replaying the incident at 00:30 saw the 06:10 recovery and reported `ok` with a
+    negative age — the one number the tool exists to produce.
+    """
+    lines = cycle(START)
+    for hour in range(1, 13):
+        lines += cycle(START + timedelta(hours=hour), status=2)
+    lines += cycle(START + timedelta(hours=13))  # recovery, hours after the replay instant
+
+    verdict = assess(lines, now=START + timedelta(hours=6, minutes=20))
+
+    assert verdict["status"] == "alert"
+    assert verdict["consecutive_failures"] == 6
+    # the clean cycle's end marker lands 25 s after its start
+    assert verdict["age_hours"] == pytest.approx(6 + 20 / 60 - 25 / 3600, abs=0.01)
