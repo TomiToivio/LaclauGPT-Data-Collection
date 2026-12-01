@@ -27,16 +27,21 @@ class MongoMediaStateStore:
         project_id: str,
         client: Any | None = None,
     ) -> None:
-        try:
-            from pymongo import MongoClient
-        except ImportError as exc:  # pragma: no cover - optional dependency
-            raise RuntimeError(
-                "Install laclaugpt-data-collection[distributed] for MongoDB media state"
-            ) from exc
         if not uri and client is None:
             raise ValueError("media state requires a MongoDB URI")
+        # pymongo is an optional extra, and an injected client makes it unnecessary: import it only
+        # when this store has to open the connection itself, so a caller (and CI) can keep the
+        # module importable without the distributed dependencies installed.
+        if client is None:
+            try:
+                from pymongo import MongoClient
+            except ImportError as exc:  # pragma: no cover - optional dependency
+                raise RuntimeError(
+                    "Install laclaugpt-data-collection[distributed] for MongoDB media state"
+                ) from exc
+            client = MongoClient(uri)
         self.project_id = project_id
-        self._client = client or MongoClient(uri)
+        self._client = client
         self._collection = self._client[database][collection]
         self._collection.create_index(
             [("project_id", 1), ("collection_id", 1), ("url", 1)],

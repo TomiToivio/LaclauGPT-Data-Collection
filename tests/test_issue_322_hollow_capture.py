@@ -20,6 +20,7 @@ from laclaugpt_data_collection.distributed_capture import DistributedCaptureSink
 )
 def test_hollow_record_rejected_before_any_storage_or_publication(source_url: str) -> None:
     sink = object.__new__(DistributedCaptureSink)
+    sink.media_state = None  # #568: a stub bypasses __init__, so say "no media state" explicitly
     calls: list[str] = []
     sink.settings = SimpleNamespace(project_id="ai26", run_id="test")
     sink.objects = SimpleNamespace(put_bytes=lambda *a, **k: calls.append("s3"))
@@ -42,6 +43,7 @@ def test_hollow_record_rejected_before_any_storage_or_publication(source_url: st
 )
 def test_record_with_evidence_passes_hollow_guard(evidence: dict) -> None:
     sink = object.__new__(DistributedCaptureSink)
+    sink.media_state = None  # #568: see above
     record = {"source_url": "https://example.invalid/post/1", **evidence}
     sink.settings = SimpleNamespace(
         project_id="other", run_id="test", machine="test", execution="test",
