@@ -2,6 +2,15 @@
 
 [![CI](https://github.com/TomiToivio/LaclauGPT-Data-Collection/actions/workflows/ci.yml/badge.svg)](https://github.com/TomiToivio/LaclauGPT-Data-Collection/actions/workflows/ci.yml)
 
+[![DOI](https://zenodo.org/badge/github/1371767578.svg)](https://doi.org/10.5281/zenodo.24714908)
+
+## Software citation and archival
+
+LaclauGPT releases are archived in Zenodo.
+
+- Software DOI: [https://doi.org/10.5281/zenodo.24714838](https://doi.org/10.5281/zenodo.24714908)
+- Citation metadata: [CITATION.cff](CITATION.cff)
+
 Acquire, extract and normalize public digital research material into canonical records with source identity and provenance. Collection does not perform discourse analysis.
 
 ## Research projects
