@@ -95,7 +95,7 @@ def pending_media(collection: Any, *, limit: int = 50) -> list[dict[str, Any]]:
         raise ValueError("limit must be at least 1")
     return list(
         collection.find(
-            {"source_downloaded": False, "source_file": {"$ne": None}},
+            {"source_type": "tiktok", "source_downloaded": False, "source_file": {"$ne": None}},
             {"source_url": 1, "source_file": 1, "source_id": 1, "source_json": 1},
         ).limit(limit)
     )
