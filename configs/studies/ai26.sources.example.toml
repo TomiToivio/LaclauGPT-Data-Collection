@@ -1700,3 +1700,15 @@ source_family = "mainstream news"
 sampling_rationale = "AI keyword-matched public news; no ideological classification."
 arena = "parliamentary"
 priority = "P1"
+
+
+# #558: public plenary speech keyword sample; not an ideological classification.
+[[eduskunta_query]]
+name = "eduskunta_ai_speeches"
+query = "tekoäly"
+language = "fi"
+arena = "parliamentary"
+source_family = "Finland legislative debate"
+priority = "P1"
+poll_minutes = 1440
+max_pages = 100
