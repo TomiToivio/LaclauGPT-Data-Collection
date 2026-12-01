@@ -27,51 +27,28 @@ from html import unescape
 from html.parser import HTMLParser
 from typing import Any, Iterable
 
+from .news_sources import ALIASES, NEWS_SOURCES
+
+#: The standalone collector's run reports use the publisher's own name where the manifest uses a short
+#: profile key; one key per source, so a feed is never polled twice under two names.
+_DISPLAY = {canonical: alias for alias, canonical in ALIASES.items()}
+
 #: One rule per publisher. `container` is the publisher's own editorial element (the issue names them);
 #: `fallback` is used only when the container yields nothing, and is always reported in the metadata.
+# The five sources live in one table (`news_sources.py`) shared with the runner path; this module holds
+# no literals of its own for them. `tests/test_issue553_source_table.py` fails if the two drift apart.
 SOURCE_RULES: dict[str, dict[str, Any]] = {
-    "yle_uutiset": {
-        "feed_url": "https://yle.fi/rss/uutiset/tuoreimmat",
-        "language": "fi",
-        "keyword": "tekoäly",
-        "match_categories": True,
-        "container": "article",
-        "paywall_categories": (),
-    },
-    "svenska_yle": {
-        "feed_url": "https://svenska.yle.fi/rss/senaste-nytt",
-        "language": "sv",
-        "keyword": "artificiell intelligens",
-        "match_categories": True,
-        "container": "article",
-        "paywall_categories": (),
-    },
-    "helsingin_sanomat": {
-        "feed_url": "https://www.hs.fi/rss/tuoreimmat.xml",
-        "language": "fi",
-        "keyword": "tekoäly",
-        "match_categories": False,
-        "container": "article",
-        "paywall_categories": ("tilaajille",),
-    },
-    "iltalehti": {
-        "feed_url": "https://www.iltalehti.fi/rss/rss.xml",
-        "language": "fi",
-        "keyword": "tekoäly",
-        "match_categories": False,
-        "container": "div.article-body",
-        "paywall_categories": (),
-    },
-    "ilta_sanomat": {
-        "feed_url": "https://www.is.fi/rss/tuoreimmat.xml",
-        "language": "fi",
-        "keyword": "tekoäly",
-        "match_categories": False,
-        "container": "section.article-body",
-        "paywall_categories": (),
-    },
+    _DISPLAY.get(name, name): {
+        "feed_url": str(rule["feed_url"]),
+        "language": str(rule["language"]),
+        "keyword": str(rule["keyword"]),
+        "match_categories": bool(rule["match_categories"]),
+        "container": str(rule["selector"]),
+        "paywall_categories": tuple(str(marker) for marker in rule["paywall_markers"]),  # type: ignore[union-attr]
+        "profile": name,
+    }
+    for name, rule in NEWS_SOURCES.items()
 }
-
 _TAG = re.compile(r"<[^>]+>")
 _CDATA = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
 _SPACE = re.compile(r"\s+")

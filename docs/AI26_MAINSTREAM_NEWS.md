@@ -56,3 +56,10 @@ in the restricted development environment; actual publisher extraction,
 Firefox fallback and Google Translate service performance require Laskin
 validation before rollout. The offline probes establish API/schema compatibility,
 not current publisher layout or translation accuracy.
+
+## One source table, two collectors
+
+The five sources are defined once in `collectors/news_sources.py`. This runner path and the standalone
+two-hourly collector (`collectors/news_fi_sv.py`, see `docs/AI26_NEWS_FI_SV.md`) both derive from it, and
+`tests/test_issue553_source_table.py` fails if they disagree on a selector, keyword, language, category leg
+or paywall marker. Do not add a sixth source to only one of them.

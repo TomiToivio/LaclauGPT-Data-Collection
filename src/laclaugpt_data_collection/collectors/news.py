@@ -14,13 +14,19 @@ from ..browser_fetch import firefox_fetch
 from ..models import CollectionProvenance, NormalizedRecord, canonicalize_source_url
 from ..web_fetch import fetch_html_page
 from .base import CollectionResult
+from .news_sources import NEWS_SOURCES
 
+# The five sources live in one table (`news_sources.py`); this module holds no literals of its own for
+# them, and `tests/test_issue553_source_table.py` fails if the two drift apart.
 PROFILES = {
-    "yle_fi": ("fi", "tekoäly", "article", True, "yle.fi"),
-    "yle_sv": ("sv", "artificiell intelligens", "article", True, "yle.fi"),
-    "hs": ("fi", "tekoäly", "article", False, "hs.fi"),
-    "iltalehti": ("fi", "tekoäly", "div.article-body", False, "iltalehti.fi"),
-    "ilta_sanomat": ("fi", "tekoäly", "section.article-body", False, "is.fi"),
+    name: (
+        str(rule["language"]),
+        str(rule["keyword"]),
+        str(rule["selector"]),
+        bool(rule["match_categories"]),
+        str(rule["domain"]),
+    )
+    for name, rule in NEWS_SOURCES.items()
 }
 
 
@@ -37,7 +43,10 @@ def categories(entry: Any) -> list[str]:
 def qualifies(entry: Any, profile: str) -> bool:
     _, term, _, use_categories, _ = PROFILES[profile]
     tags = categories(entry)
-    if any(tag.casefold() == "tilaajille" for tag in tags):
+    # Paywall markers come from the shared table (#553): a literal here would be a second source of
+    # truth, and the publisher that adds a marker would be collected as if it were free.
+    markers = {str(marker).casefold() for marker in NEWS_SOURCES[profile]["paywall_markers"]}  # type: ignore[union-attr]
+    if any(tag.casefold() in markers for tag in tags):
         return False
     fields = [clean(str(entry.get(key, ""))) for key in ("title", "summary", "description")]
     if use_categories:
