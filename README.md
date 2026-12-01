@@ -24,6 +24,9 @@ Acquire, extract and normalize public digital research material into canonical r
 | EP24 | Historical | European Parliament elections; multimodal methodological case |
 
 One generic pipeline is the approved direction: projects are versioned configurations and research views, not software forks. Multi-project support is being introduced incrementally; AI26 remains the active runtime. FI27 is not yet activated and restricted EP24 data remain separate. [Multi-project architecture](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/architecture/MULTI_PROJECT_RESEARCH.md).
+
+A post is captured once by canonical `source_url`; independent discoveries are separate provenance events. A Finnish politician discussing AI may belong to both AI26 and FI27 after Analysis Step 0 independently assesses each active study. Discovery alone does not establish membership. See [multi-study discovery](docs/MULTI_STUDY_DISCOVERY.md) for the opt-in adapter and disabled FI27 configuration.
+
 ## The pipeline
 
 | Repository | Responsibility |

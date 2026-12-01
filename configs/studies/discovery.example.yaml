@@ -1,0 +1,31 @@
+# Shadow-only public source-family configuration. No live targets or scheduling.
+enabled: false
+studies:
+  - study_id: ai26
+    version: 1
+    status: active
+    enabled: true
+    scope: Substantive AI discourse worldwide
+    languages: [en, fi, sv]
+    sources:
+      - source_id: parliament
+        family: parliamentary speeches
+        enabled: true
+      - source_id: public_discourse
+        family: public political and technological communication
+        enabled: true
+  - study_id: fi27
+    version: 1
+    status: planned
+    enabled: false
+    scope: Finnish parliamentary election discourse, campaigns and policy debates
+    languages: [fi, sv, en]
+    sources:
+      - source_id: parliament
+        family: Finnish parliamentary speeches
+      - source_id: parties
+        family: party programmes and first-party campaign statements
+      - source_id: candidates
+        family: public candidate political communication
+      - source_id: election_news
+        family: Finnish and Swedish election reporting
