@@ -122,7 +122,19 @@ runtime_json=$("${RUNTIME_CHECK[@]}" --json)
 runtime_check_status=$?
 set -e
 if [[ "$runtime_check_status" -gt 1 ]] || [[ -z "$runtime_json" ]]; then
-  echo "[$(date -Is)] AI26 runtime verification failed closed; collection stopped" >&2
+  # #552: a bare "failed closed" line made a twelve-cycle outage look like noise. Name the
+  # reason the guard itself gave, so the log and the health reader both say what to fix.
+  runtime_reason=$(printf '%s' "$runtime_json" | "${RUNTIME_CHECK[0]}" -c '
+import json, sys
+try:
+    verdict = json.load(sys.stdin)
+except ValueError:
+    print("unreadable runtime verdict")
+else:
+    reasons = verdict.get("blocking_reasons") or []
+    print("; ".join(str(r) for r in reasons) if reasons else verdict.get("status", "blocked"))
+' 2>/dev/null || true)
+  echo "[$(date -Is)] AI26 runtime verification failed closed: ${runtime_reason:-unknown reason}; collection stopped" >&2
   exit 2
 fi
 printf '%s\n' "$runtime_json"
