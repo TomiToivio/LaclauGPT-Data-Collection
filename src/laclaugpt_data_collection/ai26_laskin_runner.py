@@ -78,6 +78,7 @@ _NON_BROWSER_TABLES = (
     "mastodon_account",
     "youtube_source",
     "scholarly_query",
+    "eduskunta_query",
 )
 
 # Optional dependency contract for configured source families. Keep this aligned with
@@ -313,6 +314,14 @@ def _records_for_job(
     retry_policy: RetryPolicy | None = None,
 ) -> tuple[list[CanonicalRecord], list[str]]:
     kind = str(row["kind"])
+    if kind == "eduskunta_query":
+        from .collectors.eduskunta import scan
+
+        records, warnings = scan(str(row.get("query") or "tekoäly"),
+                                 max_pages=int(row.get("max_pages", 100)))
+        return [_stamp(r, row, collection_id=collection_id, worker_id=worker_id)
+                for r in records], warnings
+
     if kind == "bluesky_account":
         handle = str(row.get("handle") or "").strip()
         if not handle:
@@ -743,6 +752,24 @@ def run_phase1_laskin(
                 reason="collector_warnings" if source_warnings else "",
                 records_collected=len(records),
             )
+            speech_status: dict[str, str] = {}
+            translation_attempts = 0
+            if row.get("kind") == "eduskunta_query":
+                # Scan all search pages, then prioritize unseen and amended eligible
+                # speeches over translation retries. Otherwise the tick cap would
+                # re-ingest the same top-ranked page forever.
+                speech_status = {
+                    record.source_url: sink.records.eduskunta_revision_status(record, collection_id=routed)
+                    for record in records
+                    if not policy.publication_date_floor or
+                    (parse_source_time(record.source.created_at) or policy.publication_date_floor)
+                    >= policy.publication_date_floor
+                }
+                records.sort(key=lambda r: {"new": 0, "changed": 0, "pending": 1, "complete": 2}
+                             .get(speech_status.get(r.source_url, ""), 3))
+                outcome["search_matches"] = len(records)
+                outcome["excluded_before_floor"] = len(records) - len(speech_status)
+                outcome["unchanged"] = sum(s == "complete" for s in speech_status.values())
             for record in records:
                 published = parse_source_time(record.source.created_at)
                 if policy.publication_date_floor and published and published < policy.publication_date_floor:
@@ -751,6 +778,18 @@ def run_phase1_laskin(
                     continue
                 if synced >= remaining:
                     break
+                if row.get("kind") == "eduskunta_query":
+                    status = speech_status.get(record.source_url)
+                    if status == "complete":
+                        continue
+                    if translation_attempts >= per_source_limit:
+                        break
+                    from .collectors.eduskunta import translate
+                    translation_attempts += 1
+                    translated = translate(record)
+                    if status == "pending" and not translated:
+                        # Keep original and existing downstream state on a failed retry.
+                        continue
                 if record.provenance:
                     provenance = record.provenance[-1]
                     provenance.metadata["caller"] = settings.caller
