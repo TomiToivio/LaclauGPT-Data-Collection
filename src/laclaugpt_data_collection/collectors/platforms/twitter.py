@@ -87,6 +87,27 @@ def _copy_with_id(tweet: dict) -> dict:
     return copied
 
 
+def _candidate_from_tweet_results(value: Any) -> dict | None:
+    """Return one identified tweet from a ``tweet_results`` object."""
+    if not isinstance(value, dict) or not value.get("result"):
+        return None
+    tweet = _unwrap_tweet(value["result"])
+    return _copy_with_id(tweet) if tweet and _tweet_id(tweet) else None
+
+
+def _tweet_from_item_content(content: Any) -> dict | None:
+    """Read a tweet from an entry's ``itemContent``, including module wrappers."""
+    if not isinstance(content, dict):
+        return None
+    item_content = content.get("itemContent")
+    if not isinstance(item_content, dict):
+        nested = content.get("item")
+        item_content = nested.get("itemContent") if isinstance(nested, dict) else None
+    if not isinstance(item_content, dict):
+        return None
+    return _candidate_from_tweet_results(item_content.get("tweet_results"))
+
+
 def _timeline_candidates(root: Any) -> list[dict]:
     """Collect tweet results from timeline instructions without mirroring query IDs."""
     found: list[dict] = []
@@ -98,31 +119,15 @@ def _timeline_candidates(root: Any) -> list[dict]:
         content = entry.get("content") or entry.get("item") or entry
         if not isinstance(content, dict):
             return
-        item_content = content.get("itemContent")
-        if not isinstance(item_content, dict):
-            nested_item = content.get("item")
-            item_content = nested_item.get("itemContent") if isinstance(nested_item, dict) else None
 
-        result = (
-            (item_content.get("tweet_results") or {}).get("result")
-            if isinstance(item_content, dict)
-            else None
-        )
-        if result:
-            tweet = _unwrap_tweet(result)
-            if tweet and _tweet_id(tweet):
-                found.append(_copy_with_id(tweet))
+        candidate = _tweet_from_item_content(content)
+        if candidate:
+            found.append(candidate)
 
         for module_item in content.get("items") or []:
-            if not isinstance(module_item, dict):
-                continue
-            nested = (module_item.get("item") or {}).get("itemContent") or module_item.get("itemContent")
-            if not isinstance(nested, dict):
-                continue
-            result = (nested.get("tweet_results") or {}).get("result")
-            tweet = _unwrap_tweet(result)
-            if tweet and _tweet_id(tweet):
-                found.append(_copy_with_id(tweet))
+            candidate = _tweet_from_item_content(module_item)
+            if candidate:
+                found.append(candidate)
 
     def walk(node: Any) -> None:
         if isinstance(node, list):
@@ -152,9 +157,9 @@ def _timeline_candidates(root: Any) -> list[dict]:
 
         direct = node.get("tweet_results")
         if isinstance(direct, dict) and direct.get("result"):
-            tweet = _unwrap_tweet(direct["result"])
-            if tweet and _tweet_id(tweet):
-                found.append(_copy_with_id(tweet))
+            candidate = _candidate_from_tweet_results(direct)
+            if candidate:
+                found.append(candidate)
             return
 
         for key, value in node.items():

@@ -28,6 +28,54 @@ def test_capture_ignores_other_platforms() -> None:
     assert twitter.capture(fx.TIMELINE, "https://instagram.com/x", "UserTweets") == []
 
 
+def test_capture_module_item_and_pin() -> None:
+    pinned = {**fx.MODERN_TWEET, "rest_id": "1500000000000000002"}
+    nested = {**fx.MODERN_TWEET, "rest_id": "1500000000000000003"}
+    payload = {
+        "data": {
+            "timeline": {
+                "instructions": [
+                    {
+                        "type": "TimelinePinEntry",
+                        "entry": {
+                            "content": {
+                                "itemContent": {
+                                    "tweet_results": {"result": pinned},
+                                }
+                            }
+                        },
+                    },
+                    {
+                        "type": "TimelineAddEntries",
+                        "entries": [
+                            {
+                                "content": {
+                                    "items": [
+                                        {
+                                            "item": {
+                                                "itemContent": {
+                                                    "tweet_results": {"result": nested},
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        ],
+                    },
+                ]
+            }
+        }
+    }
+
+    tweets = twitter.capture(payload, PAGE, "i/api/graphql/abc/UserTweets")
+
+    assert [tweet["id"] for tweet in tweets] == [
+        "1500000000000000002",
+        "1500000000000000003",
+    ]
+
+
 def test_map_item_shape() -> None:
     mapped = twitter.map_item(fx.MODERN_TWEET, {"source_platform_url": PAGE})
     assert mapped["id"] == "1500000000000000001"

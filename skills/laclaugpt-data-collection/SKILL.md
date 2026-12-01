@@ -1,10 +1,10 @@
-**Publication policy (2026-11-30): The former phases 1–4 are retired and irrelevant to current planning.** Tomi will write a new manuscript soon, potentially combining theory, methodology and preliminary results formerly assigned to phases 1–3. Do not plan, prioritize or organize current research by phase. Existing phase-labelled documents and identifiers are historical or compatibility material only. Collection, Analysis and Visualization evolve continuously on `main`; preserve scientific, privacy, provenance and module-boundary constraints.
+**Publication policy (2026-11-30): The former phases 1–4 are retired and irrelevant to current planning.** Tomi will write a new manuscript soon, potentially combining theory, methodology and preliminary results formerly assigned to phases 1–3. Do not plan, prioritize or organize current research by phase. Existing phase-labelled documents and identifiers are historical or compatibility material only. Collection, Analysis and Visualization evolve continuously on `develop`, with validated releases on `main`; preserve scientific, privacy, provenance and module-boundary constraints.
 
 **Tomi-owned manuscript:** [PAPER_DRAFT.md](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md) is read-only for agents on every branch. Tomi alone rewrites it. Do not edit, regenerate, merge proposals into, or otherwise change the manuscript without explicit authorization for the exact edit. Put evidence-backed suggestions in [research/drafts/](https://github.com/TomiToivio/LaclauGPT/tree/main/research/drafts); proposals are not adopted merely by merging them.
 
 # LaclauGPT Data Collection agent skill
 
-> **Branch policy:** work against `main`. the retired paper phases do not govern development; `phase-2`, `phase-1` and `phase-0` are preserved historical snapshots, not mirrors to keep in sync.
+> **Branch policy:** `main` is stable production; branch from `develop` and target `develop` with reviewed feature/fix PRs. Historical phase branches remain archival, not synchronized.
 
 Operate Collection through the same canonical APIs used by the CLI. Never create a separate agent-only collector path.
 
@@ -83,14 +83,15 @@ Research notes, agent commentary and preliminary observations are interpretation
 Never commit to `main` directly. Create a branch first:
 
 ```bash
-git switch -c issue-<n>-<short-slug>
+git fetch origin
+git switch -c feature/issue-<n>-<short-slug> origin/develop
 ```
 
-Open a pull request for human review. Push the branch early with a bounded first increment, keep committing to the same branch, and report the branch, the commit and the test status on the issue.
+Open a pull request targeting `develop` for human review. Push the branch early with a bounded first increment, keep committing to the same branch, and report the branch, the commit and the test status on the issue.
 
 Before proposing a merge, run the repository quality gates: the public-tree check, Ruff, the mypy gate and pytest. All tests must remain offline and synthetic — never make CI depend on MongoDB, Redis, S3/Allas, a browser or private credentials.
 
-If `main` has advanced while you worked, rebase on the updated `main` and re-run the gates. Never force-push a shared branch, and do not merge your own pull request without human review.
+If `develop` has advanced while you worked, rebase on the updated `develop` and re-run the gates. Never force-push a shared branch, and do not merge your own pull request without human review.
 
 ## Public-safety checklist before any push
 
@@ -102,3 +103,13 @@ If `main` has advanced while you worked, rebase on the updated `main` and re-run
 - Generated data and logs remain below the ignored `data/` tree.
 
 Inspect the diff and run the public-tree check before pushing. A passing local test run does not prove the change is publishable.
+
+## Stable main and development workflow (2026-12-01)
+
+- `main` is the stable production and scientific release branch, not a routine development target. Use tested releases or pinned commits for reproducible research.
+- `develop` is the shared integration branch. Start each issue on a short-lived `feature/issue-<n>-<slug>` or `fix/issue-<n>-<slug>` branch from current `develop`. Open PRs against `develop`, not `main`.
+- Agents must not commit directly to `main`, merge their own PRs without human review, or force-push shared branches. Run the existing quality gates and relevant integration tests before requesting review.
+- Promote a validated `develop` snapshot to `main` through a reviewed release PR only with Tomi's approval. Verify cross-module compatibility, data migrations, and end-to-end operation; record the release tag or commit.
+- An urgent production hotfix may branch from `main` only with Tomi's explicit approval; review and test it, merge through a PR, and incorporate the fix back into `develop`.
+- Production Laskin, Roihu and Jeeves deployments use stable `main` or a pinned validated release. Test development builds in isolated checkouts and test datasets; never disrupt active jobs or silently change production.
+- Historical branches are archival, not development or synchronization targets. The current manuscript ownership and all privacy, provenance and TOMI-LOCKED rules remain unchanged.

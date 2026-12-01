@@ -637,8 +637,6 @@ class Handler(BaseHTTPRequestHandler):
                     self.server.stats["media_linked"] += self.server.media_handoff.register_record(
                         record
                     )
-                inserted = self.server.store.upsert_post(record, raw_ref)
-                if getattr(self.server, "capture_media_inline", False):
                     queue = getattr(self.server, "immediate_media", None)
                     if queue is not None:
                         # Only references the store does not already hold are worth a download;
@@ -646,6 +644,10 @@ class Handler(BaseHTTPRequestHandler):
                         accepted = queue.submit_record(record)
                         if accepted:
                             self.server.stats["media_immediate_submitted"] += accepted
+                # The upsert comes after the inline handoff: a media byte capture that arrived
+                # before this payload is reconciled first, so the canonical row is written with
+                # its object_ref rather than being repaired by a later media cycle.
+                inserted = self.server.store.upsert_post(record, raw_ref)
                 if inserted:
                     new_posts += 1
                     new_records.append(record)
