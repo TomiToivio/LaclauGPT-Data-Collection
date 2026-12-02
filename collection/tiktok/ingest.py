@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from . import database, download, scraper
+from . import database, diagnosis, download, scraper
 from .config import Settings, load
 from .schema import utc_now
 
@@ -93,11 +93,18 @@ def ingest(
         limit=settings.max_videos,
         request_url=request_url,
     )
+    # A capture that yields nothing has a cause, and it is not always "the account has no videos". Naming it here
+    # means a pilot run says `session_required` instead of `parsed: 0` and sending someone to look for a bug.
+    reason = diagnosis.diagnose(payload, parsed=len(records))
     fetcher = fetcher or download.HttpFetcher()
     uploader = _uploader_for(settings, uploader)
-    return store(
+    summary = store(
         records, settings=settings, collection=collection, fetcher=fetcher, uploader=uploader
     )
+    # The diagnosis is about the payload, which only this function has; storage reports what it stored.
+    summary["reason"] = reason
+    summary["video_count"] = diagnosis.video_count(payload)
+    return summary
 
 
 def store(
@@ -113,6 +120,7 @@ def store(
     Split out of ``ingest`` so a different front end (an HTTP fetch, a re-import) can
     feed the same storage step instead of growing a second download path.
     """
+
     inserted = updated = archived = failed = skipped_media = 0
     reasons: dict[str, str] = {}
     fetcher = fetcher or download.HttpFetcher()
