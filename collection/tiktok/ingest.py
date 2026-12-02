@@ -93,6 +93,26 @@ def ingest(
         limit=settings.max_videos,
         request_url=request_url,
     )
+    fetcher = fetcher or download.HttpFetcher()
+    uploader = _uploader_for(settings, uploader)
+    return store(
+        records, settings=settings, collection=collection, fetcher=fetcher, uploader=uploader
+    )
+
+
+def store(
+    records: list[dict[str, Any]],
+    *,
+    settings: Settings,
+    collection: Any,
+    fetcher: download.Fetcher | None = None,
+    uploader: download.Uploader | None = None,
+) -> dict[str, Any]:
+    """Upsert the records, then download and archive each one that still needs media.
+
+    Split out of ``ingest`` so a different front end (an HTTP fetch, a re-import) can
+    feed the same storage step instead of growing a second download path.
+    """
     inserted = updated = archived = failed = skipped_media = 0
     reasons: dict[str, str] = {}
     fetcher = fetcher or download.HttpFetcher()
