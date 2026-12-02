@@ -40,9 +40,6 @@ def open_database(settings: Settings, *, uri: str | None = None) -> Any:
     if not settings.enabled:
         raise SystemExit("Pilot disabled")
 
-    from pymongo import MongoClient
-    from redis import Redis
-
     resolved = uri or os.environ.get("LACLAUGPT_MONGODB_URI", "")
     if not resolved:
         raise SystemExit(
@@ -53,6 +50,11 @@ def open_database(settings: Settings, *, uri: str | None = None) -> Any:
         urlparse(url).hostname not in ("localhost", "127.0.0.1") for url in (resolved, redis_url)
     ):
         raise SystemExit("Use local MongoDB and Redis")
+
+    # Drivers last: every refusal above has to be answerable on a machine that has none of them installed.
+    from pymongo import MongoClient
+    from redis import Redis
+
     Redis.from_url(redis_url).ping()
     client = MongoClient(resolved, serverSelectionTimeoutMS=5000)
     client.admin.command("ping")
