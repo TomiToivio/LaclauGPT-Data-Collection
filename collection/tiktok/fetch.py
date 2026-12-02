@@ -21,20 +21,24 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import sys
 from datetime import datetime, timezone
 
 from .config import Settings, load
 from .ingest import open_database, store
 from .schema import build
 
-YTDLP = "yt-dlp"
+#: Run yt-dlp through *this* interpreter, not through PATH. A collector started from cron, a service unit or an
+#: editor task has a different PATH than the shell it was installed from, and then "yt-dlp is installed" is true for
+#: `python -m yt_dlp` and false for the name — which is exactly how the first localhost run failed.
+YTDLP = (sys.executable, "-m", "yt_dlp")
 
 
 def entries_for(account: str, limit: int) -> list[dict]:
     """The account's most recent videos, as yt-dlp describes them. No browser involved."""
     result = subprocess.run(
         [
-            YTDLP,
+            *YTDLP,
             "--flat-playlist",
             "--playlist-end",
             str(limit),
@@ -60,7 +64,7 @@ def media_url_for(video_url: str) -> str | None:
     store HTML and call it media, so the stream URL has to be resolved first.
     """
     result = subprocess.run(
-        [YTDLP, "-f", "b", "--get-url", "--no-warnings", video_url],
+        [*YTDLP, "-f", "b", "--get-url", "--no-warnings", video_url],
         capture_output=True,
         text=True,
         timeout=120,
@@ -86,7 +90,7 @@ class YtDlpFetcher:
 
         page = self.pages.get(url, url)
         result = subprocess.run(
-            [YTDLP, "-f", "b", "--no-warnings", "-o", "-", page],
+            [*YTDLP, "-f", "b", "--no-warnings", "-o", "-", page],
             capture_output=True,
             timeout=300,
             check=False,
