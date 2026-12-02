@@ -78,8 +78,12 @@ arenas:
     # Issue #249: only platforms with an ACTIVE manifest row able to feed this
     # arena are declared.
     #   - `youtube`: all five [[youtube_source]] rows are `active = false`.
-    #   - `mastodon`: both [[mastodon_account]] rows are configured for the
-    #     elites arena only, so no mastodon source feeds grassroots.
+    #   - `mastodon`: both [[mastodon_account]] rows were configured for the
+    #     elites arena only, so no mastodon source fed grassroots. 2026-12-02: a
+    #     grassroots mastodon row was added (AlgorithmWatch, digital-rights
+    #     stratum) but it is not deployed to the runtime manifest yet, so the
+    #     platform stays undeclared here until that row actually collects --
+    #     declaring it now would claim a stratum the stage cannot feed.
     #   - `tiktok` / `instagram`: no source rows exist and
     #     `platforms.<p>.enabled` is false, so nothing can collect them here.
     # The inactive/absent rows remain configured as sampling intention; they are
@@ -402,6 +406,28 @@ groups:
     accounts:
       bluesky:
         - eff.org
+      # 2026-12-02: the group was Bluesky-only, and so was the whole grassroots
+      # arena -- both mastodon rows in the tracked manifest were elites-only
+      # (the config's own arena note said so), which is why the store holds 144
+      # mastodon records and none of them are grassroots. AlgorithmWatch is a
+      # German algorithmic-accountability organisation that campaigns on
+      # automated decision-making, data protection and democratic control of
+      # algorithmic systems, i.e. this group's declared stratum, and it is the
+      # arena's first reachable mastodon source. Verified live 2026-12-02 through
+      # the public Mastodon API on chaos.social (no auth): account created
+      # 2022-04-26, 899 statuses, 6 626 followers, newest status 2026-11-26,
+      # 7 of the 20 most recent posts carry AI/algorithm/surveillance vocabulary,
+      # posting in German and English -- German is a language the frame barely
+      # holds (de: 32 records in the 2026-12-02 audit). Volume is low (about two
+      # posts a week), so this is a platform and language diversification, not a
+      # volume remedy. Inclusion is a SAMPLING decision (institutional position,
+      # public visibility, declared stratum) and NEVER an ideological
+      # classification of the actor; positions are inferred downstream from
+      # documents. Note that the row only becomes collectable once the tracked
+      # manifest is deployed to the private runtime manifest, which is currently
+      # six audited sources behind (see the drift in the collection log).
+      mastodon:
+        - "@algorithmwatch@chaos.social"
 
   - id: grassroots_datacentre_energy_conflict
     name: Data-centre, energy and environmental conflict mobilisation

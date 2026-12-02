@@ -968,6 +968,30 @@ arena = "elites"
 source_family = "Critical AI / language-model critique"
 priority = "P1"
 
+# 2026-12-02: first grassroots mastodon row in the study. Both earlier mastodon
+# rows are elites-only, so the 144 mastodon records in the store are all elites
+# while the grassroots arena declares "surveillance and data extraction" and
+# "public-interest and emancipatory uses of automation". AlgorithmWatch is a
+# German algorithmic-accountability organisation working on automated
+# decision-making, data protection and democratic control of algorithmic
+# systems -- the digital-rights stratum this row feeds. Verified live 2026-12-02
+# through the public Mastodon API (chaos.social /api/v1/accounts/lookup and
+# /statuses, no auth, read-only): account created 2022-04-26, statuses_count 899,
+# followers_count 6626, last_status_at 2026-11-26, 7 of the 20 most recent posts
+# mention AI/algorithm/surveillance vocabulary, posting in German and English.
+# Inclusion is a SAMPLING decision (institutional position, public visibility,
+# declared stratum) and NEVER an ideological classification of the actor.
+# Caveat recorded so this row is not read as coverage: it collects roughly two
+# posts a week, and it yields nothing until the tracked manifest is deployed to
+# the private runtime manifest (currently six audited sources behind).
+[[mastodon_account]]
+name = "AlgorithmWatch"
+acct = "@algorithmwatch@chaos.social"
+arena = "grassroots"
+source_family = "algorithmic accountability / digital rights"
+priority = "P2"
+last_verified = "2026-12-02"
+
 [[bluesky_account]]
 name = "Foxglove Legal"
 handle = "foxglovelegal.bsky.social"
