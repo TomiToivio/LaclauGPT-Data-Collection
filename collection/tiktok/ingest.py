@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
-from . import database, download, scraper
+from . import database, diagnosis, download, scraper
 from .config import Settings, load
 from .schema import utc_now
 
@@ -89,6 +89,9 @@ def ingest(
         limit=settings.max_videos,
         request_url=request_url,
     )
+    # A capture that yields nothing has a cause, and it is not always "the account has no videos". Naming it here
+    # means a pilot run says `session_required` instead of `parsed: 0` and sending someone to look for a bug.
+    reason = diagnosis.diagnose(payload, parsed=len(records))
     inserted = updated = archived = failed = skipped_media = 0
     reasons: dict[str, str] = {}
     fetcher = fetcher or download.HttpFetcher()
@@ -151,6 +154,8 @@ def ingest(
         "failed": failed,
         "skipped_media": skipped_media,
         "errors": reasons,
+        "reason": reason,
+        "video_count": diagnosis.video_count(payload),
     }
 
 
