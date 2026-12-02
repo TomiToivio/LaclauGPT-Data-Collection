@@ -29,9 +29,8 @@ from .schema import utc_now
 
 def open_database(settings: Settings, *, uri: str | None = None) -> Any:
     """A client for the configured database. Credentials come from the environment only."""
-    from pymongo import MongoClient
-    from redis import Redis
-
+    # The guards come before the imports: a refused host must say why, not fail on a driver this machine may not
+    # have. On CI without pymongo the refusal raised ModuleNotFoundError and the rule was never evaluated.
     # The live pilot belongs to NooPunk (#581). Any other host may run it only when the
     # operator names that exact host, so a local test run is a recorded decision rather
     # than a boolean that quietly disables the rule everywhere.
@@ -40,6 +39,9 @@ def open_database(settings: Settings, *, uri: str | None = None) -> Any:
         raise SystemExit("Live pilot is restricted to NooPunk")
     if not settings.enabled:
         raise SystemExit("Pilot disabled")
+
+    from pymongo import MongoClient
+    from redis import Redis
 
     resolved = uri or os.environ.get("LACLAUGPT_MONGODB_URI", "")
     if not resolved:
