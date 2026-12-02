@@ -982,8 +982,12 @@ priority = "P1"
 # Inclusion is a SAMPLING decision (institutional position, public visibility,
 # declared stratum) and NEVER an ideological classification of the actor.
 # Caveat recorded so this row is not read as coverage: it collects roughly two
-# posts a week, and it yields nothing until the tracked manifest is deployed to
-# the private runtime manifest (currently six audited sources behind).
+# posts a week, so it is a platform and language diversification, not a volume
+# remedy. Measured outcome: the Laskin collector reads the runtime copy of this
+# manifest, so the row was live at the very next tick after it was added
+# (2026-12-02 16:10 EET, first claim, 5 records synced, status ok). The runtime
+# guard still lists it under "added" relative to the smaller private override
+# manifest until that override is refreshed -- informational, not blocking.
 [[mastodon_account]]
 name = "AlgorithmWatch"
 acct = "@algorithmwatch@chaos.social"

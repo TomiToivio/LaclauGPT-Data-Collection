@@ -423,9 +423,9 @@ groups:
       # volume remedy. Inclusion is a SAMPLING decision (institutional position,
       # public visibility, declared stratum) and NEVER an ideological
       # classification of the actor; positions are inferred downstream from
-      # documents. Note that the row only becomes collectable once the tracked
-      # manifest is deployed to the private runtime manifest, which is currently
-      # six audited sources behind (see the drift in the collection log).
+      # documents. Measured outcome: the Laskin collector reads the runtime copy
+      # of the manifest, so the row was live at the next tick after it was added
+      # (2026-12-02 16:10 EET, 5 records synced, status ok).
       mastodon:
         - "@algorithmwatch@chaos.social"
 
