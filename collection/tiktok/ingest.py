@@ -32,7 +32,11 @@ def open_database(settings: Settings, *, uri: str | None = None) -> Any:
     from pymongo import MongoClient
     from redis import Redis
 
-    if socket.gethostname().split(".")[0].lower() != "noopunk":
+    # The live pilot belongs to NooPunk (#581). Any other host may run it only when the
+    # operator names that exact host, so a local test run is a recorded decision rather
+    # than a boolean that quietly disables the rule everywhere.
+    host = socket.gethostname().split(".")[0].lower()
+    if host != "noopunk" and os.environ.get("LACLAUGPT_TIKTOK_ALLOW_HOST", "").lower() != host:
         raise SystemExit("Live pilot is restricted to NooPunk")
     if not settings.enabled:
         raise SystemExit("Pilot disabled")
@@ -92,6 +96,31 @@ def ingest(
     # A capture that yields nothing has a cause, and it is not always "the account has no videos". Naming it here
     # means a pilot run says `session_required` instead of `parsed: 0` and sending someone to look for a bug.
     reason = diagnosis.diagnose(payload, parsed=len(records))
+    fetcher = fetcher or download.HttpFetcher()
+    uploader = _uploader_for(settings, uploader)
+    summary = store(
+        records, settings=settings, collection=collection, fetcher=fetcher, uploader=uploader
+    )
+    # The diagnosis is about the payload, which only this function has; storage reports what it stored.
+    summary["reason"] = reason
+    summary["video_count"] = diagnosis.video_count(payload)
+    return summary
+
+
+def store(
+    records: list[dict[str, Any]],
+    *,
+    settings: Settings,
+    collection: Any,
+    fetcher: download.Fetcher | None = None,
+    uploader: download.Uploader | None = None,
+) -> dict[str, Any]:
+    """Upsert the records, then download and archive each one that still needs media.
+
+    Split out of ``ingest`` so a different front end (an HTTP fetch, a re-import) can
+    feed the same storage step instead of growing a second download path.
+    """
+
     inserted = updated = archived = failed = skipped_media = 0
     reasons: dict[str, str] = {}
     fetcher = fetcher or download.HttpFetcher()
@@ -154,8 +183,6 @@ def ingest(
         "failed": failed,
         "skipped_media": skipped_media,
         "errors": reasons,
-        "reason": reason,
-        "video_count": diagnosis.video_count(payload),
     }
 
 
