@@ -17,19 +17,34 @@ It does **not** contain credentials, cookies, session storage, browser profiles,
 
 ## Where data goes
 
-The default endpoint is:
+The extension talks to a **localhost-only** backend:
 
-```text
-http://127.0.0.1:8765/capture
-```
+| Endpoint | Used for |
+| --- | --- |
+| `POST http://127.0.0.1:8765/capture` | page/API capture envelope |
+| `GET http://127.0.0.1:8765/status` | backend/study status shown in the extension |
+| `POST http://127.0.0.1:8765/media-capture` | optional media reference capture |
 
-Run the local capture service with:
+Run the backend with the study config and a runtime data root:
 
 ```bash
-laclaugpt-capture --database state/captures.sqlite3
+laclaugpt-capture \
+  --study-config data/config/ai26.yaml \
+  --data-root data \
+  --host 127.0.0.1 \
+  --port 8765
 ```
 
-The SQLite path is runtime data and is ignored by Git. Use a path outside the repository for real research projects when practical.
+The convenience wrapper `scripts/run_firefox_study.sh <study-config> <data-root> [port]` runs the same command and pins the bind address to loopback.
+
+Verify the backend before touching Firefox:
+
+```bash
+curl -s -X POST http://127.0.0.1:8765/ping
+# {"ok": true, "collector": "...", "active": true}
+```
+
+`data/` is runtime data and is ignored by Git. Use a path outside the repository for real research projects when practical.
 
 ## Firefox development install
 
@@ -37,8 +52,9 @@ The SQLite path is runtime data and is ignored by Git. Use a path outside the re
 2. Choose **This Firefox**.
 3. Choose **Load Temporary Add-on**.
 4. Select `browser/firefox/manifest.json`.
-5. Start `laclaugpt-capture` locally.
+5. Start the backend (see above) and confirm `/ping` answers.
 6. Navigate to a public source and click the extension button to capture the current page.
+7. Confirm the capture reached the backend with `GET http://127.0.0.1:8765/status`.
 
 ## Automatic TikTok media path
 

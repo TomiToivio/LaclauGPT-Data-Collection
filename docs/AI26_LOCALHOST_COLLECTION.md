@@ -96,7 +96,19 @@ bash scripts/run_firefox_study.sh data/config/ai26.yaml data 8765
 
 The backend binds to `127.0.0.1:8765` only. Keep that default.
 
-In another terminal, verify the backend using the documented health endpoint/current browser-capture instructions in `docs/BROWSER_CAPTURE.md`.
+Verify it before touching Firefox:
+
+```bash
+curl -s -X POST http://127.0.0.1:8765/ping
+# {"ok": true, "collector": "...", "active": true}
+
+curl -s http://127.0.0.1:8765/status
+# study, date, active flag, capture stats and seen_total
+```
+
+`active: false` means the current date is outside the study window; captures are
+then accepted and reported as skipped rather than stored. Endpoint-level detail
+lives in `docs/BROWSER_CAPTURE.md`.
 
 ## 4. Load the Firefox extension
 
