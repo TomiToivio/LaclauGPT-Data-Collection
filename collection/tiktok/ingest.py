@@ -32,7 +32,11 @@ def open_database(settings: Settings, *, uri: str | None = None) -> Any:
     from pymongo import MongoClient
     from redis import Redis
 
-    if socket.gethostname().split(".")[0].lower() != "noopunk":
+    # The live pilot belongs to NooPunk (#581). Any other host may run it only when the
+    # operator names that exact host, so a local test run is a recorded decision rather
+    # than a boolean that quietly disables the rule everywhere.
+    host = socket.gethostname().split(".")[0].lower()
+    if host != "noopunk" and os.environ.get("LACLAUGPT_TIKTOK_ALLOW_HOST", "").lower() != host:
         raise SystemExit("Live pilot is restricted to NooPunk")
     if not settings.enabled:
         raise SystemExit("Pilot disabled")
