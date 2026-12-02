@@ -76,8 +76,12 @@ def _uploader_for(settings: Settings, supplied: download.Uploader | None) -> dow
     """
     if supplied is not None:
         return supplied
-    if not settings.download or not settings.upload_to_allas:
-        return _RefusingUploader()
+    if not settings.download:
+        return _RefusingUploader("download disabled in settings: media stays pending")
+    if not settings.upload_to_allas:
+        return _RefusingUploader(
+            "upload disabled: upload_to_allas = false, so media stays staged locally and pending"
+        )
     return download.AllasUploader()
 
 
@@ -220,10 +224,17 @@ def main(argv: list[str] | None = None) -> int:
 
 
 class _RefusingUploader:
-    """Used by ``--no-upload``: proves nothing was archived rather than silently skipping."""
+    """Proves nothing was archived rather than silently skipping.
+
+    Carries the *actual* reason: the first localhost run reported "disabled by --no-upload" when it was the
+    settings file that had turned archiving off, which sends the reader to the wrong flag.
+    """
+
+    def __init__(self, reason: str = "upload disabled in settings") -> None:
+        self.reason = reason
 
     def put(self, key: str, payload: bytes, *, content_type: str = "video/mp4") -> str:
-        raise download.UploadError("upload disabled by --no-upload")
+        raise download.UploadError(self.reason)
 
 
 if __name__ == "__main__":
