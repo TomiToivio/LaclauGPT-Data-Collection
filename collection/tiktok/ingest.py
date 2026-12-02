@@ -79,7 +79,9 @@ def _uploader_for(settings: Settings, supplied: download.Uploader | None) -> dow
     if not settings.download:
         return _RefusingUploader("download disabled in settings: media stays pending")
     if not settings.upload_to_allas:
-        return _RefusingUploader("upload_to_allas = false: media stays staged locally and pending")
+        return _RefusingUploader(
+            "upload disabled: upload_to_allas = false, so media stays staged locally and pending"
+        )
     return download.AllasUploader()
 
 
