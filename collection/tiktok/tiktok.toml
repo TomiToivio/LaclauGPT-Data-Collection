@@ -10,13 +10,24 @@ reason = "AI26 multimodal pilot: public TikTok content on AI and work"
 max_videos = 50          # the pilot is bounded on purpose; 30–50 per the issue
 
 [tiktok]
-accounts = ["distilled_ai", "mauton1", "aiagentti"]
+accounts = [
+  "distilled_ai",   # AI news commentary (EN)
+  "mauton1",        # Finnish AI commentary
+  "aiagentti",      # ChatGPT/AI how-to (FI)
+  "kai.tekoaly",    # Finnish AI + working life (verified 2026-12-03)
+  "tekoalyolli",    # Finnish AI news commentary (verified 2026-12-03)
+  "ai_voiceclips",  # AI voice covers of the Finnish president - synthetic audio
+]
 searches = ["tekoäly"]
 hashtags = ["tekoäly"]
 
 [media]
 download = true
-upload_to_allas = true
+# No CSC Allas keys on NooPunk yet (#581). With this true the run refuses every record at the
+# uploader constructor, so media could not be collected at all; false stages the files locally
+# and leaves source_downloaded=false, which is the honest state. Flip to true once
+# LACLAUGPT_S3_BUCKET + keys exist in the ignored env file.
+upload_to_allas = false
 parallel_downloads = 3
 staging_dir = "data/tiktok-staging"
 
