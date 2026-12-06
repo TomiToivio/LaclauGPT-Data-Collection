@@ -150,11 +150,15 @@ def collect_news(
     already_collected: Callable[[str], bool] = lambda _: False,
     claim_url: Callable[[str], bool] = lambda _: True,
 ) -> CollectionResult:
-    import feedparser
+    from .rss import parse_configured_feed
 
     language, _, selector, _, domain = PROFILES[profile]
     result = CollectionResult()
-    parsed = feedparser.parse(feed_url)
+    try:
+        parsed = parse_configured_feed(feed_url)
+    except OSError as exc:
+        result.warnings.append(f"{profile}: feed transport failure ({type(exc).__name__})")
+        return result
     if (getattr(parsed, "status", None) or 200) >= 400:
         result.warnings.append(f"{profile}: feed HTTP failure")
         return result

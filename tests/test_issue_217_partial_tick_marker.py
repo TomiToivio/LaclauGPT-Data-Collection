@@ -101,3 +101,20 @@ def test_runner_really_runs_before_the_end_marker(tmp_path: Path) -> None:
     start = next(i for i, line in enumerate(lines) if line.endswith("AI26 Laskin collection start"))
     end = next(i for i, line in enumerate(lines) if "AI26 Laskin collection end" in line)
     assert start < end
+
+
+def test_deadline_releases_lock_for_next_tick(tmp_path: Path) -> None:
+    root, env = _setup_checkout(tmp_path)
+    stub = root / ".venv/bin/python"
+    stub.write_text(stub.read_text().replace(
+        'exit "${STUB_RUNNER_STATUS:-0}"',
+        'if [[ "$1" == "-m" ]]; then sleep "${STUB_SLEEP:-0}"; fi\nexit 0',
+    ))
+    wrapper = ["bash", str(root / "scripts/run_ai26_laskin_collect.sh")]
+    timed = subprocess.run(wrapper, env={**env, "STUB_SLEEP": "30",
+                          "LACLAUGPT_AI26_CYCLE_TIMEOUT_SECONDS": "1"},
+                          capture_output=True, text=True, timeout=8)
+    assert timed.returncode == 124
+    assert "runner_status=143" in timed.stdout
+    following = subprocess.run(wrapper, env=env, capture_output=True, timeout=8)
+    assert following.returncode == 0

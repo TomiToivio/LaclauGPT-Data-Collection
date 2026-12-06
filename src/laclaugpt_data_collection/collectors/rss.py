@@ -3,11 +3,33 @@ from __future__ import annotations
 
 import hashlib
 from typing import Any
+from urllib.request import BaseHandler, Request
 
 import httpx
 
 from ..models import CollectionProvenance, NormalizedRecord
 from .base import CollectionResult
+
+
+class _FeedTimeout(BaseHandler):
+    """Apply a socket timeout to each request made by feedparser's own opener."""
+
+    def http_request(self, request: Request) -> Request:
+        request.timeout = 20
+        return request
+
+    https_request = http_request
+
+
+def parse_configured_feed(url: str) -> Any:
+    import feedparser
+
+    parsed = feedparser.parse(url, handlers=[_FeedTimeout()])
+    # feedparser returns some transport errors in its parse result.
+    error = getattr(parsed, "bozo_exception", None)
+    if isinstance(error, OSError):
+        raise error
+    return parsed
 
 
 class RSSCollector:
@@ -43,7 +65,7 @@ class RSSCollector:
 
                     parsed = feedparser.parse(fetch_feed_bytes(feed_url))
                 else:
-                    parsed = feedparser.parse(feed_url)
+                    parsed = parse_configured_feed(feed_url)
             except (OSError, ValueError, httpx.HTTPError) as exc:
                 result.warnings.append(f"{label}feed transport failure ({type(exc).__name__})")
                 continue

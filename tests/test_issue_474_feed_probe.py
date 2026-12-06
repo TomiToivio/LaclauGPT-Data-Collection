@@ -12,7 +12,7 @@ def test_probe_real_normalization_and_handoff(monkeypatch):
         published="Wed, 25 Nov 2026 10:00:00 GMT", language="en",
     )
     parsed = SimpleNamespace(entries=[entry], bozo=False)
-    monkeypatch.setitem(sys.modules, "feedparser", SimpleNamespace(parse=lambda _: parsed))
+    monkeypatch.setitem(sys.modules, "feedparser", SimpleNamespace(parse=lambda _, **kwargs: parsed))
     report = probe([
         {"name": name, "feed_url": "https://example.org/feed", "arena": "parliamentary"}
         for name in TARGETS
@@ -23,7 +23,7 @@ def test_probe_real_normalization_and_handoff(monkeypatch):
 
 def test_probe_failures_and_missing_manifest(monkeypatch):
     monkeypatch.setitem(sys.modules, "feedparser", SimpleNamespace(
-        parse=lambda _: SimpleNamespace(entries=[], status=503),
+        parse=lambda _, **kwargs: SimpleNamespace(entries=[], status=503),
     ))
     report = probe([{"name": TARGETS[0], "feed_url": "https://example.org/feed"}])
     assert not report[TARGETS[0]]["passed"]
