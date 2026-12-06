@@ -240,9 +240,11 @@ def upsert_phase0_documents(
     """
     written = 0
     for document in documents:
+        fields = document.to_document()
+        first_collected = fields.pop("collected_at")
         collection.update_one(
             {"source_url": document.source_url},
-            {"$set": document.to_document()},
+            {"$set": fields, "$setOnInsert": {"collected_at": first_collected}},
             upsert=True,
         )
         written += 1
