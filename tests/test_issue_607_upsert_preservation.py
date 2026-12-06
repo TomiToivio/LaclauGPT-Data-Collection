@@ -140,3 +140,21 @@ def test_missing_sections_round_trip_without_inventing_values(store):
     # No analysis was written: the stored record says exactly that, nothing more.
     assert doc["analysis"] == {}
     assert doc["review"] == {}
+
+
+def test_batch_recollect_preserves_downstream_sections(store):
+    store.upsert_many([_collector_record("2026-01-01T10:00:00Z")])
+    doc = store._collection.docs[0]
+    doc["analysis"] = {"summary": "ANALYSIS"}
+    doc["review"] = {"notes": "keep me"}
+    doc["human_readable"] = {"summary": "human summary"}
+
+    store.upsert_many(iter([_collector_record("2026-01-03T10:00:00Z")]))
+
+    assert len(store._collection.docs) == 1
+    doc = store._collection.docs[0]
+    assert doc["analysis"] == {"summary": "ANALYSIS"}
+    assert doc["review"] == {"notes": "keep me"}
+    assert doc["human_readable"] == {"summary": "human summary"}
+    assert doc["source"]["collected_at"] == "2026-01-01T10:00:00Z"
+    assert doc["source"]["first_collected_at"] == "2026-01-01T10:00:00Z"
