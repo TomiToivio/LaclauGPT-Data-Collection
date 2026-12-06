@@ -359,20 +359,9 @@ class MongoRecordStore:
         return True
 
     def upsert_many(self, records: Iterable[CanonicalRecord]) -> None:
-        try:
-            from pymongo import ReplaceOne
-        except ImportError as exc:  # pragma: no cover
-            raise RuntimeError("Install laclaugpt-data-collection[distributed] for MongoDB") from exc
-        operations = [
-            ReplaceOne(
-                self._query(record),
-                self._payload(record),
-                upsert=True,
-            )
-            for record in records
-        ]
-        if operations:
-            self._collection.bulk_write(operations, ordered=False)
+        """Apply the same preservation rules to batch and single-record writes."""
+        for record in records:
+            self.upsert(record)
 
     def contains(self, source_url: str, *, collection_id: str | None = None) -> bool:
         identity = canonicalize_source_url(source_url)
