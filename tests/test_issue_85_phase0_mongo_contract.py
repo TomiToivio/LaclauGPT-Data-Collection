@@ -39,7 +39,7 @@ class FakeCollection:
     def update_one(self, query, update, upsert=False):  # noqa: ANN001, ARG002
         self.calls += 1
         key = query["source_url"]
-        self.docs.setdefault(key, {}).update(update["$set"])
+        self.docs.setdefault(key, dict(update["$setOnInsert"])).update(update["$set"])
 
 
 def _canonical_rss_record() -> dict:
@@ -151,12 +151,19 @@ def test_rerunning_collection_updates_instead_of_duplicating() -> None:
     assert first == 1
     assert len(collection.docs) == 1
 
+    stored = next(iter(collection.docs.values()))
+    first_collected = stored["collected_at"]
+    stored["researcher_notes"] = ["retain"]
+    stored["analysis"] = {"reviewed": True}
     # Re-collect the same article with different tracking parameters in the URL.
     again = _canonical_rss_record()
     again["source_url"] = "https://example.org/ai/post-1?utm_campaign=repost"
     upsert_phase0_documents(collection, [flatten_record(again, project_id="ai26")])
 
     assert len(collection.docs) == 1, "re-collection must not create a second document"
+    assert stored["collected_at"] == first_collected
+    assert stored["researcher_notes"] == ["retain"]
+    assert stored["analysis"] == {"reviewed": True}
     assert collection.calls == 2
 
 
