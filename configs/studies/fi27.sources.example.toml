@@ -1,0 +1,150 @@
+# Public, bounded FI27 source manifest (issue #614).
+#
+# Executable rows are the RSS/Atom feeds the server collector polls. Each row is a
+# SAMPLING decision with a rationale, never an ideological classification.
+#
+# Verification rule: every enabled row below was fetched on 2026-12-06 and the
+# observed item count is recorded in the comment next to it. A row that answered
+# 200 with zero items is `enabled = false` with the measurement recorded, so the
+# gap is visible instead of silently collected as nothing.
+#
+# Not a feed on 2026-12-06 (recorded, not guessed further):
+#   rkp.fi/feed → 200 HTML, no RSS;  liikenyt.fi/feed → 404
+#   valtioneuvosto.fi/{rss,en/rss} → 404;  eduskunta.fi/FI/rss/tiedotteet → 404
+# Government and parliamentary first-party speech is therefore the Eduskunta
+# quick-search adapter (`collectors/eduskunta.py`), not RSS.
+
+# ---------------------------------------------------------------------------
+# Mainstream news (breadth and event coverage)
+# ---------------------------------------------------------------------------
+
+[[feed]]
+name = "fi27_yle_tuoreimmat"
+feed_url = "https://yle.fi/rss/uutiset/tuoreimmat"
+homepage = "https://yle.fi/uutiset"
+arena = "media"
+source_family = "public broadcaster / Finnish-language news"
+sampling_rationale = "Public-broadcaster national news: the baseline register of Finnish political events. Verified 2026-12-06: HTTP 200, 20 items. Topic-specific Yle feeds 404, so this is site-wide news, not a politics-only feed."
+language = "fi"
+priority = "P1"
+
+[[feed]]
+name = "fi27_svenska_yle"
+feed_url = "https://svenska.yle.fi/rss/senaste-nytt"
+homepage = "https://svenska.yle.fi"
+arena = "media"
+source_family = "public broadcaster / Swedish-language news"
+sampling_rationale = "Swedish-language Finnish news; keeps the study from collapsing into a Finnish-only sample. Verified 2026-12-06: HTTP 200, 20 items."
+language = "sv"
+priority = "P1"
+
+[[feed]]
+name = "fi27_hs_tuoreimmat"
+feed_url = "https://www.hs.fi/rss/tuoreimmat.xml"
+homepage = "https://www.hs.fi"
+arena = "media"
+source_family = "national newspaper of record"
+sampling_rationale = "Agenda-setting national daily; headline/timestamp/publisher level only, no paywall bypass. Verified 2026-12-06: HTTP 200, 100 items."
+language = "fi"
+priority = "P1"
+
+[[feed]]
+name = "fi27_iltalehti"
+feed_url = "https://www.iltalehti.fi/rss/rss.xml"
+homepage = "https://www.iltalehti.fi"
+arena = "media"
+source_family = "evening newspaper / tabloid"
+sampling_rationale = "Tabloid political coverage and campaign framing; a different register from HS/Yle. Verified 2026-12-06: HTTP 200, 20 items."
+language = "fi"
+priority = "P2"
+
+[[feed]]
+name = "fi27_ilta_sanomat"
+feed_url = "https://www.is.fi/rss/tuoreimmat.xml"
+homepage = "https://www.is.fi"
+arena = "media"
+source_family = "evening newspaper / tabloid"
+sampling_rationale = "Second tabloid register; balances a single-outlet view of campaign coverage. Verified 2026-12-06: HTTP 200, 100 items."
+language = "fi"
+priority = "P2"
+
+# ---------------------------------------------------------------------------
+# First-party party communication (press releases / announcements)
+# ---------------------------------------------------------------------------
+
+[[feed]]
+name = "fi27_party_kokoomus"
+feed_url = "https://kokoomus.fi/feed"
+homepage = "https://kokoomus.fi"
+arena = "parliamentary"
+source_family = "party first-party releases"
+sampling_rationale = "Governing party releases. First-party party speech, not journalistic coverage. Verified 2026-12-06: HTTP 200, 10 items."
+language = "fi"
+priority = "P1"
+
+[[feed]]
+name = "fi27_party_sdp"
+feed_url = "https://sdp.fi/feed"
+homepage = "https://sdp.fi"
+arena = "parliamentary"
+source_family = "party first-party releases"
+sampling_rationale = "Main opposition party releases. Verified 2026-12-06: HTTP 200, 10 items."
+language = "fi"
+priority = "P1"
+
+[[feed]]
+name = "fi27_party_vihreat"
+feed_url = "https://www.vihreat.fi/feed"
+homepage = "https://www.vihreat.fi"
+arena = "parliamentary"
+source_family = "party first-party releases"
+sampling_rationale = "Green League releases. Verified 2026-12-06: HTTP 200, 10 items."
+language = "fi"
+priority = "P2"
+
+[[feed]]
+name = "fi27_party_vasemmisto"
+feed_url = "https://vasemmisto.fi/feed"
+homepage = "https://vasemmisto.fi"
+arena = "parliamentary"
+source_family = "party first-party releases"
+sampling_rationale = "Left Alliance releases. Verified 2026-12-06: HTTP 200, 10 items."
+language = "fi"
+priority = "P2"
+
+# ---------------------------------------------------------------------------
+# Verified but empty on 2026-12-06 — retained as declared intention, not collected
+# ---------------------------------------------------------------------------
+
+[[feed]]
+name = "fi27_party_perussuomalaiset"
+feed_url = "https://www.perussuomalaiset.fi/feed"
+homepage = "https://www.perussuomalaiset.fi"
+arena = "parliamentary"
+source_family = "party first-party releases"
+sampling_rationale = "Finns Party releases would be the third-largest parliamentary group's first-party register. Verified 2026-12-06: HTTP 200 but an EMPTY channel (0 items, 839 bytes) — the feed exists without content. Kept disabled so the gap is documented; re-enable when the party publishes into it or a replacement URL is verified."
+language = "fi"
+priority = "P1"
+enabled = false
+
+[[feed]]
+name = "fi27_party_keskusta"
+feed_url = "https://keskusta.fi/feed"
+homepage = "https://keskusta.fi"
+arena = "parliamentary"
+source_family = "party first-party releases"
+sampling_rationale = "Centre Party releases. Verified 2026-12-06: HTTP 200, empty channel (0 items, 1076 bytes). Disabled until content or a replacement URL is verified."
+language = "fi"
+priority = "P2"
+enabled = false
+
+[[feed]]
+name = "fi27_party_kd"
+feed_url = "https://www.kd.fi/feed"
+homepage = "https://www.kd.fi"
+arena = "parliamentary"
+source_family = "party first-party releases"
+sampling_rationale = "Christian Democrats releases. Verified 2026-12-06: HTTP 200, empty channel (0 items, 987 bytes). Disabled until content or a replacement URL is verified."
+language = "fi"
+priority = "P2"
+enabled = false
