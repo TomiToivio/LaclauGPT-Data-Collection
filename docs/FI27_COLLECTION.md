@@ -12,6 +12,7 @@ namespace.
 ```text
 FI27 (NooPunk)                                  shared sink
   fi27-noopunk-collect.timer   :05/:35  ──►  laclaugpt-server-rss  ──►  MongoDB laclaugpt.fi27__records
+  fi27-eduskunta.timer         00/6:20  ──►  fi27_eduskunta_cycle ──►  MongoDB laclaugpt.fi27__records
   fi27-capture.service         :8766    ──►  local capture store
   fi27-browser-sync.timer      :08/23/38/53 ─►  distributed-sync  ──►  MongoDB laclaugpt.fi27__records
 
@@ -36,6 +37,7 @@ RSS cycle and the browser path are independent services for the same reason.
 | `<private-config-root>/fi27/ACCOUNT_WATCHLIST.md` | account inventory: platform, handle, verification source, date, gaps | private |
 | `data/config/fi27-noopunk.env` | runtime env (shared MongoDB/Redis, project id `fi27`) | private (gitignored) |
 | `scripts/run_fi27_noopunk_collect.sh` | the bounded RSS cycle wrapper | public |
+| `scripts/run_fi27_eduskunta_collect.sh` | the bounded parliamentary (Eduskunta) cycle wrapper | public |
 | `tools/collection_health.py` | measured health report for AI26 **and** FI27 | public |
 
 ## Install (already done on NooPunk; repeat on a new node)
@@ -70,6 +72,29 @@ journalctl --user -u fi27-noopunk-collect.service -n 30
 A good cycle prints `"status": "ok"` (or `partial`), `records_synced` > 0 and
 `"mongodb_collection": "fi27__records"`. `records_new` is corpus growth;
 `records_updated` is a re-upsert of an already-collected item and is **not** growth.
+
+## Parliamentary half (Eduskunta)
+
+Plenary speech is first-party political communication that no feed publishes, so FI27
+runs the existing Eduskunta quick-search collector on a six-hour timer
+(`fi27-eduskunta.timer`, `:20` past 00/06/12/18). Each cycle queries three of the
+codebook's Finnish discovery terms in rotation (stateless, so a restarted timer cannot
+starve a term), scans at most three pages per query, and writes only speeches at or
+after the study window start that the shared store does not already hold.
+
+```bash
+bash scripts/run_fi27_eduskunta_collect.sh        # JSON summary on stdout
+systemctl --user start fi27-eduskunta.service
+journalctl --user -u fi27-eduskunta.service -n 30
+```
+
+**Measured 2026-12-06:** the newest speech in the open API's search index is
+`2026-10-15`; the FI27 window starts `2026-12-01`, so the cycle correctly writes **0**
+records and reports `skipped_before_window`. That is an upstream index lag, not a broken
+adapter — the write path was verified end-to-end against real API content into a scratch
+namespace (4 speeches, `source_type=parliamentary_speech`, `arena=parliamentary`). A
+backfill from an earlier floor is a sampling decision and is therefore an explicit
+`--floor YYYY-MM-DD` on the command line, never a default.
 
 ## Browser half
 

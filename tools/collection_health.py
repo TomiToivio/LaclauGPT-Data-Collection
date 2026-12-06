@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -32,19 +33,31 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
 ENV_FILE = REPO / "data" / "config" / "fi27-noopunk.env"  # same shared sink as AI26
+# The study YAMLs are private operational files, so the default root is this
+# operator's checkout *relative to the home directory* (never a literal personal
+# path in a public file — the public-tree gate rejects those) and both the root
+# and each file can be overridden per machine.
+PRIVATE_ROOT = Path(
+    os.environ.get("LACLAUGPT_PRIVATE_CONFIG_ROOT", Path.home() / "repos" / "LaclauGPT-Private")
+)
 STUDY_CONFIGS = {
-    "ai26": Path("/home/tomi-toivio/repos/LaclauGPT-Private/collection/ai26/ai26.private.yaml"),
-    "fi27": Path("/home/tomi-toivio/repos/LaclauGPT-Private/collection/fi27/fi27.private.yaml"),
+    "ai26": Path(os.environ.get(
+        "LACLAUGPT_AI26_STUDY_CONFIG", PRIVATE_ROOT / "collection" / "ai26" / "ai26.private.yaml")),
+    "fi27": Path(os.environ.get(
+        "LACLAUGPT_FI27_STUDY_CONFIG", PRIVATE_ROOT / "collection" / "fi27" / "fi27.private.yaml")),
 }
 BACKENDS = {"ai26": 8765, "fi27": 8766}
 UNITS = [
     "ai26-capture.service",
     "fi27-capture.service",
     "fi27-noopunk-collect.timer",
+    "fi27-eduskunta.timer",
     "fi27-browser-sync.timer",
 ]
-LASKIN_LOG = "/mnt/workspace/LaclauGPT-Data-Collection/data/logs/ai26-laskin-collect.log"
-LASKIN_HEALTH = "/mnt/workspace/LaclauGPT-Data-Collection/data/status/ai26-laskin-collect.health.json"
+LASKIN_WORKSPACE = os.environ.get(
+    "LACLAUGPT_LASKIN_WORKSPACE", "/mnt/workspace/LaclauGPT-Data-Collection")
+LASKIN_LOG = f"{LASKIN_WORKSPACE}/data/logs/ai26-laskin-collect.log"
+LASKIN_HEALTH = f"{LASKIN_WORKSPACE}/data/status/ai26-laskin-collect.health.json"
 
 
 def read_env(path: Path) -> dict[str, str]:
