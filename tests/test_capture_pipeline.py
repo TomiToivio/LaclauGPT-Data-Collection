@@ -159,3 +159,34 @@ def test_store_roundtrip_and_manifest(tmp_path) -> None:
     assert store.get_cursor("synthetic-account", "tiktok") == "c1"
     store.close()
 
+
+def test_capture_persists_before_optional_media_submission(tmp_path) -> None:
+    """Text-only capture never queues media; an inline capture persists first."""
+    from types import SimpleNamespace
+
+    for inline in (False, True):
+        root = tmp_path / str(inline)
+        root.mkdir()
+        fixture = _ServerFixture(root / "data", root)
+        fixture.capture_media_inline = inline
+        fixture.media_handoff = SimpleNamespace(register_record=lambda record: 0)
+        fixture.stats.update(media_linked=0, media_immediate_submitted=0)
+        submissions = []
+
+        def submit(record):
+            assert fixture.store.seen_count("tiktok") == 1
+            submissions.append(record)
+            return 1
+
+        fixture.immediate_media = SimpleNamespace(submit_record=submit)
+        payload = {
+            "platform": "tiktok",
+            "api_url": "https://api.tiktokv.com/aweme/v1/feed/?count=10",
+            "platform_url": "https://www.tiktok.com/@synthetic_researcher",
+            "captured_at": "2026-09-15T10:00:00Z",
+            "body": json.dumps(tfx.item_list_payload()),
+        }
+        assert _handler(fixture)._process_capture(payload) == 1
+        assert fixture.store.seen_count("tiktok") == 1
+        assert len(submissions) == int(inline)
+        fixture.store.close()
