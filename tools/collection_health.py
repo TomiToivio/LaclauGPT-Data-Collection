@@ -36,23 +36,29 @@ ENV_FILE = REPO / "data" / "config" / "fi27-noopunk.env"  # same shared sink as 
 # Private study configs live outside the public tree and must not be hardcoded:
 # the public-tree policy rejects machine-specific personal paths. Resolve them
 # from LACLAUGPT_PRIVATE_ROOT (the same variable the production units use) or
-# from the operator's home, so the tool stays portable.
+# from the operator's home, so the tool stays portable. A single study can still
+# be pointed at one file for an unusual layout.
 PRIVATE_ROOT = Path(
     os.environ.get("LACLAUGPT_PRIVATE_ROOT") or Path.home() / "repos" / "LaclauGPT-Private"
 )
 STUDY_CONFIGS = {
-    "ai26": PRIVATE_ROOT / "collection/ai26/ai26.private.yaml",
-    "fi27": PRIVATE_ROOT / "collection/fi27/fi27.private.yaml",
+    "ai26": Path(os.environ.get(
+        "LACLAUGPT_AI26_STUDY_CONFIG", PRIVATE_ROOT / "collection/ai26/ai26.private.yaml")),
+    "fi27": Path(os.environ.get(
+        "LACLAUGPT_FI27_STUDY_CONFIG", PRIVATE_ROOT / "collection/fi27/fi27.private.yaml")),
 }
 BACKENDS = {"ai26": 8765, "fi27": 8766}
 UNITS = [
     "ai26-capture.service",
     "fi27-capture.service",
     "fi27-noopunk-collect.timer",
+    "fi27-eduskunta.timer",
     "fi27-browser-sync.timer",
 ]
-LASKIN_LOG = "/mnt/workspace/LaclauGPT-Data-Collection/data/logs/ai26-laskin-collect.log"
-LASKIN_HEALTH = "/mnt/workspace/LaclauGPT-Data-Collection/data/status/ai26-laskin-collect.health.json"
+LASKIN_WORKSPACE = os.environ.get(
+    "LACLAUGPT_LASKIN_WORKSPACE", "/mnt/workspace/LaclauGPT-Data-Collection")
+LASKIN_LOG = f"{LASKIN_WORKSPACE}/data/logs/ai26-laskin-collect.log"
+LASKIN_HEALTH = f"{LASKIN_WORKSPACE}/data/status/ai26-laskin-collect.health.json"
 
 
 def read_env(path: Path) -> dict[str, str]:
