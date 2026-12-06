@@ -1,0 +1,26 @@
+# Public template. Copy to private runtime config and populate verified accounts.
+study: fi27
+title: Finnish political communication
+timezone: Europe/Helsinki
+window:
+  start: 2026-12-06
+  # The existing StudyConfig loader requires an end date. This sentinel
+  # represents no operational election cutoff without changing that loader.
+  end: 9999-12-31
+collection_codebook: fi27.collection-codebook.yaml
+platforms:
+  tiktok: {enabled: true, base_urls: ["https://www.tiktok.com/"]}
+  instagram: {enabled: true, base_urls: ["https://www.instagram.com/"]}
+  x: {enabled: true, base_urls: ["https://x.com/"]}
+  rss: {enabled: true}
+  web: {enabled: true}
+  eduskunta: {enabled: true}
+  bluesky: {enabled: true}
+  mastodon: {enabled: true}
+collection_policy:
+  fetch_external_links_as_web_sources: true
+  link_fetch_failure_blocks_parent: false
+expected_candidates: 0
+candidates: []
+parties: []
+groups: []
