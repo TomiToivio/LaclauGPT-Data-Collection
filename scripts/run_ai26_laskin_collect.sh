@@ -154,6 +154,21 @@ fi
 printf '%s\n' "$runtime_json"
 export LACLAUGPT_AI26_RUNTIME_VERDICT_JSON="$runtime_json"
 
+# #602: source-manifest drift never blocks collection, but it must be visible in the
+# log and the health record so a declared-but-undeployed stratum cannot stay silent.
+runtime_escalations=$(printf '%s' "$runtime_json" | "${RUNTIME_CHECK[0]}" -c '
+import json, sys
+try:
+    verdict = json.load(sys.stdin)
+except ValueError:
+    print("")
+else:
+    print("; ".join(str(e) for e in verdict.get("escalations") or []))
+' 2>/dev/null || true)
+if [[ -n "$runtime_escalations" ]]; then
+  echo "AI26 COLLECTION ESCALATION: ${runtime_escalations}" >&2
+fi
+
 # #401: read-only Mongo capture provenance check. Laskin is not an X producer.
 # A stale/missing capture must be visible but must not block non-browser ingestion.
 if [[ -x "$ROOT_DIR/.venv/bin/python" ]]; then

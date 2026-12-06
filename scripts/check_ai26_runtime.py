@@ -418,11 +418,21 @@ def main(argv: list[str] | None = None) -> int:
         "status": "blocked" if blocking_reasons else ("stale_compatible" if stale else "in_sync"),
         "findings": [dict(name=f.name, ok=f.ok, detail=f.detail) for f in findings],
     }
+    # #602: source-manifest drift is deliberately non-blocking for collection, but it
+    # must never be invisible. A declared-but-undeployed stratum is a sampling fact,
+    # not a runtime fault, so it is reported as an escalation the wrapper and health
+    # reader surface while collection continues.
+    source_drift = next((f for f in findings if f.name == "ai26.sources.toml" and not f.ok), None)
+    escalations = [f"source manifest drift: {source_drift.detail}"] if source_drift else []
+    verdict["source_manifest_drift"] = source_drift is not None
+    verdict["escalations"] = escalations
     if args.json:
         print(json.dumps(verdict, indent=2))
     else:
         for finding in findings:
             print(finding.line())
+        for escalation in escalations:
+            print(f"runtime ESCALATION: {escalation}")
         print(f"runtime result: {verdict['status']} ({len(stale)} of {len(findings)} checks)")
     return 2 if blocking_reasons else (1 if stale else 0)
 
