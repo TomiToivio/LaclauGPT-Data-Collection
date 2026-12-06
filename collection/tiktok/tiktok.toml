@@ -1,0 +1,38 @@
+# TikTok collector v2 — the one file a researcher edits (#581).
+#
+# Secrets live in the ignored environment file (LACLAUGPT_MONGODB_URI, LACLAUGPT_S3_*), never here.
+
+[collection]
+enabled = true
+dataset = "ai26_tiktok_test"
+project = "AI26"
+reason = "AI26 multimodal pilot: public TikTok content on AI and work"
+max_videos = 50          # the pilot is bounded on purpose; 30–50 per the issue
+
+[tiktok]
+accounts = [
+  "distilled_ai",   # AI news commentary (EN)
+  "mauton1",        # Finnish AI commentary
+  "aiagentti",      # ChatGPT/AI how-to (FI)
+  "kai.tekoaly",    # Finnish AI + working life (verified 2026-12-03)
+  "tekoalyolli",    # Finnish AI news commentary (verified 2026-12-03)
+  "ai_voiceclips",  # AI voice covers of the Finnish president - synthetic audio
+]
+searches = ["tekoäly"]
+hashtags = ["tekoäly"]
+
+[media]
+download = true
+# No CSC Allas keys on NooPunk yet (#581). With this true the run refuses every record at the
+# uploader constructor, so media could not be collected at all; false stages the files locally
+# and leaves source_downloaded=false, which is the honest state. Flip to true once
+# LACLAUGPT_S3_BUCKET + keys exist in the ignored env file.
+upload_to_allas = false
+parallel_downloads = 3
+staging_dir = "data/tiktok-staging"
+
+[database]
+name = "laclaugpt"
+collection = "laclaugpt_data_collection"
+# Handoff target: a collection in this same database (one database, three collections).
+analysis_collection = "laclaugpt_data_analysis"

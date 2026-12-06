@@ -939,12 +939,15 @@ def run_phase1_laskin(
         "manifest_drift": manifest_drift,
         # #457: parsed defensively -- a malformed verdict must not cost the cycle its summary.
         "runtime_drift": runtime_drift_verdict(),
+        "capture_freshness": runtime_drift_verdict(key="LACLAUGPT_AI26_CAPTURE_FRESHNESS_JSON"),
         "language_undetermined_stored": int(rss.get("language_undetermined_stored", 0)) + undetermined_non_browser,
         "notification_errors": list(rss.get("notification_errors") or []) + list(sink.notification_errors),
     }
 
 
-def runtime_drift_verdict(environment: dict[str, str] | None = None) -> dict[str, object] | None:
+def runtime_drift_verdict(
+    environment: dict[str, str] | None = None, *, key: str = "LACLAUGPT_AI26_RUNTIME_VERDICT_JSON"
+) -> dict[str, object] | None:
     """Parse the wrapper's runtime verdict without letting bad JSON cost the cycle its summary.
 
     #457 puts the drift verdict in the cycle summary, which means the summary now depends on
@@ -954,7 +957,7 @@ def runtime_drift_verdict(environment: dict[str, str] | None = None) -> dict[str
     stays `None` rather than being dressed up as "in sync".
     """
     raw = (environment if environment is not None else os.environ).get(
-        "LACLAUGPT_AI26_RUNTIME_VERDICT_JSON", ""
+        key, ""
     )
     if not str(raw).strip():
         return None

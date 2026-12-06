@@ -50,11 +50,25 @@ if [[ "${LACLAUGPT_PROJECT_ID:-ai26}" != "ai26" ]]; then
   exit 2
 fi
 
-exec 9>"$LOCK_FILE"
-if ! flock -n 9; then
-  echo "AI26 Laskin collection already running; exiting cleanly" >&2
-  exit 0
+# Bound preflight and acquisition together. GNU timeout supervises the process
+# group; the kernel releases flock when its last descriptor closes.
+cycle_seconds=${LACLAUGPT_AI26_CYCLE_TIMEOUT_SECONDS:-3000}
+[[ "$cycle_seconds" =~ ^[1-9][0-9]*$ ]] || { echo "invalid cycle timeout" >&2; exit 2; }
+if [[ ${1:-} != --bounded-cycle ]]; then
+  exec timeout --kill-after=15s "${cycle_seconds}s" bash "$0" --bounded-cycle
 fi
+
+exec 9<>"$LOCK_FILE"
+if ! flock -n 9; then
+  holder=unknown start=0 age=unknown state=locked
+  if read -r holder start < "$LOCK_FILE" && [[ "$start" =~ ^[0-9]+$ ]]; then
+    age=$(( $(date +%s) - start ))
+    if (( age >= cycle_seconds )); then state=stale_locked; fi
+  fi
+  echo "AI26 Laskin collection skipped state=$state holder_pid=$holder age_seconds=$age" >&2
+  exit 75
+fi
+printf '%s %s\n' "$$" "$(date +%s)" > "$LOCK_FILE"
 
 cd "$ROOT_DIR"
 
@@ -147,9 +161,11 @@ if [[ -x "$ROOT_DIR/.venv/bin/python" ]]; then
 else
   FRESHNESS_PY=python3
 fi
-if ! "$FRESHNESS_PY" "$ROOT_DIR/scripts/check_ai26_capture_freshness.py" --platforms x --max-age-hours "${LACLAUGPT_AI26_X_MAX_AGE_HOURS:-24}"; then
-  echo "AI26 X capture freshness ALERT: browser capture missing or stale; X replay is not a producer" >&2
+if ! freshness_json=$("$FRESHNESS_PY" "$ROOT_DIR/scripts/check_ai26_capture_freshness.py" --platforms x --max-age-hours "${LACLAUGPT_AI26_X_MAX_AGE_HOURS:-24}"); then
+  echo "AI26 X capture freshness ALERT: browser capture missing, stale or unverifiable; inspect observed.x.latest_capture before using this frame" >&2
 fi
+printf '%s\n' "$freshness_json"
+export LACLAUGPT_AI26_CAPTURE_FRESHNESS_JSON="$freshness_json"
 
 # The runner returns 1 whenever any source recorded an error (status: partial),
 # so a single transient upstream failure (e.g. arXiv HTTP 429) would abort this

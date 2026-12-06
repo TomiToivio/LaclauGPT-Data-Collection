@@ -18,7 +18,7 @@ def test_filters():
 def test_fallback_translation_roundtrip(monkeypatch):
     entry = {"title": "tekoäly", "link": "https://www.iltalehti.fi/a/123",
              "published": "2026-12-01T01:00:00Z"}
-    monkeypatch.setattr(feedparser, "parse", lambda _: SimpleNamespace(entries=[entry, entry]))
+    monkeypatch.setattr(feedparser, "parse", lambda _, **kwargs: SimpleNamespace(entries=[entry, entry]))
     calls = []
 
     def fetch(url, *, fetch_profile, **kwargs):

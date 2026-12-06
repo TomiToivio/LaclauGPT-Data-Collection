@@ -1,0 +1,27 @@
+{
+  "manifest_version": 2,
+  "name": "LaclauGPT TikTok v2 pilot",
+  "version": "0.1.0",
+  "permissions": [
+    "storage",
+    "tabs",
+    "webRequest",
+    "webRequestBlocking",
+    "https://www.tiktok.com/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "scripts": [
+      "capture.js"
+    ]
+  },
+  "browser_action": {
+    "default_popup": "settings.html"
+  },
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "tiktok-v2-pilot@laclaugpt.org",
+      "strict_min_version": "115.0"
+    }
+  }
+}

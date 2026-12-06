@@ -404,6 +404,57 @@ def run_distributed_rss(
     }
 
 
+def _news_collection_options(
+    settings: Settings,
+    news_feeds: list[dict[str, Any]],
+    *,
+    collection_id: str,
+) -> dict[str, Any]:
+    """Build the optional shared news deduplication and polling callbacks.
+
+    Local collection needs no remote services. Distributed workers check MongoDB
+    for already collected URLs and, when Redis is enabled, claim feeds and URLs
+    for a bounded time so concurrent workers avoid redundant requests.
+    """
+    if not news_feeds or not settings.distributed_requested:
+        return {}
+
+    from .storage.remote import MongoRecordStore, RedisCoordinator
+
+    news_store = MongoRecordStore(
+        settings.mongodb_uri,
+        settings.mongodb_database,
+        collection=settings.distributed_namespace.mongo_collection("records"),
+        project_id=settings.project_id,
+    )
+
+    def already_collected(url: str) -> bool:
+        return news_store.news_already_collected(url, collection_id=collection_id)
+
+    options: dict[str, Any] = {"news_already_collected": already_collected}
+    if settings.messaging_backend != "redis":
+        return options
+
+    import hashlib
+
+    coordinator = RedisCoordinator(settings.redis_url, settings.distributed_namespace)
+
+    def should_poll(feed: dict[str, Any]) -> bool:
+        return coordinator.acquire_once(
+            "news-feed:" + str(feed["name"]),
+            ttl_seconds=max(60, int(feed.get("poll_interval_seconds", 7200))),
+        )
+
+    def claim_url(url: str) -> bool:
+        return coordinator.acquire_once(
+            "news-url:" + hashlib.sha256(url.encode()).hexdigest(), ttl_seconds=900,
+        )
+
+    options["news_should_poll"] = should_poll
+    options["news_claim_url"] = claim_url
+    return options
+
+
 def run_phase1_rss(
     settings: Settings,
     *,
@@ -453,29 +504,9 @@ def run_phase1_rss(
     feeds = news_feeds + select_feed_window(
         regular_feeds, max_feeds=max_feeds, rotation=rotation,
     )
-    news_options: dict[str, Any] = {}
-    if news_feeds and settings.distributed_requested:
-        from .storage.remote import MongoRecordStore, RedisCoordinator
-
-        news_store = MongoRecordStore(
-            settings.mongodb_uri, settings.mongodb_database,
-            collection=settings.distributed_namespace.mongo_collection("records"),
-            project_id=settings.project_id,
-        )
-        news_options["news_already_collected"] = lambda url: news_store.news_already_collected(
-            url, collection_id=routed_collection,
-        )
-        if settings.messaging_backend == "redis":
-            import hashlib
-
-            coordinator = RedisCoordinator(settings.redis_url, settings.distributed_namespace)
-            news_options["news_should_poll"] = lambda feed: coordinator.acquire_once(
-                "news-feed:" + str(feed["name"]),
-                ttl_seconds=max(60, int(feed.get("poll_interval_seconds", 7200))),
-            )
-            news_options["news_claim_url"] = lambda url: coordinator.acquire_once(
-                "news-url:" + hashlib.sha256(url.encode()).hexdigest(), ttl_seconds=900,
-            )
+    news_options = _news_collection_options(
+        settings, news_feeds, collection_id=routed_collection,
+    )
     # #293: fetch only what this cycle can store. `limit` is the store budget, and
     # records the study floor will drop do not consume it, so the fetch stops at
     # exactly the record the store loop would have stopped at: the stored set is

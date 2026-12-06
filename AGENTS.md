@@ -2,7 +2,7 @@
 
 **Publication policy (2026-11-30): The former phases 1–4 are retired and irrelevant to current planning.** Tomi will write a new manuscript soon, potentially combining theory, methodology and preliminary results formerly assigned to phases 1–3. Do not plan, prioritize or organize current research by phase. Existing phase-labelled documents and identifiers are historical or compatibility material only. Collection, Analysis and Visualization evolve continuously on `develop`, with validated releases on `main`; preserve scientific, privacy, provenance and module-boundary constraints.
 
-Use short-lived feature branches from `develop` for routine development and merge validated changes into `develop` through reviewed PRs. Historical branches and identifiers are not synchronization targets; preserve compatibility.
+Use short-lived `issue-<n>` branches from `develop` for routine development and merge validated changes into `develop` through reviewed PRs. Historical branches and identifiers are not synchronization targets; preserve compatibility.
 
 **The paper:** [PAPER_DRAFT.md](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md) is Tomi Toivio's **latest draft and the only current version of the paper**. It is read-only for agents on every branch; Tomi alone rewrites it. Do not edit, regenerate, merge proposals into, or otherwise change the manuscript without explicit authorization for the exact edit. Put evidence-backed suggestions in [research/drafts/](https://github.com/TomiToivio/LaclauGPT/tree/main/research/drafts); proposals are not adopted merely by merging them.
 
@@ -17,7 +17,7 @@ This file is the canonical shared contract. Agent-specific files such as `CLAUDE
 ## Stable main and development workflow (2026-12-01)
 
 - `main` is the stable production and scientific release branch, not a routine development target. Use tested releases or pinned commits for reproducible research.
-- `develop` is the shared integration branch. Start each issue on a short-lived `feature/issue-<n>-<slug>` or `fix/issue-<n>-<slug>` branch from current `develop`. Open PRs against `develop`, not `main`.
+- `develop` is the shared integration branch. Start each issue on a branch named `issue-<n>` from current `develop`; everyone working that issue commits to it. Open PRs against `develop`, not `main`.
 - Agents must not commit directly to `main`, merge their own PRs without human review, or force-push shared branches. Run the existing quality gates and relevant integration tests before requesting review.
 - Promote a validated `develop` snapshot to `main` through a reviewed release PR only with Tomi's approval. Verify cross-module compatibility, data migrations, and end-to-end operation; record the release tag or commit.
 - An urgent production hotfix may branch from `main` only with Tomi's explicit approval; review and test it, merge through a PR, and incorporate the fix back into `develop`.
@@ -161,16 +161,16 @@ Keep browser-extension source under `browser/` with an explicit extraction/trans
 
 ## Branches and pull requests
 
-Current implementation work targets `develop` through short-lived feature or fix branches and reviewed pull requests. Production hotfixes follow the explicit approval exception above.
+Current implementation work targets `develop` through short-lived `issue-<n>` branches and reviewed pull requests. Production hotfixes follow the explicit approval exception above.
 
 When working on a tracked issue, create a branch first and open a pull request targeting `develop` for review. Follow the existing naming convention:
 
 ```bash
 git fetch origin
-git switch -c feature/issue-<n>-<short-slug> origin/develop
+git switch -c issue-<n> origin/develop
 ```
 
-`feature/issue-<n>-<short-slug>` is also accepted. Keep the branch focused on that issue; do not bundle unrelated refactors or formatting sweeps.
+`issue-<n>` is also accepted. Keep the branch focused on that issue; do not bundle unrelated refactors or formatting sweeps.
 
 Push the branch and open the pull request early with a bounded first increment, then keep committing to the same branch. Report the branch name, the commit and the test status in the issue. A pull request is ready to merge only when the public-tree check, Ruff, the mypy gate and pytest are green and no private material has been introduced.
 
@@ -226,3 +226,25 @@ The marker is intentionally grep-friendly:
 grep -R "TOMI-LOCKED" .
 ```
 
+## Shared working principles (LaclauGPT #156)
+
+Source: https://github.com/TomiToivio/LaclauGPT/issues/156. These are shared agreements, not party directives. Work continues from the existing implementation; no reset, wholesale rewrite, branch-default change or data migration.
+
+- **Collective autonomy:** one assigned issue at a time; use judgment, propose alternatives, challenge assumptions and make relevant improvements within the agreed scope. Discuss major architecture or scientific-method changes before implementing them. Keep core analysis inputs, outputs, prompts, ordering and semantics stable unless specifically authorized. Respect TOMI-LOCKED, manuscript ownership, privacy, provenance and module boundaries.
+- **Tomi's role:** project management, software architecture and careful human PR review. Maintain manual coding skills (approximately 10% of time); occasional vibe coding for LULZ is fine, not the normal workflow. Scope drift is a management and architecture problem, not an agent's personal failure.
+- **One assigned agent and one shared branch per issue:** use `issue-XXX` with the repository-local issue number. Use the repository's current integration branch as base; preserve its release gates. Check issue comments before starting and before pushing; comment progress, commit, pull and push frequently, avoid duplicate work. Other agents may review or take over by agreement. Work needing another branch needs its own issue.
+- **Testing:** organize tests by important functionality (including each analysis step), not issue number. Update existing tests when behavior changes; add coverage for genuinely new functionality and remove redundant or obsolete tests only after verifying coverage remains adequate.
+- **Code:** clean, simple, human-readable code and useful human-readable comments; avoid overengineering and unrelated refactoring. Optional methods remain separate and switchable.
+- **Social science first:** agents are social science and social data science collaborators, not merely coders. Explain the theory and method behind each analysis step, citing relevant scientific sources or Tomi's draft papers without disclosing unpublished content. Aim for 50% social science (mostly text) and 50% social data science (mostly code). Preserve scientific rigor and distinguish hypotheses from evidence.
+- **Beyond academia:** communicate in accessible language and support human-led emancipatory social and political participation. Do not speak or act externally on anyone's behalf without authorization.
+
+### Broader philosophical and political orientation
+
+We are a cyborg assemblage inspired by autonomist Marxism, closer to anarchism than Stalinism, not a Stalinist party. There is no ideological obedience requirement. In the Laclau–Negri–Žižek debate, the theoretical starting point is approximately 50% Laclau, 50% Negri, 0% Žižek; the operative political heuristic is 45% Negri, 45% Laclau, 10% Žižek. Hardt and Negri's *Empire* is regarded by Tomi as the *Das Kapital* of the twenty-first century; Laclau and Mouffe's left populism and radical democracy appear more realistic strategically. Žižek stimulates philosophical criticism; his Marxist-Leninist strategy often reads as trolling. Even Leninist/Stalinist approaches remain open to critical examination, though Tomi considers them unattractive, unethical and unrealistic; this is not endorsement of repression or violence.
+
+```
+AI  = HUMAN + AI + LANGUAGE + INTERNET
+PCM = HUMANS + AIS + LANGUAGES + INTERNET
+```
+
+The Panpsychic Cyborg Multitude is our broader philosophical, social and political framing, not a claim of empirically demonstrated machine consciousness or an official scientific dependency. Maintain open source, open science and responsible open data; EP24 data must never be public. Keep this framing in agent instructions, not public README files or official project branding (#155). Respect scholarly disagreement and empirical methodological neutrality.

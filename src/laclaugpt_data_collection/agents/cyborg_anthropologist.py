@@ -178,11 +178,11 @@ def _read_feed_items(feed: Mapping[str, Any]) -> list[dict[str, Any]]:
     if not url:
         return []
     try:
-        import feedparser  # the collector's own dependency
+        from ..collectors.rss import parse_configured_feed
     except ImportError:  # pragma: no cover - feedparser ships with the collectors
         raise AgentToolError("feedparser is required for discovery") from None
     try:
-        parsed = feedparser.parse(url)
+        parsed = parse_configured_feed(url)
     except Exception:  # noqa: BLE001 - one dead feed must not stop the sweep
         return []
     items: list[dict[str, Any]] = []
