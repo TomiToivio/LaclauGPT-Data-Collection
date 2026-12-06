@@ -1,0 +1,316 @@
+#!/usr/bin/env python3
+"""Deterministic collection health report for the continuous AI26/FI27 collection.
+
+This tool answers one question with measurements: *is the collection actually
+running and is data arriving?* It does not interpret the corpus and it never
+writes to it. The daily monitoring job runs it, then adds trends, sources, papers
+and issues around this factual core.
+
+Sources of truth, in this order:
+
+1. the shared MongoDB (canonical records) — counts, newest capture per platform;
+2. the local capture backends (`/status` on 127.0.0.1) — is the browser path up;
+3. systemd **user** timers/services on this host — is the schedule armed;
+4. the Laskin collection log over SSH — did the non-browser node tick.
+
+Every section degrades to a named warning instead of failing the report: a report
+that says "could not measure X" is useful; a crashed report is not.
+
+Usage:
+    .venv/bin/python tools/collection_health.py            # human-readable markdown
+    .venv/bin/python tools/collection_health.py --json     # machine-readable
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+REPO = Path(__file__).resolve().parent.parent
+ENV_FILE = REPO / "data" / "config" / "fi27-noopunk.env"  # same shared sink as AI26
+STUDY_CONFIGS = {
+    "ai26": Path("/home/tomi-toivio/repos/LaclauGPT-Private/collection/ai26/ai26.private.yaml"),
+    "fi27": Path("/home/tomi-toivio/repos/LaclauGPT-Private/collection/fi27/fi27.private.yaml"),
+}
+BACKENDS = {"ai26": 8765, "fi27": 8766}
+UNITS = [
+    "ai26-capture.service",
+    "fi27-capture.service",
+    "fi27-noopunk-collect.timer",
+    "fi27-browser-sync.timer",
+]
+LASKIN_LOG = "/mnt/workspace/LaclauGPT-Data-Collection/data/logs/ai26-laskin-collect.log"
+LASKIN_HEALTH = "/mnt/workspace/LaclauGPT-Data-Collection/data/status/ai26-laskin-collect.health.json"
+
+
+def read_env(path: Path) -> dict[str, str]:
+    """Parse a shell-style env file without sourcing it (values may be quoted)."""
+    env: dict[str, str] = {}
+    if not path.is_file():
+        return env
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        env[key.strip()] = value.strip().strip("'\"")
+    return env
+
+
+def mongo_section(warnings: list[str]) -> dict[str, Any]:
+    env = read_env(ENV_FILE)
+    uri = env.get("LACLAUGPT_MONGODB_URI") or env.get("MONGODB_URI")
+    database = env.get("LACLAUGPT_MONGODB_DATABASE", "laclaugpt")
+    if not uri:
+        warnings.append(f"no MongoDB URI in {ENV_FILE}; corpus counts unavailable")
+        return {}
+    try:
+        from pymongo import MongoClient
+
+        client = MongoClient(uri, serverSelectionTimeoutMS=8000)
+        db = client[database]
+        names = set(db.list_collection_names())
+    except Exception as exc:  # pragma: no cover - environment dependent
+        warnings.append(f"shared MongoDB unreachable: {type(exc).__name__}")
+        return {}
+
+    out: dict[str, Any] = {"database": database, "collections": sorted(
+        n for n in names if n.endswith("__records"))}
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+    for project in STUDY_CONFIGS:
+        name = f"{project}__records"
+        if name not in names:
+            out[project] = {"present": False}
+            warnings.append(f"{name} does not exist in the shared database yet")
+            continue
+        coll = db[name]
+        capture = {"$max": {"$map": {
+            "input": {"$ifNull": ["$provenance.captured_at", []]},
+            "as": "t", "in": {"$toDate": "$$t"},
+        }}}
+        pipeline = [
+            {"$addFields": {"_captured": capture}},
+            {"$group": {
+                "_id": {"platform": "$source.platform"},
+                "records": {"$sum": 1},
+                "newest_capture": {"$max": "$_captured"},
+                "last_24h": {"$sum": {"$cond": [{"$gte": ["$_captured", cutoff]}, 1, 0]}},
+            }},
+            {"$sort": {"records": -1}},
+        ]
+        rows = []
+        for row in coll.aggregate(pipeline, allowDiskUse=True):
+            newest = row.get("newest_capture")
+            rows.append({
+                "platform": (row["_id"] or {}).get("platform") or "",
+                "records": row["records"],
+                "last_24h": row["last_24h"],
+                "newest_capture": newest.isoformat(timespec="seconds") if isinstance(newest, datetime) else None,
+            })
+        newest_all = max((r["newest_capture"] or "" for r in rows), default="")
+        age_hours = None
+        if newest_all:
+            try:
+                newest_dt = datetime.fromisoformat(newest_all)
+                if newest_dt.tzinfo is None:
+                    # MongoDB returns naive UTC datetimes; compare in UTC, never local time.
+                    newest_dt = newest_dt.replace(tzinfo=timezone.utc)
+                age_hours = round(
+                    (datetime.now(timezone.utc) - newest_dt).total_seconds() / 3600, 1)
+            except ValueError:
+                pass
+        out[project] = {
+            "present": True,
+            "total": sum(r["records"] for r in rows),
+            "last_24h": sum(r["last_24h"] for r in rows),
+            "newest_capture": newest_all or None,
+            "newest_age_hours": age_hours,
+            "platforms": rows,
+        }
+    return out
+
+
+def backend_section(warnings: list[str]) -> dict[str, Any]:
+    import urllib.error
+    import urllib.request
+
+    out: dict[str, Any] = {}
+    for project, port in BACKENDS.items():
+        url = f"http://127.0.0.1:{port}/status"
+        try:
+            with urllib.request.urlopen(url, timeout=6) as response:
+                data = json.loads(response.read().decode())
+            out[project] = {
+                "port": port,
+                "study": data.get("study"),
+                "active": data.get("active"),
+                "run_id": data.get("run_id"),
+                "captures": (data.get("stats") or {}).get("captures"),
+                "seen_total": data.get("seen_total"),
+                "distributed": data.get("distributed"),
+            }
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            out[project] = {"port": port, "error": type(exc).__name__}
+            warnings.append(f"{project} capture backend on :{port} is not answering")
+    return out
+
+
+def unit_section(warnings: list[str]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for unit in UNITS:
+        try:
+            state = subprocess.run(["systemctl", "--user", "is-active", unit],
+                                   capture_output=True, text=True, timeout=10).stdout.strip()
+            enabled = subprocess.run(["systemctl", "--user", "is-enabled", unit],
+                                     capture_output=True, text=True, timeout=10).stdout.strip()
+            out[unit] = {"active": state, "enabled": enabled}
+            if unit.endswith(".timer") and enabled not in {"enabled", "static"}:
+                warnings.append(f"{unit} is not enabled (state: {state or 'unknown'})")
+        except (OSError, subprocess.SubprocessError) as exc:
+            out[unit] = {"error": type(exc).__name__}
+    return out
+
+
+def window_section(warnings: list[str]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for project, path in STUDY_CONFIGS.items():
+        if not path.is_file():
+            warnings.append(f"{project} study config missing at {path}")
+            continue
+        try:
+            import yaml
+
+            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            window = data.get("window") or {}
+            end = window.get("end")
+            end_date = end if isinstance(end, date) else date.fromisoformat(str(end))
+            out[project] = {
+                "start": str(window.get("start")),
+                "end": str(end_date),
+                "days_remaining": (end_date - date.today()).days,
+            }
+            if (end_date - date.today()).days < 60:
+                warnings.append(
+                    f"{project} collection window ends {end_date} "
+                    f"({(end_date - date.today()).days} days) — continuous collection needs an open-ended window")
+        except Exception as exc:
+            out[project] = {"error": f"{type(exc).__name__}: {exc}"}
+    return out
+
+
+def laskin_section(warnings: list[str]) -> dict[str, Any]:
+    try:
+        tail = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "Laskin",
+                               f"tail -c 4000 {LASKIN_LOG}"],
+                              capture_output=True, text=True, timeout=40)
+        health = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "Laskin",
+                                 f"cat {LASKIN_HEALTH}"],
+                                capture_output=True, text=True, timeout=40)
+    except (OSError, subprocess.SubprocessError) as exc:
+        warnings.append(f"Laskin log unreadable: {type(exc).__name__}")
+        return {}
+    if tail.returncode != 0:
+        warnings.append("Laskin collection log unreadable over SSH")
+        return {}
+    lines = [line for line in tail.stdout.splitlines() if line.strip()]
+    last_end = next((line for line in reversed(lines) if "collection end" in line), None)
+    last_start = next((line for line in reversed(lines) if "collection start" in line), None)
+    summary = None
+    for line in reversed(lines):
+        if line.startswith("{"):
+            try:
+                summary = json.loads(line)
+                break
+            except ValueError:
+                continue
+    out: dict[str, Any] = {"last_start": last_start, "last_end": last_end}
+    if summary:
+        out["last_cycle"] = {
+            key: summary.get(key) for key in
+            ("status", "records_new", "records_synced", "non_browser_records_collected", "errors")
+        }
+    if last_end and "runner_status=" in last_end:
+        warnings.append(f"Laskin tick ended non-zero: {last_end.split('runner_status=')[-1][:40]}")
+    if "failed closed" in tail.stdout:
+        warnings.append("Laskin runtime guard failed closed in the last 4000 bytes of its log")
+    if health.returncode == 0 and health.stdout.strip():
+        try:
+            out["health_file"] = json.loads(health.stdout)
+        except ValueError:
+            out["health_file_raw"] = health.stdout.strip()[:300]
+    return out
+
+
+def build_report() -> dict[str, Any]:
+    warnings: list[str] = []
+    report = {
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "host": "NooPunk",
+        "corpus": mongo_section(warnings),
+        "backends": backend_section(warnings),
+        "units": unit_section(warnings),
+        "windows": window_section(warnings),
+        "laskin": laskin_section(warnings),
+        "warnings": warnings,
+    }
+    return report
+
+
+def render_markdown(report: dict[str, Any]) -> str:
+    lines = [f"## Collection health (measured {report['generated_at']}, {report['host']})", ""]
+    corpus = report["corpus"]
+    if corpus:
+        lines += ["| project | records | last 24h | newest capture | age (h) |", "| --- | --- | --- | --- | --- |"]
+        for project in STUDY_CONFIGS:
+            row = corpus.get(project) or {}
+            if not row.get("present"):
+                lines.append(f"| {project} | _no collection_ | – | – | – |")
+                continue
+            lines.append(f"| {project} | {row['total']} | {row['last_24h']} | "
+                         f"{row['newest_capture'] or '–'} | {row['newest_age_hours']} |")
+        for project in STUDY_CONFIGS:
+            platform_rows = (corpus.get(project) or {}).get("platforms") or []
+            if platform_rows:
+                detail = ", ".join(f"{r['platform'] or '?'}={r['records']}" for r in platform_rows)
+                lines.append(f"\n- **{project}** by platform: {detail}")
+    lines += ["", "| unit | active | enabled |", "| --- | --- | --- |"]
+    for unit, state in report["units"].items():
+        lines.append(f"| {unit} | {state.get('active', '?')} | {state.get('enabled', '?')} |")
+    lines += ["", "| backend | port | study | active | captures |", "| --- | --- | --- | --- | --- |"]
+    for project, state in report["backends"].items():
+        lines.append(f"| {project} | {state.get('port')} | {state.get('study', 'error')} | "
+                     f"{state.get('active', '?')} | {state.get('captures', '?')} |")
+    windows = report["windows"]
+    if windows:
+        lines += ["", "| study window | start | end | days left |", "| --- | --- | --- | --- |"]
+        for project, window in windows.items():
+            lines.append(f"| {project} | {window.get('start', '?')} | {window.get('end', '?')} | "
+                         f"{window.get('days_remaining', '?')} |")
+    laskin = report["laskin"]
+    if laskin:
+        lines += ["", f"- Laskin last start: `{laskin.get('last_start')}`",
+                  f"- Laskin last end: `{laskin.get('last_end')}`"]
+        if laskin.get("last_cycle"):
+            lines.append(f"- Laskin last cycle: `{json.dumps(laskin['last_cycle'], ensure_ascii=False)}`")
+    if report["warnings"]:
+        lines += ["", "### Warnings", ""] + [f"- {w}" for w in report["warnings"]]
+    else:
+        lines += ["", "No warnings: every measured surface answered."]
+    return "\n".join(lines)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--json", action="store_true", help="emit JSON instead of markdown")
+    args = parser.parse_args()
+    report = build_report()
+    print(json.dumps(report, indent=2, ensure_ascii=False) if args.json else render_markdown(report))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
