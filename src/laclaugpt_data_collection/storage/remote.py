@@ -75,6 +75,55 @@ def _carry_forward_media_state(
             metadata["carried_forward_from_prior_ingest"] = True
 
 
+def _has_content(section: Mapping[str, Any]) -> bool:
+    """True when a section carries a value a reader could use, not just schema defaults.
+
+    ``human_readable`` is initialised by the model with ``generator``/``sections``/``generated_at``
+    even when nothing was written, so a plain truthiness test treats it as content.
+    """
+    for key, value in section.items():
+        if key in {"generator", "generated_at"}:
+            continue
+        if value not in (None, "", [], {}):
+            return True
+    return False
+
+
+def _preserve_downstream_sections(incoming: dict[str, Any], existing: Mapping[str, Any]) -> None:
+    """Keep downstream work and first-insertion state through a re-collect (issue #607).
+
+    ``replace_one`` replaces the whole document. The collector's own record carries
+    empty ``analysis``/``review``/``human_readable`` sections (it does not compute
+    them), so a recapture would otherwise:
+      * erase the ``analysis`` a downstream stage wrote,
+      * erase the researcher's ``review`` (status and notes),
+      * reset ``source.collected_at`` to the latest capture, losing the first one.
+
+    The rule is section-by-section: an incoming section that is empty is replaced by
+    the existing one; a non-empty incoming section wins (a genuine downstream write
+    through this path is still possible). ``first_collected_at`` records the original
+    collection time durably, so a later reader can distinguish first sighting from
+    last capture even after many recaptures.
+    """
+    for section in ("analysis", "review", "human_readable"):
+        incoming_section = incoming.get(section)
+        existing_section = existing.get(section)
+        if not isinstance(existing_section, Mapping) or not existing_section:
+            continue
+        if not isinstance(incoming_section, Mapping) or not _has_content(incoming_section):
+            incoming[section] = dict(existing_section)
+
+    incoming_source = incoming.setdefault("source", {})
+    existing_source = existing.get("source") or {}
+    if not isinstance(existing_source, Mapping):
+        return
+    existing_collected = existing_source.get("collected_at")
+    if existing_collected:
+        # First insertion is an immutable fact; recapture time is not "when we first saw it".
+        incoming_source.setdefault("first_collected_at", existing_collected)
+        incoming_source["collected_at"] = existing_collected
+
+
 def _preserve_ai26_raw_history(incoming: dict[str, Any], existing: Mapping[str, Any]) -> None:
     """Keep historical pending events and object references without mislabelling new raw JSON."""
     previous_metadata = (existing.get("source") or {}).get("raw_metadata") or {}
@@ -200,6 +249,14 @@ class MongoRecordStore:
         payload = self._payload(record)
         if existing:
             _carry_forward_media_state(payload, existing)
+            # Issue #607: a re-collect must not destroy downstream work. The collector's
+            # record carries an empty analysis/review/human_readable section, and
+            # replace_one replaces the whole document, so a recapture would wipe the
+            # analysis a downstream stage had written, the researcher's review notes and
+            # the collected_at of the *first* insertion. Preserve those sections when the
+            # incoming record has nothing to say about them; a genuine downstream write
+            # (non-empty incoming) still wins.
+            _preserve_downstream_sections(payload, existing)
             if record.source.source_type == "parliamentary_speech":
                 previous = (existing.get("source") or {}).get("raw_metadata") or {}
                 current = record.source.raw_metadata
