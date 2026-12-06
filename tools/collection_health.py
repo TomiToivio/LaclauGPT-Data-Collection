@@ -33,18 +33,19 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
 ENV_FILE = REPO / "data" / "config" / "fi27-noopunk.env"  # same shared sink as AI26
-# The study YAMLs are private operational files, so the default root is this
-# operator's checkout *relative to the home directory* (never a literal personal
-# path in a public file — the public-tree gate rejects those) and both the root
-# and each file can be overridden per machine.
+# Private study configs live outside the public tree and must not be hardcoded:
+# the public-tree policy rejects machine-specific personal paths. Resolve them
+# from LACLAUGPT_PRIVATE_ROOT (the same variable the production units use) or
+# from the operator's home, so the tool stays portable. A single study can still
+# be pointed at one file for an unusual layout.
 PRIVATE_ROOT = Path(
-    os.environ.get("LACLAUGPT_PRIVATE_CONFIG_ROOT", Path.home() / "repos" / "LaclauGPT-Private")
+    os.environ.get("LACLAUGPT_PRIVATE_ROOT") or Path.home() / "repos" / "LaclauGPT-Private"
 )
 STUDY_CONFIGS = {
     "ai26": Path(os.environ.get(
-        "LACLAUGPT_AI26_STUDY_CONFIG", PRIVATE_ROOT / "collection" / "ai26" / "ai26.private.yaml")),
+        "LACLAUGPT_AI26_STUDY_CONFIG", PRIVATE_ROOT / "collection/ai26/ai26.private.yaml")),
     "fi27": Path(os.environ.get(
-        "LACLAUGPT_FI27_STUDY_CONFIG", PRIVATE_ROOT / "collection" / "fi27" / "fi27.private.yaml")),
+        "LACLAUGPT_FI27_STUDY_CONFIG", PRIVATE_ROOT / "collection/fi27/fi27.private.yaml")),
 }
 BACKENDS = {"ai26": 8765, "fi27": 8766}
 UNITS = [
