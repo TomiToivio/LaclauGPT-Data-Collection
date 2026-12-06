@@ -147,9 +147,11 @@ if [[ -x "$ROOT_DIR/.venv/bin/python" ]]; then
 else
   FRESHNESS_PY=python3
 fi
-if ! "$FRESHNESS_PY" "$ROOT_DIR/scripts/check_ai26_capture_freshness.py" --platforms x --max-age-hours "${LACLAUGPT_AI26_X_MAX_AGE_HOURS:-24}"; then
-  echo "AI26 X capture freshness ALERT: browser capture missing or stale; X replay is not a producer" >&2
+if ! freshness_json=$("$FRESHNESS_PY" "$ROOT_DIR/scripts/check_ai26_capture_freshness.py" --platforms x --max-age-hours "${LACLAUGPT_AI26_X_MAX_AGE_HOURS:-24}"); then
+  echo "AI26 X capture freshness ALERT: browser capture missing, stale or unverifiable; inspect observed.x.latest_capture before using this frame" >&2
 fi
+printf '%s\n' "$freshness_json"
+export LACLAUGPT_AI26_CAPTURE_FRESHNESS_JSON="$freshness_json"
 
 # The runner returns 1 whenever any source recorded an error (status: partial),
 # so a single transient upstream failure (e.g. arXiv HTTP 429) would abort this

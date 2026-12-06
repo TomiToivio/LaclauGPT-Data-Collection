@@ -120,7 +120,7 @@ def main() -> int:
                 args.mongo_uri, database=args.database, collection=args.collection,
                 project=args.project, platforms=platforms)
     except Exception as exc:  # noqa: BLE001 - a monitor reports; it does not traceback
-        print(json.dumps({"ok": False, "error": f"{type(exc).__name__}: {exc}"}, indent=2))
+        print(json.dumps({"ok": False, "error": type(exc).__name__}, indent=2))
         return 1
 
     report = evaluate(captures, now=datetime.now(UTC),
