@@ -54,7 +54,7 @@ def test_phase1_rss_plugin_vertical_slice_is_canonical_and_idempotent(
     feed_url: str,
     entry: _Entry,
 ) -> None:
-    def parse(url: str):
+    def parse(url: str, **kwargs):
         assert url == feed_url
         return SimpleNamespace(entries=[entry])
 

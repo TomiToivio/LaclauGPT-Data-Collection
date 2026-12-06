@@ -18,7 +18,7 @@ from laclaugpt_data_collection.collectors.rss import RSSCollector
 
 
 def _feedparser_stub(entries):
-    def parse(_url: str):
+    def parse(_url: str, **kwargs):
         return SimpleNamespace(entries=entries)
 
     return SimpleNamespace(parse=parse)
@@ -84,8 +84,26 @@ def test_feed_with_items_produces_no_warning(monkeypatch: pytest.MonkeyPatch) ->
     ],
 )
 def test_failed_feed_is_not_reported_as_empty(monkeypatch, details, expected):
-    parser = SimpleNamespace(parse=lambda _: SimpleNamespace(entries=[], **details))
+    parser = SimpleNamespace(parse=lambda _, **kwargs: SimpleNamespace(entries=[], **details))
     monkeypatch.setitem(sys.modules, "feedparser", parser)
     result = RSSCollector(["https://example.invalid/feed"], source_name="test").collect()
     assert result.warnings == [f"test: feed {expected}"]
     assert not result.records
+
+
+def test_feed_transport_timeout_continues_to_next_source(monkeypatch):
+    from urllib.request import Request
+
+    entry = SimpleNamespace(link="https://example.invalid/article", title="Example")
+
+    def parse(url, *, handlers):
+        request = handlers[0].https_request(Request(url))
+        assert 0 < request.timeout <= 60
+        if url.endswith("/stalled"):
+            return SimpleNamespace(bozo_exception=TimeoutError())
+        return SimpleNamespace(entries=[entry])
+
+    monkeypatch.setitem(sys.modules, "feedparser", SimpleNamespace(parse=parse))
+    result = RSSCollector(["https://example.invalid/stalled", "https://example.invalid/next"]).collect()
+    assert result.warnings == ["feed transport failure (TimeoutError)"]
+    assert len(result.records) == 1
