@@ -13,11 +13,9 @@ from ..models import NormalizedRecord
 from ..normalize import normalise, normalise_aux
 from .platforms import PARSERS, tiktok_extras
 
-# Response-URL fragments that identify auxiliary capture families.
-_AUX_ENDPOINTS = ("comment/list", "user/detail", "challenge/detail")
-
 
 def platform_from_url(url: str) -> str | None:
+    """Recognize the platform from the visited page, not the response host."""
     host = urlparse(url).netloc.lower().removeprefix("www.")
     if host == "tiktok.com" or host.endswith(".tiktok.com"):
         return "tiktok"
@@ -47,6 +45,7 @@ def ingest_capture(
     metadata: dict[str, Any] | None = None,
     raw_ref: str = "",
 ) -> list[NormalizedRecord]:
+    """Parse one response and normalize its records; unsupported hosts return nothing."""
     platform = platform_from_url(visited_url)
     if platform is None:
         return []

@@ -201,6 +201,7 @@ class TelegramCollector:
         return f"{self.raw_ref_prefix}/{identity}/{message_id}.json"
 
     def collect(self) -> CollectionResult:
+        """Read configured channel messages and preserve source identity and pagination."""
         result = CollectionResult(requests_seen=1)
         client = self._client()
         kwargs: dict[str, Any] = {"limit": self.limit}

@@ -1,6 +1,6 @@
 """Public Bluesky/XRPC collector.
 
-The Phase 1 collector keeps AT Protocol record URIs as canonical identity. Human-facing
+The collector keeps AT Protocol record URIs as canonical identity. Human-facing
 bsky.app URLs are retained as provenance only. Transport failures are classified here;
 bounded retry/backoff remains an orchestration concern shared by all plugins.
 """
@@ -89,6 +89,7 @@ class BlueskyCollector:
         self.client = client
 
     def collect(self) -> CollectionResult:
+        """Read a query or author feed up to the configured limit; preserve the cursor."""
         result = CollectionResult()
         cursor = self.cursor
         while len(result.records) < self.max_results:

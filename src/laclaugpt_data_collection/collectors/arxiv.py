@@ -167,6 +167,7 @@ class ArxivCollector:
         return list(arxiv.Client().results(search, offset=offset))
 
     def collect(self) -> CollectionResult:
+        """Fetch one bounded search page, map papers and discard repeated source URLs."""
         result = CollectionResult(requests_seen=1)
         rows = self._search()
         result.bodies_seen = 1
