@@ -405,7 +405,12 @@ def main(argv: list[str] | None = None) -> int:
             continue
         if finding.name != "ai26.sources.toml":
             blocking_reasons.append(f"{finding.name}: {finding.detail}")
+    # Missing audited sources are a sampling alert, not a reason to stop healthy feeds.
+    coverage_alerts = [f.detail for f in stale if f.name == "ai26.sources.toml"]
+    for _ in coverage_alerts:
+        print("AI26 SOURCE COVERAGE ALERT: audited source manifest differs from deployment; review source additions/removals", file=sys.stderr)
     verdict = {
+        "coverage_alerts": coverage_alerts,
         "stale": bool(stale),
         "blocking": bool(blocking_reasons),
         "blocking_reasons": blocking_reasons,

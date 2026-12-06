@@ -1,0 +1,31 @@
+# Explicit NooPunk opt-in discovery profile. Not a scheduler or live deployment.
+enabled: true
+studies:
+  - study_id: ai26
+    version: 1
+    status: active
+    enabled: true
+    scope: Substantive AI discourse worldwide
+    languages: [en, fi, sv]
+    sources:
+      - {source_id: parliament, family: parliamentary speeches, enabled: true}
+      - {source_id: public_discourse, family: public political and technological communication, enabled: true}
+      - {source_id: x, family: public AI discourse on X, enabled: true}
+      - {source_id: rss, family: AI news and publications, enabled: true}
+      - {source_id: api, family: public API sources, enabled: true}
+  - study_id: fi27
+    version: 1
+    status: active
+    enabled: true
+    scope: Open-ended Finnish political communication
+    languages: [fi, sv, en]
+    sources:
+      - {source_id: parliament, family: public parliamentary speeches and documents, enabled: true}
+      - {source_id: parties, family: public party communications, enabled: true}
+      - {source_id: candidates, family: public political actor communications, enabled: true}
+      - {source_id: election_news, family: Finnish and Swedish political reporting, enabled: true}
+      - {source_id: tiktok, family: public political TikTok, enabled: true}
+      - {source_id: instagram, family: public political Instagram Reels, enabled: true}
+      - {source_id: x, family: public political X posts, enabled: true}
+      - {source_id: rss, family: public Finnish news and releases, enabled: true}
+      - {source_id: api, family: open parliamentary and government data, enabled: true}

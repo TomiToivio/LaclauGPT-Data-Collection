@@ -1,0 +1,22 @@
+# Collection-only sampling codebook, no analytical labels.
+version: fi27-collection-v1
+study: fi27
+scope: Open-ended Finnish political communication before and after the 2027 election
+languages: [fi, sv, en]
+actor_categories:
+  - parliament and parliamentary groups
+  - public candidates and elected politicians
+  - government and ministries
+  - political parties
+  - mainstream news media
+  - public civil society and political organizations
+discovery_terms:
+  fi: [eduskunta, eduskuntavaalit, hallitus, puolue, politiikka, kansanedustaja, vaalit, talous, työ, ilmasto, turvallisuus, tekoäly]
+  sv: [riksdag, riksdagsval, regering, parti, politik, riksdagsledamot, val, ekonomi, arbete, klimat, säkerhet, artificiell intelligens]
+platforms: [tiktok, instagram, x, rss, web, eduskunta, bluesky, mastodon]
+principles:
+  - Include public actors across political perspectives and languages.
+  - Prefer official account links and verified public sources; retain selection provenance privately.
+  - Election dates provide context, not a collection stop date.
+  - Discovery metadata is not analytical relevance or an ideology label.
+  - Collect only authorized public material; restricted EP24 remains separate.
