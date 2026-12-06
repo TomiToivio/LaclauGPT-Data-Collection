@@ -41,7 +41,11 @@
 
   const MATCHERS = {
     tiktok: /api\.tiktokv\.com|\/api\/(?:post|challenge)\/item_list|\/api\/user\/playlist|\/api\/search\/(?:item_list|general\/full)|\/api\/preload\/item_list|\/api\/comment\/list\/|\/api\/user\/detail\/|\/api\/challenge\/detail\//,
-    x: /(?:^|\.)x\.com\/i\/api\/graphql|(?:^|\.)twitter\.com\/i\/api\/graphql|\/i\/api\/graphql(?:\/|\?|$)/,
+    // X serves its GraphQL timeline from api.x.com/graphql/<queryId>/<Name>
+    // (measured 2026-12-06); the older x.com/i/api/graphql path still exists for
+    // some endpoints. Accept both, and keep the host anchored so Instagram's
+    // generic /graphql/query alternative cannot claim X responses.
+    x: /(?:^|\.)(?:x|twitter)\.com\/(?:i\/api\/)?graphql(?:[/?]|$)|\/i\/api\/graphql(?:[/?]|$)/,
     instagram: /\/api\/v1\/|\/graphql\/query(?:[\/?]|$)/,
   };
 
