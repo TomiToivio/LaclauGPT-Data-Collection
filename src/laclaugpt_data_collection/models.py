@@ -290,6 +290,20 @@ class NormalizedRecord(CanonicalRecord):
             # timestamps so that a missing source time stays explicit. Adapters that know only
             # when they fetched call this out separately.
             collected_at = str(data.pop("collected_at", "") or "") or None
+            # Issue #607: a collector that only knows when it fetched must still record that
+            # fact, because `source.collected_at` is the post-level collection timestamp the
+            # canonical contract requires. Measured on 2026-12-06: 22 507 of 24 500 AI26
+            # records and all 57 FI27 records stored `collected_at: null` even though every
+            # collector already stamps `collection_provenance.captured_at`. Only fill it when
+            # the collector said nothing, and never from source publication time: the two are
+            # different facts and a publication date must not become a capture stamp.
+            if collected_at is None:
+                provenance = data.get("collection_provenance")
+                captured = getattr(provenance, "captured_at", None)
+                if not captured and isinstance(provenance, dict):
+                    captured = provenance.get("captured_at")
+                if captured:
+                    collected_at = str(captured)
             unix_timestamp = int(data.pop("unix_timestamp", 0) or 0)
             author = str(data.pop("author", "") or "")
             author_fullname = str(data.pop("author_fullname", "") or "")

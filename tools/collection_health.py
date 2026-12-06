@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -32,9 +33,16 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
 ENV_FILE = REPO / "data" / "config" / "fi27-noopunk.env"  # same shared sink as AI26
+# Private study configs live outside the public tree and must not be hardcoded:
+# the public-tree policy rejects machine-specific personal paths. Resolve them
+# from LACLAUGPT_PRIVATE_ROOT (the same variable the production units use) or
+# from the operator's home, so the tool stays portable.
+PRIVATE_ROOT = Path(
+    os.environ.get("LACLAUGPT_PRIVATE_ROOT") or Path.home() / "repos" / "LaclauGPT-Private"
+)
 STUDY_CONFIGS = {
-    "ai26": Path("/home/tomi-toivio/repos/LaclauGPT-Private/collection/ai26/ai26.private.yaml"),
-    "fi27": Path("/home/tomi-toivio/repos/LaclauGPT-Private/collection/fi27/fi27.private.yaml"),
+    "ai26": PRIVATE_ROOT / "collection/ai26/ai26.private.yaml",
+    "fi27": PRIVATE_ROOT / "collection/fi27/fi27.private.yaml",
 }
 BACKENDS = {"ai26": 8765, "fi27": 8766}
 UNITS = [
