@@ -18,6 +18,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skills" / "laclaugpt-data-collection" / "SKILL.md"
+REFERENCES = ROOT / "skills" / "laclaugpt-data-collection" / "REFERENCES.md"
 ALIAS = ROOT / "skills" / "cyborg-anthropologist" / "SKILL.md"
 MODULE = ROOT / "src" / "laclaugpt_data_collection" / "integrations" / "cyborg_anthropologist.py"
 
