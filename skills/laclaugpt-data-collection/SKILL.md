@@ -67,6 +67,59 @@ It verifies fixture construction through the canonical model, that multimodal co
 
 Do not treat a green unit suite as contract conformance: these checks are deliberately independent of the module's own tests, because a shared-schema break appears as a mismatch *between* modules rather than as a failing unit here.
 
+## Source assessment: what a source can and cannot support
+
+Every collector here produces data whose *properties*, not only whose volume, decide what Analysis may
+later claim. Matthew Salganik's *Bit by Bit* supplies the most useful checklist available, and it is
+deliberately platform-agnostic: "rather than taking a platform-by-platform approach ... I'm going to
+describe 10 general characteristics of big data sources" (ch. 2.3), so the same questions still apply
+to a platform that does not exist yet.
+
+- **Generally helpful:** big, always-on, non-reactive.
+- **Generally problematic:** incomplete, inaccessible, non-representative, drifting, algorithmically
+  confounded, dirty, sensitive.
+
+Record that assessment with the source, not in a chat message. A new collector is not finished when it
+returns rows; it is finished when a reader can tell which of the seven apply and what was done about
+each. Two of them have already cost this project real time, and both are invisible from inside the code:
+
+- **Drifting.** "System drift is very hard to see from the outside" (p. 73). When X moved its timeline
+  endpoint, the FI27 add-on kept running, reported no error and captured nothing for two days. A
+  collector that cannot distinguish "no posts" from "the interface changed" is measuring itself.
+- **Algorithmically confounded** (2.3.8, after Kleinberg). What a feed returns is partly the platform's
+  ranking. A captured timeline is not a sample of what actors said; it is a sample of what an algorithm
+  chose to show one account. State this in provenance rather than letting a downstream reader infer
+  representativeness from a row count.
+
+Salganik's companion distinction is between **readymades** and **custommades** (pp. 7–8): repurposing
+data created for another purpose versus creating data to answer a question. Both are legitimate and he
+argues for combining them. Here RSS and APIs are readymades while browser capture of a named account is
+closer to a custommade; the two must not be merged into one undifferentiated count, because their biases
+differ in kind.
+
+And research design, in his formulation, "is about connecting questions and answers" (p. 5). A stratum
+exists to answer something. When a collector's purpose cannot be stated, it is accumulating, not
+collecting.
+
+## Research ethics
+
+Salganik reduces research ethics to four principles — Respect for Persons, Beneficence, Justice, and
+Respect for Law and Public Interest (pp. 294–300) — derived from two frameworks, consequentialism and
+deontology (p. 301). The tension between them is the ordinary one of using questionable means toward
+good ends, and it does not resolve itself.
+
+Three practical rules belong in the operational loop rather than in a document nobody rereads
+(pp. 321–324):
+
+- The IRB is a floor, not a ceiling: an approval does not make a collection defensible.
+- Put yourself in everyone else's shoes — the person in the data, the platform, the eventual reader.
+- Ethics is continuous, not discrete: it is not a gate passed once before collection starts.
+
+For this repository those rules sit on top of the existing privacy and provenance constraints, which
+remain the floor: restricted material never leaves for an external model API without explicit
+`--allow-cloud`, research notes are stored as a distinct source type, and the public tree never carries
+real capture data.
+
 ## Human and agent parity
 
 An agent changes the caller/execution metadata, not the scientific meaning of the record. The same collectors, canonical schemas, storage adapters and privacy checks apply to human CLI, cron/systemd and agent operation.
@@ -248,4 +301,22 @@ of an antagonistic frontier. Use `finding=abstain` when the original speech
 cannot be checked. Keep quotations, agent interpretation and human fieldnotes
 distinct. Share authorized evidence and gap references with the Discourse
 Cartographer and Cyborg Theorist through the configured shared transport.
+
+## References
+
+Method sources for the judgements this skill asks an agent to make. Page references are to the editions
+named; they are not decorative — cite the page when a decision leans on one.
+
+- **Salganik, M. J. (2018).** *Bit by Bit: Social Research in the Digital Age.* Princeton University
+  Press. ISBN 978-0-691-15864-8.
+  Ch. 1 (research design, readymades vs custommades, pp. 5–8); 2.3 (ten characteristics of big data,
+  pp. 17–40, incl. drifting 2.3.7 and algorithmically confounded 2.3.8); 2.4 (counting, forecasting and
+  nowcasting, approximating experiments); 3.3 (total survey error); 4 (experiments and the fundamental
+  problem of causal inference, p. 64); 5 (mass collaboration); 6 (ethics, pp. 281–330); 7 (the future).
+- **Pink, S., Horst, H., Postill, J., Hjorth, L., Lewis, T., & Tacchi, J. (2016).** *Digital Ethnography:
+  Principles and Practice.* SAGE. The field-side counterpart to this page; its principles are applied in
+  `skills/cyborg-anthropologist/SKILL.md`.
+- **TomiToivio/LaclauGPT** — `docs/CANONICAL_DATA_CONTRACT.md`, `docs/STORAGE_BACKEND_CONTRACT.md` and
+  `fixtures/cross_module/canonical_parity_v1.json` are normative and take precedence over any general
+  methodological guidance, including the above.
 
