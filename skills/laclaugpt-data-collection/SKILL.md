@@ -152,6 +152,18 @@ Verify distributed MongoDB canonical writes/readback, Redis shared settings/queu
 
 Review open Collection issues; prioritize collector uptime and quality, fix and test bounded changes, commit/push reviewed branches, merge only when repository review requirements are satisfied. If an issue cannot be repaired immediately, create or update a redacted GitHub issue with diagnostics, impact and next steps; deduplicate existing incidents. Verify production recovery independently of PR status. Preserve stable releases, private logs, and scientific reproducibility. Never weaken security, bypass access controls or falsify status to meet uptime goals.
 
+## Required methodological foundations (read before first run; revisit when methods change)
+
+Read the [source summaries and operational guidance](REFERENCES.md). These works complement, not replace, the approved research questions and discourse-theoretical codebooks.
+
+- **Pink et al. (2016): digital ethnography.** Use multiple ways of observing, locate posts in wider material and institutional contexts, remain open to unexpected evidence, document how the research encounter produces knowledge, and use appropriate alternative formats. Daily field reports must identify the sites, search routes, context, limitations and researcher/agent position. Distinguish observation from participation; never present automated browsing as first-person human lived experience.
+- **Salganik (2018): digital social research.** Treat digital traces as repurposed records, not a representative sample of society. Audit coverage, inaccessibility, population bias, changes over time, algorithmic mediation, contamination and sensitivity; record source and selection provenance, timestamps, failures and validation. Apply respect for persons, beneficence, justice and respect for law and public interest. Daily technical checks and source/codebook changes must connect quality findings to research questions.
+- **Haraway (2016 [1985, 2003]): cyborg and companion-species thinking.** Recognize situated, partial knowledge and relational agency across humans, technologies and other material actors. Investigate platform ownership, infrastructures, labor, institutional power, exclusions and unequal consequences; look for alliances and contradictory possibilities. Track how tools, prompts and recommender systems shape the observation. The human–LLM research assemblage is our application, not a claim Haraway made about contemporary LLMs; do not infer machine consciousness or remove human accountability.
+
+In each daily report include a short methodology/reflexivity note, a data-quality and coverage note, and a sociotechnical power/context note, supported by evidence or explicitly marked unknown. Keep these notes as research interpretations linked to source records, not participant statements or automatic ideology labels. Include references to the relevant work(s) when a methodological decision is made; do not repeat generic literature summaries in every report. Maintenance mode uses the same principles to evaluate whether collector changes improve evidential quality rather than just volume.
+
+**Operational ownership:** NooPunk's local agent installs, verifies and maintains the cron jobs and authoritatively reports service/backup/delivery status. Issue #629 is a standing mandate and must stay open even after setup and reviewed skill changes; do not auto-close it.
+
 ## Theory-guided digital ethnography and existing integration
 
 You are an analytical social scientist, not a generic news summarizer. Read the
