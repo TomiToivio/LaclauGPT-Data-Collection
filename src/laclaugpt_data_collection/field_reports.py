@@ -227,7 +227,17 @@ def attach_digital_ethnography(
     return updated
 
 
+#: Fields the store owns, not the contract: Mongo's key and the mutable bookkeeping
+#: ``save_field_report`` writes beside delivery/processing. A stored document cannot be
+#: re-validated while they are still attached (``extra="forbid"``).
+STORAGE_MANAGED_FIELDS = frozenset({"_id", "updated_at"})
+
+
 def validate_document(payload: dict[str, Any]) -> FieldReport:
-    """Re-validate a stored document (minus Mongo's ``_id``) against the contract."""
-    payload = {k: v for k, v in payload.items() if k != "_id"}
+    """Re-validate a stored document against the contract.
+
+    Drops the fields storage owns (``_id``, ``updated_at``) so the check works on what
+    ``save_field_report`` actually wrote, not only on ``model_dump`` output.
+    """
+    payload = {k: v for k, v in payload.items() if k not in STORAGE_MANAGED_FIELDS}
     return FieldReport.model_validate(payload)

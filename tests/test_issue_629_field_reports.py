@@ -105,6 +105,21 @@ def test_a_report_round_trips_through_storage_shape() -> None:
     assert validate_document({**stored, "_id": report.report_id}) == report
 
 
+def test_a_saved_document_is_validatable_again() -> None:
+    """The shape ``save_field_report`` writes must re-validate (regression, #629).
+
+    The old test dumped the model and put ``_id`` back, so it never saw the
+    ``updated_at`` bookkeeping that storage adds — and every stored document failed
+    ``validate_document`` with ``extra_forbidden``.
+    """
+    collection = FakeCollection()
+    report = _report()
+    save_field_report(collection, report)
+    stored = collection.docs[report.report_id]
+    assert "updated_at" in stored, "the store is expected to add its own bookkeeping"
+    assert validate_document(stored) == report
+
+
 def test_the_report_id_is_deterministic_and_verified() -> None:
     first = _report()
     second = _report()
