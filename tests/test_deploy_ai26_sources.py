@@ -90,3 +90,45 @@ def test_symlinked_manifest_is_refused(tmp_path):
     )
     assert result.returncode != 0
     assert "symlink" in (result.stdout + result.stderr).lower()
+
+def audited_rows():
+    return "\n".join(
+        f'[[feed]]\nname = "{name}"\nfeed_url = "https://example.org/{name}"\nnews_profile = "test"\n'
+        for name in ("yle_ai", "svenska_yle_ai", "hs_ai", "iltalehti_ai", "ilta_sanomat_ai")
+    ) + '\n[[web_source]]\nname = "eduskunta_ai_speeches"\ncollector = "eduskunta"\nquery = "tekoäly"\n'
+
+
+def test_additive_preserves_private_rows_and_settings(tmp_path):
+    old = 'private_setting = "private-example"\n[[mastodon_account]]\nhandle = "private-handle"\n'
+    tracked = audited_rows() + '\n[[feed]]\nname = "unrelated"\nfeed_url = "https://other.example"\n'
+    result, current = invoke(tmp_path, tracked, old, "--add-audited-finnish-only")
+    assert result.returncode == 0
+    assert "private-example" not in result.stdout
+    assert "private-handle" not in result.stdout
+    assert current.read_text() == old
+    result, current = invoke(tmp_path, tracked, old, "--add-audited-finnish-only", "--apply")
+    assert result.returncode == 0, result.stderr
+    merged = current.read_text()
+    assert merged.startswith(old)
+    assert "unrelated" not in merged
+    assert "audited Finnish rows to append: 6" in result.stdout
+    assert list(tmp_path.glob("deployed.toml.backup-*"))
+    result, current = invoke(tmp_path, tracked, merged, "--add-audited-finnish-only", "--apply")
+    assert result.returncode == 0
+    assert current.read_text() == merged
+    assert "Already synchronized" in result.stdout
+
+
+def test_additive_conflict_refused(tmp_path):
+    old = '[[feed]]\nname = "yle_ai"\nfeed_url = "https://example.org/different"\n'
+    result, current = invoke(tmp_path, audited_rows(), old, "--add-audited-finnish-only", "--apply")
+    assert result.returncode == 2
+    assert current.read_text() == old
+
+
+def test_additive_missing_audited_rows_refused(tmp_path):
+    old = '[[mastodon_account]]\nhandle = "private-handle"\n'
+    result, current = invoke(tmp_path, audited_rows().replace("svenska_yle_ai", "other"),
+                             old, "--add-audited-finnish-only", "--apply")
+    assert result.returncode == 2
+    assert current.read_text() == old
