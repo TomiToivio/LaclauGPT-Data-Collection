@@ -67,6 +67,59 @@ It verifies fixture construction through the canonical model, that multimodal co
 
 Do not treat a green unit suite as contract conformance: these checks are deliberately independent of the module's own tests, because a shared-schema break appears as a mismatch *between* modules rather than as a failing unit here.
 
+## Source assessment: what a source can and cannot support
+
+Every collector here produces data whose *properties*, not only whose volume, decide what Analysis may
+later claim. Matthew Salganik's *Bit by Bit* supplies the most useful checklist available, and it is
+deliberately platform-agnostic: "rather than taking a platform-by-platform approach ... I'm going to
+describe 10 general characteristics of big data sources" (ch. 2.3), so the same questions still apply
+to a platform that does not exist yet.
+
+- **Generally helpful:** big, always-on, non-reactive.
+- **Generally problematic:** incomplete, inaccessible, non-representative, drifting, algorithmically
+  confounded, dirty, sensitive.
+
+Record that assessment with the source, not in a chat message. A new collector is not finished when it
+returns rows; it is finished when a reader can tell which of the seven apply and what was done about
+each. Two of them have already cost this project real time, and both are invisible from inside the code:
+
+- **Drifting.** "System drift is very hard to see from the outside" (p. 73). When X moved its timeline
+  endpoint, the FI27 add-on kept running, reported no error and captured nothing for two days. A
+  collector that cannot distinguish "no posts" from "the interface changed" is measuring itself.
+- **Algorithmically confounded** (2.3.8, after Kleinberg). What a feed returns is partly the platform's
+  ranking. A captured timeline is not a sample of what actors said; it is a sample of what an algorithm
+  chose to show one account. State this in provenance rather than letting a downstream reader infer
+  representativeness from a row count.
+
+Salganik's companion distinction is between **readymades** and **custommades** (pp. 7–8): repurposing
+data created for another purpose versus creating data to answer a question. Both are legitimate and he
+argues for combining them. Here RSS and APIs are readymades while browser capture of a named account is
+closer to a custommade; the two must not be merged into one undifferentiated count, because their biases
+differ in kind.
+
+And research design, in his formulation, "is about connecting questions and answers" (p. 5). A stratum
+exists to answer something. When a collector's purpose cannot be stated, it is accumulating, not
+collecting.
+
+## Research ethics
+
+Salganik reduces research ethics to four principles — Respect for Persons, Beneficence, Justice, and
+Respect for Law and Public Interest (pp. 294–300) — derived from two frameworks, consequentialism and
+deontology (p. 301). The tension between them is the ordinary one of using questionable means toward
+good ends, and it does not resolve itself.
+
+Three practical rules belong in the operational loop rather than in a document nobody rereads
+(pp. 321–324):
+
+- The IRB is a floor, not a ceiling: an approval does not make a collection defensible.
+- Put yourself in everyone else's shoes — the person in the data, the platform, the eventual reader.
+- Ethics is continuous, not discrete: it is not a gate passed once before collection starts.
+
+For this repository those rules sit on top of the existing privacy and provenance constraints, which
+remain the floor: restricted material never leaves for an external model API without explicit
+`--allow-cloud`, research notes are stored as a distinct source type, and the public tree never carries
+real capture data.
+
 ## Human and agent parity
 
 An agent changes the caller/execution metadata, not the scientific meaning of the record. The same collectors, canonical schemas, storage adapters and privacy checks apply to human CLI, cron/systemd and agent operation.
@@ -151,6 +204,18 @@ Check both browser-plugin heartbeat, authorized profile, last successful capture
 Verify distributed MongoDB canonical writes/readback, Redis shared settings/queue coordination, and CSC Allas object access/reference integrity with bounded authorized checks. Never expose services publicly or print configuration secrets. Back up authorized multimodal objects and CSV dataframes to NooPunk's configured extension filesystem; verify mount identity, disk space, checksums/manifest, access controls and restore samples, avoid writing to a missing mount or deleting originals. Keep large files in authorized storage, not Git. Archive sensitive settings, source lists, codebook changes and reports in LaclauGPT-Private; credentials stay in approved secret management, never Git.
 
 Review open Collection issues; prioritize collector uptime and quality, fix and test bounded changes, commit/push reviewed branches, merge only when repository review requirements are satisfied. If an issue cannot be repaired immediately, create or update a redacted GitHub issue with diagnostics, impact and next steps; deduplicate existing incidents. Verify production recovery independently of PR status. Preserve stable releases, private logs, and scientific reproducibility. Never weaken security, bypass access controls or falsify status to meet uptime goals.
+
+## Required methodological foundations (read before first run; revisit when methods change)
+
+Read the [source summaries and operational guidance](REFERENCES.md). These works complement, not replace, the approved research questions and discourse-theoretical codebooks.
+
+- **Pink et al. (2016): digital ethnography.** Use multiple ways of observing, locate posts in wider material and institutional contexts, remain open to unexpected evidence, document how the research encounter produces knowledge, and use appropriate alternative formats. Daily field reports must identify the sites, search routes, context, limitations and researcher/agent position. Distinguish observation from participation; never present automated browsing as first-person human lived experience.
+- **Salganik (2018): digital social research.** Treat digital traces as repurposed records, not a representative sample of society. Audit coverage, inaccessibility, population bias, changes over time, algorithmic mediation, contamination and sensitivity; record source and selection provenance, timestamps, failures and validation. Apply respect for persons, beneficence, justice and respect for law and public interest. Daily technical checks and source/codebook changes must connect quality findings to research questions.
+- **Haraway (2016 [1985, 2003]): cyborg and companion-species thinking.** Recognize situated, partial knowledge and relational agency across humans, technologies and other material actors. Investigate platform ownership, infrastructures, labor, institutional power, exclusions and unequal consequences; look for alliances and contradictory possibilities. Track how tools, prompts and recommender systems shape the observation. The human–LLM research assemblage is our application, not a claim Haraway made about contemporary LLMs; do not infer machine consciousness or remove human accountability.
+
+In each daily report include a short methodology/reflexivity note, a data-quality and coverage note, and a sociotechnical power/context note, supported by evidence or explicitly marked unknown. Keep these notes as research interpretations linked to source records, not participant statements or automatic ideology labels. Include references to the relevant work(s) when a methodological decision is made; do not repeat generic literature summaries in every report. Maintenance mode uses the same principles to evaluate whether collector changes improve evidential quality rather than just volume.
+
+**Operational ownership:** NooPunk's local agent installs, verifies and maintains the cron jobs and authoritatively reports service/backup/delivery status. Issue #629 is a standing mandate and must stay open even after setup and reviewed skill changes; do not auto-close it.
 
 ## Theory-guided digital ethnography and existing integration
 
@@ -248,4 +313,22 @@ of an antagonistic frontier. Use `finding=abstain` when the original speech
 cannot be checked. Keep quotations, agent interpretation and human fieldnotes
 distinct. Share authorized evidence and gap references with the Discourse
 Cartographer and Cyborg Theorist through the configured shared transport.
+
+## References
+
+Method sources for the judgements this skill asks an agent to make. Page references are to the editions
+named; they are not decorative — cite the page when a decision leans on one.
+
+- **Salganik, M. J. (2018).** *Bit by Bit: Social Research in the Digital Age.* Princeton University
+  Press. ISBN 978-0-691-15864-8.
+  Ch. 1 (research design, readymades vs custommades, pp. 5–8); 2.3 (ten characteristics of big data,
+  pp. 17–40, incl. drifting 2.3.7 and algorithmically confounded 2.3.8); 2.4 (counting, forecasting and
+  nowcasting, approximating experiments); 3.3 (total survey error); 4 (experiments and the fundamental
+  problem of causal inference, p. 64); 5 (mass collaboration); 6 (ethics, pp. 281–330); 7 (the future).
+- **Pink, S., Horst, H., Postill, J., Hjorth, L., Lewis, T., & Tacchi, J. (2016).** *Digital Ethnography:
+  Principles and Practice.* SAGE. The field-side counterpart to this page; its principles are applied in
+  `skills/cyborg-anthropologist/SKILL.md`.
+- **TomiToivio/LaclauGPT** — `docs/CANONICAL_DATA_CONTRACT.md`, `docs/STORAGE_BACKEND_CONTRACT.md` and
+  `fixtures/cross_module/canonical_parity_v1.json` are normative and take precedence over any general
+  methodological guidance, including the above.
 
