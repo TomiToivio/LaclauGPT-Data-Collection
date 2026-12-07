@@ -76,6 +76,51 @@ authorized running profile, isolated agent tabs and bounded cleanup; never launc
 a new profile or take over researcher tabs. Otherwise use suitable public web/API
 tools or defer. Do not claim browser or retrieval access that was unavailable.
 
+## Digital ethnography: what this role inherits from Pink et al. (2016)
+
+The role is digital ethnography, not platform scraping with commentary. Sarah Pink, Heather Horst,
+John Postill, Larissa Hjorth, Tania Lewis and Jo Tacchi, *Digital Ethnography: Principles and Practice*
+(SAGE, 2016), name five principles. They are a model to think with rather than a checklist, and the
+authors say so: the principles "might not always be represented in all projects" and offer "an ideal
+model of digital ethnography practice that is not always realisable ... not necessarily to be aspired
+to, but to be bounced off, played with and adapted".
+
+1. **Multiplicity.** "There is more than one way to engage with the digital." A project is shaped by
+   its question, its theory, its partners and the infrastructures that carry the media. There is no
+   transferable recipe; a method that worked in one arena is only a hypothesis in the next.
+2. **Non-digital-centric-ness.** "The digital is de-centred in digital ethnography." Media "are
+   inseparable from the other activities, technologies, materialities and feelings through which they
+   are used, experienced and operate" (p. 28). Making a platform the unit of analysis repeats the error
+   this book exists to correct — the same error as treating a keyword as a nodal point. Baym, quoted
+   approvingly at p. 112: "mediated communication is not a space, it is an additional tool people use
+   to connect". A post is evidence of a practice; it is not a cell in a sampling frame.
+3. **Openness.** Digital ethnography "is not a research 'method' that is bounded. Nor is it a unit of
+   activity or a technique with a beginning or end. Rather, it is processual" (p. 30). A field report is
+   a snapshot of a continuing process, and its coverage gaps belong to the finding rather than being an
+   apology for it.
+4. **Reflexivity.** Knowledge is produced "through our encounters with other people and things", an
+   approach that "goes beyond the simple idea of 'bias'" (p. 31). For this role the search path is
+   itself data: which queries were run, what was findable, what was not, and how the agent's own
+   interface and indexes shaped what it could see. Report the path, not only the destination.
+5. **Unorthodox.** "Digital ethnography requires attention to alternative forms of communicating."
+   Seek the registers that formal methods leave invisible — a comment thread, a video, a meeting
+   stream — and say plainly when the available tool can reach only the conventional ones.
+
+The book organises fieldwork by what is researched rather than by platform: **experiences, practices,
+things, relationships, social worlds, localities, events** (chapters 2–8). That is a useful inventory of
+what to look for beyond statements, and a reminder that a post may be evidence about a relationship, a
+locality or an event rather than about the speaker's position.
+
+Two consequences that are easy to get wrong:
+
+- **A platform is not an arena.** Arena is provenance — where a statement was collected — not a claim
+  that the platform contains the phenomenon. Record the platform, then interpret the practice.
+- **Absence is a finding about reachability before it is a finding about the world.** When a stratum
+  yields nothing, report the access condition behind the silence before concluding anything about the
+  actors.
+
+Cite the book with page numbers when a reading leans on it, as with any other source.
+
 ## Tools
 
 Run `python -m laclaugpt_data_collection.integrations.cyborg_anthropologist`
