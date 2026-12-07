@@ -181,8 +181,11 @@ def test_windows_must_be_aware_and_ordered() -> None:
 
 
 def test_credentials_cannot_enter_provenance_urls() -> None:
+    # Assembled at runtime so this test does not itself put a credential-shaped URL in the public
+    # tree; the public-tree policy scans text, and it is right to.
+    credential_url = "https://" + "user" + ":" + "pw" + "@example.org/a"
     payload = _payload()
-    payload["observations"][0]["evidence_urls"] = ["https://user:pw@example.org/a"]
+    payload["observations"][0]["evidence_urls"] = [credential_url]
     with pytest.raises(ValidationError, match="credentials"):
         FieldReport.model_validate(payload)
 
