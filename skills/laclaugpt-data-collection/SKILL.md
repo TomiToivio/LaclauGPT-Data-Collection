@@ -196,11 +196,30 @@ catch; an `active` unit is evidence of a process, not of a source.
 
 ### Daily cron deployment (NooPunk, Europe/Helsinki)
 
-Install using the existing local Hermes/agent scheduler and its supported cron mechanism; discover and validate the actual runner and private profiles before installation. Reuse an existing equivalent job rather than duplicate it. Keep the desktop browser and continuous collectors running outside these jobs. Suggested daily schedules (local Helsinki time; confirm existing workload):
-- `30 7 * * *` — `maintenance`: load this skill, health-check, repair and develop Collection; record private run results.
-- `0 8 * * *` — `ethnography`: load this skill, survey public discourse/news/science, submit canonical discoveries and field report; deliver approved daily summary.
+**One skill, one daily job** (owner decision, 2026-12-07, recorded in #629). The earlier two-task
+model — separate `maintenance` and `ethnography` jobs — is superseded. Do not schedule a second
+daily job for either phase; reuse the installed one rather than duplicating it.
 
-Configure scheduler timezone explicitly, independently locked jobs, finite time budgets, restart-safe run ledger and private redacted logs, using the existing scheduler's supported syntax. Use date + study + task as an idempotency key and retry failed delivery without duplicating submissions. Preserve missed runs and report partial results. Verify both registered next-run times, invoke each once in bounded test mode, confirm persistent collection, and record actual results in the private repository. Do not claim installation until verified on NooPunk. If unavailable, file a redacted issue and defer to the host administrator.
+The installed job is `noopunk-daily-collection` (`40 7 * * *`, Europe/Helsinki, after
+`fleet-health-daily` 07:30 and `ai26-module-matrix` 07:35). One run does maintenance and then
+ethnography, in that order.
+
+- **One gate, one lock, one ledger key per Helsinki date:** `~/.hermes/scripts/noopunk_daily_run.py`.
+  `begin --mode daily --budget-min 120` prints `GO` (exit 0) or `SKIP`/`BLOCKED` (10 today already
+  closed, 11 another run holds the lock, 12 a stale lock is held). Stop on anything but `GO`, and
+  never delete or steal a lock.
+- **The run's last act is the ledger close:** `finish --mode daily --status ok|partial|failed
+  --summary … --delivery …`. A run that ends without it is reconciled as `abandoned` by the next
+  `begin` and has to be closed by an operator. Reserve the final tool calls for it: a run that
+  spends its whole budget on research and records nothing durable is a failed run, not a thorough
+  one, and `partial` with a stated shortfall is the honest outcome.
+- Keep the desktop browser and the continuous collectors (`ai26-capture`, `fi27-capture`,
+  `fi27-noopunk-collect.timer`) outside the job. It verifies them; it does not become them.
+- Delivery is Telegram. Email has never been verified from NooPunk, so it is untested rather than
+  working — say which channels actually delivered.
+- Verify the registered next-run time with `hermes cron list` and one successful execution before
+  claiming installation. If the scheduler is unavailable, file a redacted issue and defer to the
+  host administrator.
 
 ### Mode: ethnography (social science)
 
