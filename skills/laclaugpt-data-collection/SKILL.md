@@ -299,6 +299,12 @@ docs/AI26_CYBORG_ANTHROPOLOGIST.md for schemas and examples. Use the shared
 Hermes transport skill when installed; do not implement a separate queue or
 dispatch tasks by shell commands. Return durable references/status to caller.
 
+`collection.submit_urls` takes an explicit `study` (currently `ai26` only) that
+must match the configured project; a mismatch is refused before any fetch or
+write. The outcome names `project_id`, `database`, `collection` and
+`document_id`, so a successful write can be read back at that destination rather
+than trusted on the word "inserted".
+
 For ingestion outcomes preserve the returned handoff_status and handoff_reason;
 unknown means not checked, not ready. In field reports distinguish newly inserted,
 already present, unavailable and eligible-for-analysis records. Do not infer Step 0
