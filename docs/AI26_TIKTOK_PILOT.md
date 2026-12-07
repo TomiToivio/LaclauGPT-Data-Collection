@@ -135,3 +135,13 @@ ruff check src/laclaugpt_data_collection tests/test_issue568_ai26_tiktok_pilot.p
 The tests use synthetic payloads and fake object stores only. Live acceptance
 requires the researcher Firefox session, private MongoDB/Allas credentials, the
 collection host cron install and the Roihu handoff from #650.
+
+## Bounded Stage 1 smoke launcher (#178)
+
+`scripts/start_ai26_tiktok_test.sh` starts the same Firefox capture backend in
+pilot mode for a manual, bounded Stage 1 smoke test. It reuses the private FI27
+runtime env for MongoDB/Allas credentials and writes them only to a 0600
+temporary env; it never prints secrets. The Firefox add-on defaults to
+`127.0.0.1:8765`, so stop `ai26-capture.service` first and restore it after the
+manual capture. The matching stepwise runbook is
+`LaclauGPT-Data-Analysis/docs/AI26_TIKTOK_GWEN_SMOKE_TEST.md`.

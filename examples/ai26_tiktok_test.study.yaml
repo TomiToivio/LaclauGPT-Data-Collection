@@ -1,0 +1,30 @@
+study: ai26
+timezone: UTC
+window:
+  start: '2026-01-01'
+  end: '2030-12-31'
+platforms:
+  x:
+    enabled: false
+  instagram:
+    enabled: false
+  tiktok:
+    enabled: true
+    base_urls:
+    - https://www.tiktok.com/@{handle}
+media:
+  download: true
+  storage: s3
+  verify_checksums: true
+groups:
+- id: ai26-tiktok-smoke
+  name: AI26 TikTok technical smoke sample
+  arena: grassroots
+  formation_seed: null
+  notes: 'Technical sample for issue #178. Not a probability sample and not an ideological classification. Start with @minjakoskela; stop after 1-3 videos.'
+  accounts:
+    tiktok:
+    - minjakoskela
+    - mauton1
+    - aiagentti
+    - tekoalyolli
