@@ -2,7 +2,8 @@
 
 A skill that names an operation the integration does not implement is a trap: Hermes will call it,
 get `unsupported operation`, and the run will look like an infrastructure failure. These tests tie
-`skills/cyborg-anthropologist/SKILL.md` to `integrations/cyborg_anthropologist.py` in both directions.
+the canonical `skills/laclaugpt-data-collection/SKILL.md` (and the `cyborg-anthropologist`
+compatibility alias) to `integrations/cyborg_anthropologist.py` in both directions.
 
 Offline: no network, no Mongo, no Redis.
 """
@@ -16,7 +17,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = ROOT / "skills" / "cyborg-anthropologist" / "SKILL.md"
+SKILL = ROOT / "skills" / "laclaugpt-data-collection" / "SKILL.md"
+ALIAS = ROOT / "skills" / "cyborg-anthropologist" / "SKILL.md"
 MODULE = ROOT / "src" / "laclaugpt_data_collection" / "integrations" / "cyborg_anthropologist.py"
 
 
@@ -233,3 +235,11 @@ def test_attributed_fieldnote_is_persisted_separately_from_its_reading():
     assert saved["attributed_passages"] == [{**span, "time_context": None}]
     assert saved["finding"] == "abstain"
     assert saved["alternative_readings"] == report.observations[0].alternative_readings
+
+
+def test_the_compatibility_alias_points_at_the_canonical_skill() -> None:
+    # Issue #636: the old entry point stays as a thin alias, never a second contract.
+    alias = ALIAS.read_text(encoding="utf-8")
+    assert "../laclaugpt-data-collection/SKILL.md" in alias
+    assert "compatibility" in alias.casefold()
+    assert len(alias.splitlines()) < 40, "the alias has grown back into a duplicate skill"
