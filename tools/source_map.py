@@ -101,6 +101,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "language",
             "attribution",
             "source_identity",
+            "field_reports",
         ],
     ),
     (
