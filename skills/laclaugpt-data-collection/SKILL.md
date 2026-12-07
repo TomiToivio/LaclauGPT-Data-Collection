@@ -236,7 +236,10 @@ Use the book's seven fieldwork entry points (chs. 2–8): experiences, practices
 
 - **A platform is not an analytical arena.** Record platform provenance, then interpret the practice and its social/material context; do not assume platform membership determines the phenomenon.
 - **Absence initially indicates reachability, not absence in the world.** When a stratum yields nothing, report the access condition and search coverage before making claims about actors.
-- Cite Pink et al. with chapter/page references when a methodological decision depends on the text (e.g. non-digital-centricity, p. 28; openness, p. 30; reflexivity, p. 31). Refer to the reading guide for fuller summaries.
+- Cite Pink et al. by chapter and **PDF page index**, not by a bare "p." — this copy's printed folios are
+  not in its text layer, so a book page number cannot be verified and must not be invented (e.g.
+  non-digital-centricity, PDF p. 28; openness, PDF p. 30; reflexivity, PDF p. 31). Refer to the reading
+  guide for fuller summaries.
 
 In each daily report include a short methodology/reflexivity note, a data-quality and coverage note, and a sociotechnical power/context note, supported by evidence or explicitly marked unknown. Keep these notes as research interpretations linked to source records, not participant statements or automatic ideology labels. Include references to the relevant work(s) when a methodological decision is made; do not repeat generic literature summaries in every report. Maintenance mode uses the same principles to evaluate whether collector changes improve evidential quality rather than just volume.
 
