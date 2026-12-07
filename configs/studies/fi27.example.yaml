@@ -20,6 +20,12 @@ platforms:
 collection_policy:
   fetch_external_links_as_web_sources: true
   link_fetch_failure_blocks_parent: false
+  # The browser posts every X response the page makes, and X keeps polling a timeline
+  # for whichever account the single-page app last loaded, so a roster-defined study
+  # can receive posts by authors it never declared. Dropping them keeps the stratum to
+  # the declared roster; the raw payload is still preserved for audit. Discovery-term
+  # studies (ai26) leave this false and keep the record marked as unattributed.
+  drop_unattributed_x: true
 expected_candidates: 0
 candidates: []
 parties: []

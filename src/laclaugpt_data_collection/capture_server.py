@@ -294,6 +294,7 @@ class CaptureServer(ThreadingHTTPServer):
             "media_rejected": 0,
             "media_immediate_submitted": 0,
             "x_unattributed": 0,
+            "x_unattributed_dropped": 0,
         }
         self.run_id = utc_stamp()
         self.project_id = project_id.strip()
@@ -629,6 +630,22 @@ class Handler(BaseHTTPRequestHandler):
                 if any(r["source"]["raw_metadata"].get("unattributed") for r in records):
                     with self.server.lock:
                         self.server.stats["x_unattributed"] += 1
+            if unattributed and self.server.cfg.drop_unattributed_x:
+                # #614: a roster-defined study must not grow with authors it never declared.
+                # The raw payload above is already preserved, so an out-of-frame capture stays
+                # auditable and re-attributable; only the canonical row is refused. Records that
+                # matched a declared author were cleared of `unattributed` above and are kept.
+                kept: list[dict] = []
+                dropped = 0
+                for record in records:
+                    if record["source"]["raw_metadata"].get("unattributed"):
+                        dropped += 1
+                        continue
+                    kept.append(record)
+                if dropped:
+                    with self.server.lock:
+                        self.server.stats["x_unattributed_dropped"] += dropped
+                records = kept
             for record in records:
                 # Reconcile a media byte capture that arrived before this API payload
                 # before writing the canonical row. Otherwise the row is persisted with
