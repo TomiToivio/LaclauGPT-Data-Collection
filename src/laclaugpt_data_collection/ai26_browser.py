@@ -68,20 +68,21 @@ def _browser_settings() -> Settings:
     #450 made AI26 text-only.  #568 is a bounded exception, so the default path
     must not become multimodal just because an operator has S3 credentials in the
     environment.  The pilot has to be named and complete: MongoDB for canonical
-    state, Allas for verified video bytes, and inline browser media capture.
+    state, verified video bytes either in Allas or — with an explicit second flag
+    for a localhost-only smoke test (#178, Allas quota #396) — on local disk, and
+    inline browser media capture.
     """
     settings = _ai26_settings()
     if not settings.ai26_tiktok_pilot:
         return _text_browser_settings()
-    missing = [
-        name
-        for name, value in (
-            ("LACLAUGPT_MONGODB_URI", settings.mongodb_uri),
+    local_media = settings.object_backend == "filesystem" and settings.ai26_tiktok_pilot_local_media
+    required: list[tuple[str, str]] = [("LACLAUGPT_MONGODB_URI", settings.mongodb_uri)]
+    if not local_media:
+        required += [
             ("LACLAUGPT_S3_BUCKET", settings.s3_bucket),
             ("LACLAUGPT_S3_ENDPOINT_URL", settings.effective_s3_endpoint),
-        )
-        if not str(value or "").strip()
-    ]
+        ]
+    missing = [name for name, value in required if not str(value or "").strip()]
     if missing:
         raise ValueError(
             "AI26 TikTok pilot requires explicit distributed configuration: "
@@ -89,8 +90,12 @@ def _browser_settings() -> Settings:
         )
     if settings.record_backend not in {"auto", "mongodb"}:
         raise ValueError("AI26 TikTok pilot requires the MongoDB record backend")
-    if settings.object_backend != "s3":
-        raise ValueError("AI26 TikTok pilot requires LACLAUGPT_OBJECT_BACKEND=s3")
+    if not local_media and settings.object_backend != "s3":
+        raise ValueError(
+            "AI26 TikTok pilot requires LACLAUGPT_OBJECT_BACKEND=s3; a localhost-only smoke "
+            "test may instead set LACLAUGPT_AI26_TIKTOK_PILOT_LOCAL_MEDIA=true with "
+            "LACLAUGPT_OBJECT_BACKEND=filesystem"
+        )
     settings.capture_media_inline = True
     return settings
 
