@@ -13,7 +13,6 @@ described. If Node is unavailable the test skips, and the source assertions stil
 from __future__ import annotations
 
 import json
-import re
 import shutil
 import subprocess
 from pathlib import Path
