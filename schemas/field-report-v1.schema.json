@@ -1,0 +1,439 @@
+{
+  "$defs": {
+    "AttributedPassage": {
+      "additionalProperties": false,
+      "description": "Original speech. Quotes here are evidence; nothing in this model is an interpretation.",
+      "properties": {
+        "passage": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Passage",
+          "type": "string"
+        },
+        "source_url": {
+          "maxLength": 2048,
+          "title": "Source Url",
+          "type": "string"
+        },
+        "speaker": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Speaker"
+        },
+        "time_context": {
+          "anyOf": [
+            {
+              "maxLength": 120,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Time Context"
+        }
+      },
+      "required": [
+        "source_url",
+        "passage"
+      ],
+      "title": "AttributedPassage",
+      "type": "object"
+    },
+    "Author": {
+      "additionalProperties": false,
+      "properties": {
+        "reference": {
+          "maxLength": 120,
+          "minLength": 1,
+          "title": "Reference",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "human",
+            "agent"
+          ],
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "reference"
+      ],
+      "title": "Author",
+      "type": "object"
+    },
+    "DeliveryOutcome": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "At"
+        },
+        "channel": {
+          "enum": [
+            "telegram",
+            "email",
+            "repository",
+            "mongodb"
+          ],
+          "title": "Channel",
+          "type": "string"
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "maxLength": 500,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        },
+        "status": {
+          "enum": [
+            "delivered",
+            "failed",
+            "skipped",
+            "pending"
+          ],
+          "title": "Status",
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel",
+        "status"
+      ],
+      "title": "DeliveryOutcome",
+      "type": "object"
+    },
+    "Observation": {
+      "additionalProperties": false,
+      "properties": {
+        "alternative_readings": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 10,
+          "title": "Alternative Readings",
+          "type": "array"
+        },
+        "attributed_passages": {
+          "items": {
+            "$ref": "#/$defs/AttributedPassage"
+          },
+          "maxItems": 20,
+          "title": "Attributed Passages",
+          "type": "array"
+        },
+        "evidence_urls": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "title": "Evidence Urls",
+          "type": "array"
+        },
+        "finding": {
+          "default": "abstain",
+          "enum": [
+            "detected",
+            "not_detected",
+            "abstain"
+          ],
+          "title": "Finding",
+          "type": "string"
+        },
+        "interpretation": {
+          "maxLength": 4000,
+          "minLength": 1,
+          "title": "Interpretation",
+          "type": "string"
+        },
+        "study": {
+          "enum": [
+            "ai26",
+            "fi27"
+          ],
+          "title": "Study",
+          "type": "string"
+        },
+        "uncertainty": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uncertainty"
+        }
+      },
+      "required": [
+        "study",
+        "interpretation"
+      ],
+      "title": "Observation",
+      "type": "object"
+    },
+    "ProcessingState": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis": {
+          "default": "pending",
+          "enum": [
+            "pending",
+            "claimed",
+            "done",
+            "failed"
+          ],
+          "title": "Analysis",
+          "type": "string"
+        },
+        "visualization": {
+          "default": "pending",
+          "enum": [
+            "pending",
+            "claimed",
+            "done",
+            "failed"
+          ],
+          "title": "Visualization",
+          "type": "string"
+        }
+      },
+      "title": "ProcessingState",
+      "type": "object"
+    },
+    "Revisions": {
+      "additionalProperties": false,
+      "properties": {
+        "codebook": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Codebook"
+        },
+        "paper": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Paper"
+        },
+        "schema_version": {
+          "default": "field_report_v1",
+          "maxLength": 64,
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "title": "Revisions",
+      "type": "object"
+    }
+  },
+  "$id": "https://github.com/TomiToivio/LaclauGPT/schemas/field-report-v1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Versioned cross-module contract for daily digital-ethnography field reports (issue #629). Collection writes it; Analysis (#749) and Visualization (#424) read it. Generated from src/laclaugpt_data_collection/field_reports.py; do not hand-edit.",
+  "properties": {
+    "author": {
+      "$ref": "#/$defs/Author"
+    },
+    "coverage_gaps": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 30,
+      "title": "Coverage Gaps",
+      "type": "array"
+    },
+    "delivery": {
+      "items": {
+        "$ref": "#/$defs/DeliveryOutcome"
+      },
+      "maxItems": 8,
+      "title": "Delivery",
+      "type": "array"
+    },
+    "ingestion_outcomes": {
+      "items": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "maxItems": 100,
+      "title": "Ingestion Outcomes",
+      "type": "array"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 30,
+      "title": "Limitations",
+      "type": "array"
+    },
+    "methods": {
+      "anyOf": [
+        {
+          "maxLength": 4000,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Methods"
+    },
+    "news": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 30,
+      "title": "News",
+      "type": "array"
+    },
+    "observations": {
+      "items": {
+        "$ref": "#/$defs/Observation"
+      },
+      "maxItems": 60,
+      "title": "Observations",
+      "type": "array"
+    },
+    "processing": {
+      "$ref": "#/$defs/ProcessingState"
+    },
+    "provenance": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Provenance",
+      "type": "object"
+    },
+    "publications": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 30,
+      "title": "Publications",
+      "type": "array"
+    },
+    "report_date": {
+      "format": "date",
+      "title": "Report Date",
+      "type": "string"
+    },
+    "report_id": {
+      "pattern": "^[0-9a-f]{32}$",
+      "title": "Report Id",
+      "type": "string"
+    },
+    "research_questions": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 10,
+      "title": "Research Questions",
+      "type": "array"
+    },
+    "revisions": {
+      "$ref": "#/$defs/Revisions"
+    },
+    "schema_version": {
+      "const": "field_report_v1",
+      "default": "field_report_v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "studies": {
+      "items": {
+        "enum": [
+          "ai26",
+          "fi27"
+        ],
+        "type": "string"
+      },
+      "maxItems": 2,
+      "minItems": 1,
+      "title": "Studies",
+      "type": "array"
+    },
+    "task_id": {
+      "maxLength": 160,
+      "minLength": 1,
+      "title": "Task Id",
+      "type": "string"
+    },
+    "trends": {
+      "items": {
+        "type": "string"
+      },
+      "maxItems": 30,
+      "title": "Trends",
+      "type": "array"
+    },
+    "window_end": {
+      "format": "date-time",
+      "title": "Window End",
+      "type": "string"
+    },
+    "window_start": {
+      "format": "date-time",
+      "title": "Window Start",
+      "type": "string"
+    }
+  },
+  "required": [
+    "report_id",
+    "task_id",
+    "report_date",
+    "window_start",
+    "window_end",
+    "author",
+    "studies"
+  ],
+  "title": "LaclauGPT AI26/FI27 field report v1",
+  "type": "object"
+}
