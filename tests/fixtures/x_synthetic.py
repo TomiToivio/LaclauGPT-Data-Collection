@@ -90,3 +90,36 @@ ADAPTIVE = {
         "users": {"u-1": {"id_str": "u-1", "screen_name": "synth_user", "name": "Synth User"}},
     }
 }
+# 2026-12 payload shape (issue #638): `legacy` keeps only the conversation,
+# entities, language and sensitivity flags; the post body and its creation time
+# arrive in `details` (text plus epoch milliseconds). Synthetic only.
+DETAILS_TWEET = {
+    "__isTweetResult": "Tweet",
+    "__typename": "Tweet",
+    "rest_id": "1500000000000000009",
+    "id": "1500000000000000009",
+    "core": {
+        "user_results": {
+            "result": {
+                "rest_id": "u-9",
+                "core": {"screen_name": "synth_details", "name": "Synth Details"},
+                "legacy": {"followers_count": 42, "description": "Synthetic bio"},
+                "avatar": {"image_url": "https://cdn.example.invalid/pfp9.jpg"},
+            }
+        }
+    },
+    "legacy": {
+        "conversation_id_str": "1500000000000000009",
+        "entities": {"media": [], "urls": [{"expanded_url": "https://example.invalid/details"}]},
+        "lang": "en",
+        "possibly_sensitive": False,
+    },
+    "details": {
+        "cashtag_entities": [],
+        "created_at_ms": 1796116800000,
+        "display_text_range": [0, 46],
+        "full_text": "Synthetic post from the 2026-12 payload shape",
+    },
+    "views": {"count": "1234"},
+    "counts": {"favorite_count": 7, "retweet_count": 1, "quote_count": 0, "reply_count": 2},
+}

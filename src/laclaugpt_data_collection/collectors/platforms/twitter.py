@@ -19,7 +19,7 @@ License: CC0 1.0 Universal
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlparse
 
@@ -283,7 +283,19 @@ def _tweet_text(tweet: dict) -> str:
     note_results = note.get("note_tweet_results") if isinstance(note.get("note_tweet_results"), dict) else {}
     note_result = note_results.get("result") if isinstance(note_results.get("result"), dict) else {}
     legacy = tweet.get("legacy") if isinstance(tweet.get("legacy"), dict) else tweet
-    return as_string(first_value(note_result.get("text"), legacy.get("full_text"), legacy.get("text"), tweet.get("text"), ""))
+    details = tweet.get("details") if isinstance(tweet.get("details"), dict) else {}
+    # 2026-12 payload shape (issue #638): the body moved out of `legacy` into
+    # `details.full_text`, so a payload with no legacy text is not an empty post.
+    return as_string(
+        first_value(
+            note_result.get("text"),
+            legacy.get("full_text"),
+            details.get("full_text"),
+            legacy.get("text"),
+            tweet.get("text"),
+            "",
+        )
+    )
 
 
 def _entities(tweet: dict) -> dict:
@@ -333,13 +345,53 @@ def _media(tweet: dict) -> tuple[list[str], list[str]]:
 
 
 def _timestamp(created_at: Any) -> tuple[str, int]:
-    if not created_at:
+    """Return (iso_utc, unix_seconds) for a legacy string, epoch or epoch-ms value."""
+    if created_at is None or created_at == "":
         return "", 0
+    if isinstance(created_at, bool):
+        return "", 0
+    if isinstance(created_at, (int, float)):
+        return _timestamp_from_epoch(float(created_at))
+    raw = as_string(created_at).strip()
+    if raw.isdigit():
+        return _timestamp_from_epoch(float(raw))
     try:
-        dt = datetime.strptime(as_string(created_at), "%a %b %d %H:%M:%S %z %Y")
+        dt = datetime.strptime(raw, "%a %b %d %H:%M:%S %z %Y")
     except (TypeError, ValueError):
         return "", 0
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ"), int(dt.timestamp())
+
+
+def _timestamp_from_epoch(value: float) -> tuple[str, int]:
+    if value <= 0:
+        return "", 0
+    seconds = value / 1000.0 if value >= 1e11 else value
+    try:
+        dt = datetime.fromtimestamp(seconds, tz=timezone.utc)
+    except (OverflowError, OSError, ValueError):
+        return "", 0
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ"), int(dt.timestamp())
+
+
+def _tweet_timestamp(tweet: dict) -> tuple[str, int]:
+    """Resolve the post's own creation time across both payload shapes.
+
+    Legacy payloads carry `legacy.created_at` as a Twitter-format string; the
+    2026-12 shape dropped it and carries epoch milliseconds in
+    `details.created_at_ms` (issue #638). A post whose time cannot be resolved
+    stays empty rather than being given a capture time invented here.
+    """
+    legacy = tweet.get("legacy") if isinstance(tweet.get("legacy"), dict) else {}
+    details = tweet.get("details") if isinstance(tweet.get("details"), dict) else {}
+    core = tweet.get("core") if isinstance(tweet.get("core"), dict) else {}
+    timestamp, unix_ts = _timestamp(legacy.get("created_at"))
+    if timestamp:
+        return timestamp, unix_ts
+    for candidate in (details.get("created_at_ms"), core.get("created_at"), tweet.get("created_at")):
+        timestamp, unix_ts = _timestamp(candidate)
+        if timestamp:
+            return timestamp, unix_ts
+    return "", 0
 
 
 def _quote_data(tweet: dict) -> tuple[str, str, str, list[str], list[str]]:
@@ -366,7 +418,7 @@ def map_item(tweet: dict, metadata: dict | None = None) -> dict:
     user = _user_from_legacy(tweet) if adaptive else _user_from_modern(tweet)
 
     tweet_id = _tweet_id(tweet)
-    timestamp, unix_ts = _timestamp(legacy.get("created_at"))
+    timestamp, unix_ts = _tweet_timestamp(tweet)
     entities = _entities(tweet)
     images, videos = _media(tweet)
     hashtags = unique(as_string(row.get("text")) for row in entities.get("hashtags") or [] if isinstance(row, dict) and row.get("text"))
