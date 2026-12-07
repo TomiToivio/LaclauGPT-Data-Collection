@@ -48,6 +48,7 @@ STUDY_CONFIGS = {
         "LACLAUGPT_FI27_STUDY_CONFIG", PRIVATE_ROOT / "collection/fi27/fi27.private.yaml")),
 }
 BACKENDS = {"ai26": 8765, "fi27": 8766}
+EXPECTED_PLATFORMS = {"ai26": ("x", "rss"), "fi27": ("tiktok", "instagram", "x", "rss")}
 UNITS = [
     "ai26-capture.service",
     "fi27-capture.service",
@@ -73,6 +74,27 @@ def read_env(path: Path) -> dict[str, str]:
         key, value = line.split("=", 1)
         env[key.strip()] = value.strip().strip("'\"")
     return env
+
+
+def platform_coverage(project: str, rows: list[dict[str, Any]], warnings: list[str]) -> list[dict[str, Any]]:
+    """Expose silent strata without equating a missing capture with an outage."""
+    by_platform = {str(row["platform"]).lower(): row for row in rows}
+    coverage = []
+    for platform in EXPECTED_PLATFORMS.get(project, ()):
+        row = by_platform.get(platform)
+        if not row or not row["records"]:
+            state = "no_persisted_records"
+        elif not row["last_24h"]:
+            state = "no_capture_in_24h"
+        else:
+            state = "fresh"
+        coverage.append({"platform": platform, "state": state,
+                         "records": row["records"] if row else 0,
+                         "last_24h": row["last_24h"] if row else 0,
+                         "newest_capture": row["newest_capture"] if row else None})
+        if state != "fresh":
+            warnings.append(f"{project}/{platform}: {state}; inspect source and browser coverage")
+    return coverage
 
 
 def mongo_section(warnings: list[str]) -> dict[str, Any]:
@@ -144,6 +166,7 @@ def mongo_section(warnings: list[str]) -> dict[str, Any]:
             "newest_capture": newest_all or None,
             "newest_age_hours": age_hours,
             "platforms": rows,
+            "expected_platform_coverage": platform_coverage(project, rows, warnings),
         }
     return out
 
@@ -158,6 +181,10 @@ def backend_section(warnings: list[str]) -> dict[str, Any]:
         try:
             with urllib.request.urlopen(url, timeout=6) as response:
                 data = json.loads(response.read().decode())
+            if data.get("study") != project or data.get("active") is not True:
+                warnings.append(f"{project} backend is inactive or has a different study")
+            if not (data.get("stats") or {}).get("captures"):
+                warnings.append(f"{project} backend reports no captures in its current session")
             out[project] = {
                 "port": port,
                 "study": data.get("study"),
@@ -291,6 +318,10 @@ def render_markdown(report: dict[str, Any]) -> str:
             if platform_rows:
                 detail = ", ".join(f"{r['platform'] or '?'}={r['records']}" for r in platform_rows)
                 lines.append(f"\n- **{project}** by platform: {detail}")
+            coverage = (corpus.get(project) or {}).get("expected_platform_coverage") or []
+            for row in coverage:
+                lines.append(f"  - {row['platform']}: {row['state']} · "
+                             f"{row['last_24h']} in 24h · newest {row['newest_capture'] or '–'}")
     lines += ["", "| unit | active | enabled |", "| --- | --- | --- |"]
     for unit, state in report["units"].items():
         lines.append(f"| {unit} | {state.get('active', '?')} | {state.get('enabled', '?')} |")
