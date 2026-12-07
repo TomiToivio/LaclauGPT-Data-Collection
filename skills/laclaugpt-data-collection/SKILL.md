@@ -176,6 +176,24 @@ NooPunk is the primary collection desktop and acts as administrator when Tomi is
 
 Use **one skill, two independently scheduled jobs**. Both load this exact skill from the validated checkout at each invocation. Agents are social scientists and social data scientists: integrate theory, method, domain knowledge, philosophy, reproducible computation and critical reflection. Engage with real-world social problems and democratic debate responsibly; report evidence and uncertainty rather than inventing conclusions or impersonating participants. Research is not an excuse for unsolicited political outreach.
 
+### Which machine collects what (owner, 2026-12-07)
+
+Collection is not "the collection host": each machine has a specific source duty, and a machine being up
+says nothing about whether its sources are being harvested.
+
+- **NooPunk** — Firefox capture for `ai26` and `fi27` (`ai26-capture.service`, `fi27-capture.service`), plus
+  the `fi27-noopunk-collect.timer` RSS/API path. This is the only host with an authenticated browser.
+- **Laskin** — the hourly AI26 collection cron (`:10`, `run_ai26_laskin_collect.sh`) for the non-browser
+  sources. It does **not** do browser capture, and it must not do AI26 media work: AI26 is text-only, so
+  `media_analysis_enabled` must stay unset there. Video-bearing posts are routed away from Laskin.
+- **LaclauGPT** and **CSC Roihu** collect nothing. Roihu runs analysis only, and only when the owner asks.
+
+The daily check for every cell — collection as well as analysis and visualization — is
+`~/.hermes/scripts/ai26_module_matrix.py` (cron `ai26-module-matrix`, 07:35 Europe/Helsinki). It reports
+`OK / WARN / FAIL / SKIP` per (machine, module), and **SKIP means "not measurable from here", never
+"fine"**. A collector that is `active` while producing nothing is a failure the matrix is designed to
+catch; an `active` unit is evidence of a process, not of a source.
+
 ### Daily cron deployment (NooPunk, Europe/Helsinki)
 
 Install using the existing local Hermes/agent scheduler and its supported cron mechanism; discover and validate the actual runner and private profiles before installation. Reuse an existing equivalent job rather than duplicate it. Keep the desktop browser and continuous collectors running outside these jobs. Suggested daily schedules (local Helsinki time; confirm existing workload):
