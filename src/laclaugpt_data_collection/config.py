@@ -89,6 +89,11 @@ class Settings(BaseSettings):
     #: turns on inline media and the Allas/Mongo pilot path (#568).
     ai26_tiktok_pilot: bool = False
     ai26_collection_id: str = "ai26_tiktok_multimodal_test"
+    #: #178: keep verified video bytes on local disk for a localhost-only smoke test when the
+    #: Allas project quota refuses writes (#396). Off by default and still requires
+    #: ``ai26_tiktok_pilot``: it relaxes the media-plane guard, so it must be named explicitly and
+    #: never inferred from the environment.
+    ai26_tiktok_pilot_local_media: bool = False
 
     # Empty by default so auto mode never sends data to an unconfigured service.
     mongodb_uri: str = ""
