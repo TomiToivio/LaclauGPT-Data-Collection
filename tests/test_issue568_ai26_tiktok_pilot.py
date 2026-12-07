@@ -184,7 +184,10 @@ def test_extension_media_path_is_scoped_to_tiktok_video_bytes() -> None:
     root = Path(__file__).resolve().parents[1]
     text = (root / "browser" / "firefox" / "capture.js").read_text(encoding="utf-8")
     assert "isTikTokMedia" in text
-    assert "details.type !== \"media\"" in text
+    # #656: TikTok plays through MSE, so the file arrives as an XHR and its webRequest type is
+    # "xmlhttprequest". Pinning "media" here is what made the media path dead code on this platform.
+    assert "TIKTOK_MEDIA_TYPES" in text and '"xmlhttprequest"' in text
+    assert "TIKTOK_FULL_FILE" in text, "only a whole-file URL may be archived as the video"
     assert "video/" in text
     assert "/media-capture" in text
     assert "inlineMediaMaxBytes" in text
