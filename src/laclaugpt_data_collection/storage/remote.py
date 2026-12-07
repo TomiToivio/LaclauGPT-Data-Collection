@@ -370,6 +370,19 @@ class MongoRecordStore:
             query["collection_id"] = collection_id
         return self._collection.find_one(query, {"_id": 1}) is not None
 
+    def document_id(self, source_url: str, *, collection_id: str | None = None) -> str | None:
+        """Return the stored document id for a routed source, if present (issue #642).
+
+        A submit call must be verifiable at the destination it reports. Returning
+        the id lets the caller read the record back instead of trusting ``inserted``.
+        """
+        identity = canonicalize_source_url(source_url)
+        query: dict[str, Any] = {"source_url": identity, "project_id": self.project_id}
+        if collection_id:
+            query["collection_id"] = collection_id
+        document = self._collection.find_one(query, {"_id": 1})
+        return str(document["_id"]) if document else None
+
     def news_already_collected(self, source_url: str, *, collection_id: str) -> bool:
         """Skip existing article identities except explicitly retryable translations."""
         query = {

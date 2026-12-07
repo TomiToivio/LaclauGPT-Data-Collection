@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+from pydantic import ValidationError
 
 from laclaugpt_data_collection.config import Settings
 from laclaugpt_data_collection.integrations.cyborg_anthropologist import (
@@ -46,10 +47,21 @@ class MemoryCollection:
 
 
 class Sink:
-    def __init__(self):
+    def __init__(self, project_id="ai26", store_project=None):
         self.saved = {}
-        self.settings = SimpleNamespace(run_id="fixture")
-        self.records = SimpleNamespace(contains=lambda url, **_: url in self.saved)
+        self.settings = SimpleNamespace(
+            run_id="fixture",
+            project_id=project_id,
+            mongodb_database="laclaugpt",
+            distributed_namespace=SimpleNamespace(
+                mongo_collection=lambda kind: f"{project_id}__{kind}"
+            ),
+        )
+        self.records = SimpleNamespace(
+            project_id=store_project if store_project is not None else project_id,
+            contains=lambda url, **_: url in self.saved,
+            document_id=lambda url, **_: (f"doc-{url}" if url in self.saved else None),
+        )
 
     def ingest_with_status(self, data):
         record = CanonicalRecord.model_validate(
@@ -94,6 +106,66 @@ def test_submit_real_canonical_record_and_skip_duplicate():
     duplicate = submit_urls(request, sink, fetch=fetch)[0]
     assert duplicate["status"] == "already_present"
     assert duplicate["handoff_status"] == "unknown"
+
+
+def _submit_request(**overrides):
+    payload = {
+        "operation": "collection.submit_urls",
+        "task_id": "fixture",
+        "candidates": [
+            {
+                "url": "https://example.invalid/post",
+                "discovered_via": "https://example.invalid/news",
+                "arena": "grassroots",
+                "reason": "Fixture",
+            }
+        ],
+    }
+    payload.update(overrides)
+    return Submit.model_validate(payload)
+
+
+def test_submit_study_defaults_to_ai26_and_rejects_unsupported_studies():
+    assert _submit_request().study == "ai26"
+    with pytest.raises(ValidationError):
+        _submit_request(study="fi27")
+
+
+def test_submit_refuses_a_study_that_does_not_match_the_configured_project():
+    # Issue #642: an AI26 request on an FI27 runtime must not be written to fi27__records.
+    sink = Sink(project_id="fi27")
+    with pytest.raises(ValueError, match="does not match configured project"):
+        submit_urls(_submit_request(), sink)
+    assert not sink.saved
+
+
+def test_submit_refuses_a_store_that_belongs_to_another_project():
+    sink = Sink(project_id="ai26", store_project="fi27")
+    with pytest.raises(ValueError, match="record store project"):
+        submit_urls(_submit_request(), sink)
+    assert not sink.saved
+
+
+def test_submit_reports_the_route_and_reads_the_document_id_back():
+    sink = Sink()
+
+    def fetch(url, parent, **kwargs):
+        return WebFetchOutcome(
+            url,
+            CanonicalRecord.model_validate(
+                {
+                    "source_url": url,
+                    "content": {"text": "AI."},
+                    "source": {"platform": "web", "created_at": "2026-10-01T00:00:00Z"},
+                }
+            ),
+        )
+
+    result = submit_urls(_submit_request(), sink, fetch=fetch)[0]
+    assert result["project_id"] == "ai26"
+    assert result["database"] == "laclaugpt"
+    assert result["collection"] == "ai26__records"
+    assert result["document_id"] == "doc-https://example.invalid/post"
 
 
 def test_undated_candidate_not_submitted():

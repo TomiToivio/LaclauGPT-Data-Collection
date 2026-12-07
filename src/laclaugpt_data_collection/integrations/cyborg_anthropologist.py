@@ -58,6 +58,10 @@ class Discover(StrictModel):
 class Submit(StrictModel):
     operation: Literal["collection.submit_urls"]
     task_id: str = Field(min_length=1, max_length=160)
+    #: The study whose canonical collection must receive the records. It has to
+    #: match the configured project (issue #642): a FI27 runtime must never write
+    #: an AI26 submission into ``fi27__records`` and report success.
+    study: Literal["ai26"] = "ai26"
     candidates: list[Candidate] = Field(min_length=1, max_length=20)
 
 
@@ -118,21 +122,65 @@ def _identity(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
 
+def _study_route(request: Submit, sink: Any) -> dict[str, Any]:
+    """Verify the physical destination before any fetch or write (issue #642).
+
+    The submit path hardcoded ``ai26`` while the sink wrote to whatever project
+    the ambient environment named. ``main()`` guards its own entry point, but
+    ``submit_urls()`` accepts any sink, so a direct caller with an FI27 sink
+    would store AI26 metadata in ``fi27__records`` and return ``inserted``.
+    Refuse a mismatch up front and return the route that will actually be used.
+    """
+    settings = getattr(sink, "settings", None)
+    configured = str(getattr(settings, "project_id", "") or "")
+    if not configured:
+        raise ValueError("submit requires a configured project")
+    if configured != request.study:
+        raise ValueError(
+            f"submit study {request.study!r} does not match configured project {configured!r}"
+        )
+    store = getattr(sink, "records", None)
+    store_project = str(getattr(store, "project_id", "") or "")
+    if store_project and store_project != request.study:
+        raise ValueError(
+            f"submit study {request.study!r} does not match record store project {store_project!r}"
+        )
+    namespace = getattr(settings, "distributed_namespace", None)
+    collection = ""
+    if namespace is not None and hasattr(namespace, "mongo_collection"):
+        try:
+            collection = str(namespace.mongo_collection("records") or "")
+        except Exception:  # pragma: no cover - defensive against exotic namespaces
+            collection = ""
+    return {
+        "project_id": request.study,
+        "database": str(getattr(settings, "mongodb_database", "") or "") or None,
+        "collection": collection or None,
+    }
+
+
 def submit_urls(request: Submit, sink: Any, *, fetch=fetch_web_child) -> list[dict[str, Any]]:
+    route = _study_route(request, sink)
+    study = request.study
     outcomes = []
     for candidate in request.candidates:
         try:
             url = public_url(candidate.url)
             parent_url = public_url(candidate.discovered_via)
-            if sink.records.contains(url, collection_id="ai26"):
+            if sink.records.contains(url, collection_id=study):
                 outcomes.append(
-                    {"source_url": url, "status": "already_present", "handoff_status": "unknown"}
+                    {
+                        **route,
+                        "source_url": url,
+                        "status": "already_present",
+                        "handoff_status": "unknown",
+                    }
                 )
                 continue
             outcome = fetch(
                 url,
                 CanonicalRecord(source_url=parent_url),
-                collection_id="ai26",
+                collection_id=study,
                 arena=candidate.arena,
                 text_only=True,
             )
@@ -149,14 +197,14 @@ def submit_urls(request: Submit, sink: Any, *, fetch=fetch_web_child) -> list[di
                 {
                     "discovered_by": "cyborg_anthropologist",
                     "discovery_task_id": request.task_id,
-                    "collection_id": "ai26",
+                    "collection_id": study,
                     "arena": candidate.arena,
                 }
             )
             stamp_agent_provenance(record, run_id=sink.settings.run_id)
             record.provenance[-1].metadata["discovery_reason"] = candidate.reason
             payload = record.model_dump(mode="json")
-            handoff = build_handoff(payload, project_id="ai26", run_id=sink.settings.run_id)
+            handoff = build_handoff(payload, project_id=study, run_id=sink.settings.run_id)
             if handoff["status"] != "ready":
                 outcomes.append(
                     {
@@ -170,9 +218,10 @@ def submit_urls(request: Submit, sink: Any, *, fetch=fetch_web_child) -> list[di
                 continue
             record.refresh_human_readable()
             payload = record.model_dump(mode="json")
-            if sink.records.contains(record.source_url, collection_id="ai26"):
+            if sink.records.contains(record.source_url, collection_id=study):
                 outcomes.append(
                     {
+                        **route,
                         "source_url": record.source_url,
                         "status": "already_present",
                         "handoff_status": "unknown",
@@ -182,14 +231,23 @@ def submit_urls(request: Submit, sink: Any, *, fetch=fetch_web_child) -> list[di
             saved, created = sink.ingest_with_status(
                 {
                     **payload,
-                    "collection_id": "ai26",
+                    "collection_id": study,
                     "arena": candidate.arena,
                 }
             )
+            document_id = None
+            lookup = getattr(sink.records, "document_id", None)
+            if callable(lookup):
+                try:
+                    document_id = lookup(saved.source_url, collection_id=study)
+                except Exception:  # pragma: no cover - readback is best effort
+                    document_id = None
             outcomes.append(
                 {
+                    **route,
                     "source_url": saved.source_url,
                     "status": "inserted" if created else "already_present",
+                    "document_id": document_id,
                     "handoff_key": handoff["handoff_key"],
                     "handoff_status": handoff["status"] if created else "unknown",
                     "handoff_reason": handoff["reason"] if created else None,
