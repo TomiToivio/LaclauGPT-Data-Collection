@@ -1,3 +1,7 @@
+## Repository skill and daily job (issue #171)
+
+Before interactive or scheduled work in this repository, read `AGENTS.md` and load [`skills/laclaugpt-data-collection/SKILL.md`](skills/laclaugpt-data-collection/SKILL.md) in full, together with its `REFERENCES.md` reading guide. That is the canonical Collection skill; the single daily job (`noopunk-daily-collection`, 07:40 EET on the NooPunk host) loads the same skill. `skills/cyborg-anthropologist/SKILL.md` is only a compatibility alias — do not schedule a separate job for it.
+
 ## Current publication policy and continuous development
 
 **Publication policy (2026-11-30): The former phases 1–4 are retired and irrelevant to current planning.** Tomi will write a new manuscript soon, potentially combining theory, methodology and preliminary results formerly assigned to phases 1–3. Do not plan, prioritize or organize current research by phase. Existing phase-labelled documents and identifiers are historical or compatibility material only. Collection, Analysis and Visualization evolve continuously on `main`, with future validated releases on `stable`; preserve scientific, privacy, provenance and module-boundary constraints.
