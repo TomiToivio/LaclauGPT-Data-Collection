@@ -65,6 +65,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "ai26_localhost_collect",
             "ai26_browser",
             "server_runner",
+            "fi27_eduskunta_cycle",
             "brazil26_browser",
             "brazil26_localhost_collect",
             "agents/daily_run",
