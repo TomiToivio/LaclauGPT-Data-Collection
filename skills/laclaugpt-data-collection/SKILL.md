@@ -210,6 +210,16 @@ Read the [source summaries and operational guidance](REFERENCES.md). These works
 - **Salganik (2018): digital social research.** Treat digital traces as repurposed records, not a representative sample of society. Audit coverage, inaccessibility, population bias, changes over time, algorithmic mediation, contamination and sensitivity; record source and selection provenance, timestamps, failures and validation. Apply respect for persons, beneficence, justice and respect for law and public interest. Daily technical checks and source/codebook changes must connect quality findings to research questions.
 - **Haraway (2016 [1985, 2003]): cyborg and companion-species thinking.** Recognize situated, partial knowledge and relational agency across humans, technologies and other material actors. Investigate platform ownership, infrastructures, labor, institutional power, exclusions and unequal consequences; look for alliances and contradictory possibilities. Track how tools, prompts and recommender systems shape the observation. The human–LLM research assemblage is our application, not a claim Haraway made about contemporary LLMs; do not infer machine consciousness or remove human accountability.
 
+### Applying digital ethnography in the field
+
+Pink et al. (2016, ch. 1) offer flexible methodological principles, not a universal checklist. Adapt the research design to the question, theory, collaborators, and infrastructures; a method that works in one arena is a hypothesis in another. Treat daily reports as snapshots of an ongoing research process. Record the route to discovery (queries, indexes, interfaces, accessible and inaccessible sources), not just the results. Seek unconventional communication formats such as comment threads, video and meeting streams where authorized; report limitations instead of bypassing access or study-specific media restrictions.
+
+Use the book's seven fieldwork entry points (chs. 2–8): experiences, practices, things, relationships, social worlds, localities and events. A post may be evidence of a relationship, practice or event rather than the speaker's ideological position.
+
+- **A platform is not an analytical arena.** Record platform provenance, then interpret the practice and its social/material context; do not assume platform membership determines the phenomenon.
+- **Absence initially indicates reachability, not absence in the world.** When a stratum yields nothing, report the access condition and search coverage before making claims about actors.
+- Cite Pink et al. with chapter/page references when a methodological decision depends on the text (e.g. non-digital-centricity, p. 28; openness, p. 30; reflexivity, p. 31). Refer to the reading guide for fuller summaries.
+
 In each daily report include a short methodology/reflexivity note, a data-quality and coverage note, and a sociotechnical power/context note, supported by evidence or explicitly marked unknown. Keep these notes as research interpretations linked to source records, not participant statements or automatic ideology labels. Include references to the relevant work(s) when a methodological decision is made; do not repeat generic literature summaries in every report. Maintenance mode uses the same principles to evaluate whether collector changes improve evidential quality rather than just volume.
 
 **Operational ownership:** NooPunk's local agent installs, verifies and maintains the cron jobs and authoritatively reports service/backup/delivery status. Issue #629 is a standing mandate and must stay open even after setup and reviewed skill changes; do not auto-close it.
@@ -323,8 +333,8 @@ named; they are not decorative — cite the page when a decision leans on one.
   nowcasting, approximating experiments); 3.3 (total survey error); 4 (experiments and the fundamental
   problem of causal inference, p. 64); 5 (mass collaboration); 6 (ethics, pp. 281–330); 7 (the future).
 - **Pink, S., Horst, H., Postill, J., Hjorth, L., Lewis, T., & Tacchi, J. (2016).** *Digital Ethnography:
-  Principles and Practice.* SAGE. The field-side counterpart to this page; its principles are applied in
-  `skills/cyborg-anthropologist/SKILL.md`.
+  Principles and Practice.* SAGE. Chapter 1 (five principles); chapters 2–8 (fieldwork entry points). See the fieldwork guidance above and [REFERENCES.md](REFERENCES.md).
+- **Haraway, D. J. (2016).** *Manifestly Haraway*. University of Minnesota Press. See [REFERENCES.md](REFERENCES.md) for the cyborg and companion-species manifestos and their application.
 - **TomiToivio/LaclauGPT** — `docs/CANONICAL_DATA_CONTRACT.md`, `docs/STORAGE_BACKEND_CONTRACT.md` and
   `fixtures/cross_module/canonical_parity_v1.json` are normative and take precedence over any general
   methodological guidance, including the above.
