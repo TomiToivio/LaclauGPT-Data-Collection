@@ -50,6 +50,22 @@ class StudyConfig:
         """Failure policy. Public reference configs should normally keep this false."""
         return bool(self.collection_policy.get("link_fetch_failure_blocks_parent", False))
 
+    @property
+    def drop_unattributed_x(self) -> bool:
+        """Whether an X post by an account this study never declared is refused at capture.
+
+        The browser posts every X response it sees, and X keeps polling a timeline for
+        whatever account the single-page app last loaded. A study whose sampling frame is
+        a declared roster can therefore receive posts by accounts it never declared: on
+        2026-12-07 the FI27 backend wrote 100 posts by OpenAI (an AI26 account) into
+        ``fi27__records`` because the posting study came from the backend, not the author
+        (#614). Marking such records ``unattributed`` is enough for a discovery-term study
+        like AI26, where the frame is the terms rather than a roster; for a roster-defined
+        study it silently grows the stratum with out-of-frame authors, so the record is
+        dropped instead. Off by default: existing studies keep their behaviour.
+        """
+        return bool(self.collection_policy.get("drop_unattributed_x", False))
+
     def _reject_invalid_handles(self) -> None:
         """Fail visibly on empty/whitespace/non-string handles (no silent fixes)."""
         bad: list[str] = []
