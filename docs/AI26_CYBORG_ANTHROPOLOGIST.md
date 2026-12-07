@@ -83,7 +83,7 @@ a script.
 ## Cyborg Research Collective (maintainer update)
 
 The portable Hermes skill at `skills/cyborg-anthropologist/SKILL.md` defines the
-scientific role. The latest Tomi-owned `PAPER_DRAFT.md` is the manuscript reference; PCM informs cooperation,
+scientific role. The latest Tomi-owned `LaclauGPT_Ideological_Contestation_Over_AI.md` is the manuscript reference; PCM informs cooperation,
 not coding or agent consciousness. The shared dispatcher in Analysis #602 owns
 availability, claims, leases and retries; Visualization #384 owns report display.
 The optional PCM bridge must not claim work independently. Firefox capability is
