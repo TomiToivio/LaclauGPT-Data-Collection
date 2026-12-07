@@ -1,8 +1,15 @@
-"""The published Cyborg Anthropologist contract must match the code that implements it (issue #519).
+"""The published collection contract must match the code that implements it (issues #519, #636).
 
-A skill that names an operation the integration does not implement is a trap: Hermes will call it,
-get `unsupported operation`, and the run will look like an infrastructure failure. These tests tie
-`skills/cyborg-anthropologist/SKILL.md` to `integrations/cyborg_anthropologist.py` in both directions.
+The skills were consolidated: `skills/laclaugpt-data-collection/SKILL.md` is now canonical and
+`skills/cyborg-anthropologist/SKILL.md` is only a compatibility alias. These assertions previously
+named the alias, so they failed on `main` once the consolidation landed — they were checking a document
+that had stopped being a document and become a pointer.
+
+The contract itself is unchanged and still worth guarding: a skill that names an operation the
+integration does not implement is a trap, because Hermes will call it, get `unsupported operation`,
+and the run will look like an infrastructure failure. So the assertions now follow the real structure
+and pin the consolidation too — the alias must stay a pointer, and the reading guide it advertises
+must exist.
 
 Offline: no network, no Mongo, no Redis.
 """
@@ -16,13 +23,20 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = ROOT / "skills" / "cyborg-anthropologist" / "SKILL.md"
+SKILL = ROOT / "skills" / "laclaugpt-data-collection" / "SKILL.md"
+ALIAS = ROOT / "skills" / "cyborg-anthropologist" / "SKILL.md"
+REFERENCES = ROOT / "skills" / "laclaugpt-data-collection" / "REFERENCES.md"
 MODULE = ROOT / "src" / "laclaugpt_data_collection" / "integrations" / "cyborg_anthropologist.py"
 
 
 @pytest.fixture(scope="module")
 def skill_text() -> str:
     return SKILL.read_text(encoding="utf-8")
+
+
+@pytest.fixture(scope="module")
+def alias_text() -> str:
+    return ALIAS.read_text(encoding="utf-8")
 
 
 @pytest.fixture(scope="module")
@@ -124,6 +138,43 @@ def test_the_skill_does_not_promise_what_the_repository_cannot_do(skill_text: st
     assert "media" in lowered
 
 
+# --- consolidation invariants (issue #636) -------------------------------------------------
+
+
+def test_the_alias_points_at_the_canonical_skill(alias_text: str) -> None:
+    """An entry point that does not name its destination is just a second source of truth."""
+    assert "laclaugpt-data-collection/SKILL.md" in alias_text, (
+        "the compatibility alias no longer names the canonical skill it defers to"
+    )
+
+
+def test_the_alias_forbids_scheduling_a_second_job(alias_text: str) -> None:
+    lowered = alias_text.casefold()
+    assert "do not schedule" in lowered, (
+        "the alias must keep telling schedulers not to create a second daily job for it"
+    )
+
+
+def test_the_alias_does_not_redeclare_operations(alias_text: str) -> None:
+    """Two documents declaring the same operations will drift; only the canonical one may."""
+    assert not declared_operations(alias_text), (
+        "the compatibility alias declares collection operations; move that text to the canonical skill"
+    )
+
+
+def test_the_reading_guide_the_skill_advertises_exists() -> None:
+    assert REFERENCES.is_file(), (
+        "the skill advertises skills/laclaugpt-data-collection/REFERENCES.md, which does not exist"
+    )
+
+
+def test_the_reading_guide_names_the_three_required_sources() -> None:
+    """A scheduled agent takes its reflexivity, data-quality and power notes from these three."""
+    text = REFERENCES.read_text(encoding="utf-8")
+    for source in ("Pink", "Salganik", "Haraway"):
+        assert source in text, f"the reading guide no longer covers {source}"
+
+
 def test_a_discover_request_matches_its_typed_model() -> None:
     from laclaugpt_data_collection.integrations import cyborg_anthropologist as integration
 
@@ -212,21 +263,30 @@ def test_attributed_fieldnote_is_persisted_separately_from_its_reading():
 
     source = "https://example.org/hearing"
     span = {"source_url": source, "passage": "I reject that claim.", "speaker": "Delegate"}
-    report = Report.model_validate({
-        "operation": "collection.field_report",
-        "task_id": "hearing",
-        "window_start": "2026-11-29T12:00:00Z",
-        "window_end": "2026-11-30T12:00:00Z",
-        "paper_revision": "fixture",
-        "searches": [], "coverage_gaps": [], "ingestion_outcomes": [],
-        "source_registrations": [], "limitations": [],
-        "observations": [{
-            "interpretation": "The delegate rejects a claim.",
-            "evidence_urls": [source], "attributed_passages": [span],
-            "alternative_readings": ["The objection may concern feasibility."],
-            "finding": "abstain", "uncertainty": "The quoted claim is missing.",
-        }],
-    })
+    report = Report.model_validate(
+        {
+            "operation": "collection.field_report",
+            "task_id": "hearing",
+            "window_start": "2026-11-29T12:00:00Z",
+            "window_end": "2026-11-30T12:00:00Z",
+            "paper_revision": "fixture",
+            "searches": [],
+            "coverage_gaps": [],
+            "ingestion_outcomes": [],
+            "source_registrations": [],
+            "limitations": [],
+            "observations": [
+                {
+                    "interpretation": "The delegate rejects a claim.",
+                    "evidence_urls": [source],
+                    "attributed_passages": [span],
+                    "alternative_readings": ["The objection may concern feasibility."],
+                    "finding": "abstain",
+                    "uncertainty": "The quoted claim is missing.",
+                }
+            ],
+        }
+    )
     store = Store()
     save_report(report, store)
     saved = store.document["observations"][0]
