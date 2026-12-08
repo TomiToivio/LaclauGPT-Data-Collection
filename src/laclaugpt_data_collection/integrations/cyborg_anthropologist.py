@@ -141,21 +141,26 @@ def _study_route(request: Submit, sink: Any) -> dict[str, Any]:
         )
     store = getattr(sink, "records", None)
     store_project = str(getattr(store, "project_id", "") or "")
-    if store_project and store_project != request.study:
+    if store_project != request.study:
         raise ValueError(
             f"submit study {request.study!r} does not match record store project {store_project!r}"
         )
-    namespace = getattr(settings, "distributed_namespace", None)
-    collection = ""
-    if namespace is not None and hasattr(namespace, "mongo_collection"):
-        try:
-            collection = str(namespace.mongo_collection("records") or "")
-        except Exception:  # pragma: no cover - defensive against exotic namespaces
-            collection = ""
+    database = settings.mongodb_database
+    collection = settings.distributed_namespace.mongo_collection("records")
+    if (store.database, store.collection) != (database, collection):
+        raise ValueError("submit record store does not match configured database/collection")
+    return {"project_id": request.study, "database": store.database, "collection": store.collection}
+
+
+def _verified_outcome(store: Any, route: dict[str, Any], url: str, status: str) -> dict[str, Any]:
+    """Never report success without a readable document ID at the write destination."""
+    document_id = store.document_id(url, collection_id=route["project_id"])
     return {
-        "project_id": request.study,
-        "database": str(getattr(settings, "mongodb_database", "") or "") or None,
-        "collection": collection or None,
+        **route,
+        "source_url": url,
+        "status": status if document_id else "unavailable",
+        "document_id": document_id,
+        **({} if document_id else {"reason": "readback_not_verified"}),
     }
 
 
@@ -170,9 +175,7 @@ def submit_urls(request: Submit, sink: Any, *, fetch=fetch_web_child) -> list[di
             if sink.records.contains(url, collection_id=study):
                 outcomes.append(
                     {
-                        **route,
-                        "source_url": url,
-                        "status": "already_present",
+                        **_verified_outcome(sink.records, route, url, "already_present"),
                         "handoff_status": "unknown",
                     }
                 )
@@ -221,9 +224,7 @@ def submit_urls(request: Submit, sink: Any, *, fetch=fetch_web_child) -> list[di
             if sink.records.contains(record.source_url, collection_id=study):
                 outcomes.append(
                     {
-                        **route,
-                        "source_url": record.source_url,
-                        "status": "already_present",
+                        **_verified_outcome(sink.records, route, record.source_url, "already_present"),
                         "handoff_status": "unknown",
                     }
                 )
@@ -235,19 +236,15 @@ def submit_urls(request: Submit, sink: Any, *, fetch=fetch_web_child) -> list[di
                     "arena": candidate.arena,
                 }
             )
-            document_id = None
-            lookup = getattr(sink.records, "document_id", None)
-            if callable(lookup):
-                try:
-                    document_id = lookup(saved.source_url, collection_id=study)
-                except Exception:  # pragma: no cover - readback is best effort
-                    document_id = None
+            verified = _verified_outcome(
+                sink.records, route, saved.source_url, "inserted" if created else "already_present"
+            )
+            if verified["status"] == "unavailable":
+                outcomes.append(verified)
+                continue
             outcomes.append(
                 {
-                    **route,
-                    "source_url": saved.source_url,
-                    "status": "inserted" if created else "already_present",
-                    "document_id": document_id,
+                    **verified,
                     "handoff_key": handoff["handoff_key"],
                     "handoff_status": handoff["status"] if created else "unknown",
                     "handoff_reason": handoff["reason"] if created else None,

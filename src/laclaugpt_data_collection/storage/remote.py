@@ -197,6 +197,14 @@ class MongoRecordStore:
             name="handoff_key",
         )
 
+    @property
+    def database(self) -> str:
+        return str(self._collection.database.name)
+
+    @property
+    def collection(self) -> str:
+        return str(self._collection.name)
+
     def ping(self) -> bool:
         """Check the configured central record store."""
         self._client.admin.command("ping")
