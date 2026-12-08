@@ -27,7 +27,11 @@ def test_arena_contract_matches_across_collection_configs() -> None:
     policy = example["arena_contract"]
     assert policy == codebook["arena_contract"]
     assert policy["version"] == "ai26-arenas-v1"
-    assert policy["topic"] == "AI"
+    # The topic is the codebook's, not a literal: after the FI27 merge (#666) the Finnish arena is
+    # all politics, so a hard-coded "AI" made this test assert the pre-merge scope and fail against
+    # the canonical codebook it is supposed to check.
+    assert policy["topic"] == codebook["arena_contract"]["topic"]
+    assert "Finland: all politics" in policy["topic"]
     assert policy["discovery_implies_relevance"] is False
     assert policy["discovery_implies_ideology"] is False
     assert policy["unknown"] == "retain_unattributed"
