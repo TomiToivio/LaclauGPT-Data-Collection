@@ -71,7 +71,7 @@ request must be checked against that documentation rather than assumed.
 | --- | --- | --- |
 | X | `x_attachments` | photos, videos (highest-bitrate mp4) and GIFs; a card image is not an attachment |
 | TikTok | `tiktok_attachments` | video from `playAddr`/`downloadAddr`; photo posts from `imagePost.images`; the cover is not an attachment. Verified on 60 captured records: 60 yielded a file |
-| Instagram | `instagram_attachments` | **blocked**: stored Instagram payloads are caption-only, so the extractor returns nothing. It will work once the capture keeps `image_versions2`/`video_versions`/`carousel_media` |
+| Instagram | `instagram_attachments`, plus `content.media_references` | the stored payload is caption-only, but the record's `content.media_references` carries the image and video URLs — **142 of 143** captured records have them, and the archive path already reads that field |
 
 `media.download` was switched on for AI26 on 2026-12-08. Archived bytes are stored and checksummed;
 analysis of them stays a separate, explicitly authorised step.
@@ -85,4 +85,4 @@ analysis of them stays a separate, explicitly authorised step.
   search result alone.
 - **Manifestos.** Party programme PDFs are a document-ingestion task with dated versions, not a
   feed; nothing is ingested yet.
-- **Instagram capture.** The media fields must be retained before its attachments can be archived.
+- **Instagram payload.** The raw payload still lacks media fields, so anything that reads only `raw_capture.payload` sees nothing. The record-level `content.media_references` is what makes archival work today; keeping the payload fields would make the extractor and the record agree rather than differ.
