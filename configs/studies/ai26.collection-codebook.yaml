@@ -2,7 +2,7 @@
 # Sampling taxonomy only. This guides source/query selection and provenance;
 # it does not perform discourse analysis or assign ideology to records/actors.
 
-version: ai26-collection-v4
+version: ai26-collection-v5
 study: ai26
 purpose: balanced_collection_discovery
 source_of_truth: https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md
@@ -58,8 +58,15 @@ principles:
 arenas:
   elites:
     focus: AI labs, researchers, entrepreneurs, intellectuals and adjacent ideological movements
+    scope: global
+    priority: actively_diversify_finnish_elites
+    languages: [en, fi, sv]
   grassroots:
     focus: mobilisation around labour, creative work, surveillance, data extraction, environment, data centres and AI risk
+    scope: global
+    priority: finland_high
+    languages: [en, fi, sv]
+    discovery_focus: AI-focused protest movements, campaigns and public debate
   parliamentary:
     focus: parliamentary, electoral, governmental and regulatory discourse about AI
     # Issue #651: this arena is where the former FI27 scope lives. It keeps the
@@ -71,9 +78,11 @@ arenas:
     merged_from: fi27
     languages: [fi, sv, en]
     scope: >-
-      Finnish national parliamentary, electoral and policy communication, open
-      ended: the 2027 election is a context and a milestone, not a collection
-      stop date.
+      Global parliamentary, electoral and policy communication with a strong
+      Finnish sampling priority. The Finnish 2027 election is a contextual
+      milestone, not a collection stop date. Selected international politicians
+      and institutions remain eligible on evidence of AI-related public activity.
+    priority: finland_high
     actor_categories:
       - parliament and parliamentary groups
       - public candidates and elected politicians
