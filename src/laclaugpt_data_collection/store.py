@@ -134,10 +134,20 @@ class CollectionStore:
                 sha256 TEXT NOT NULL,
                 byte_size INTEGER NOT NULL,
                 mime_type TEXT NOT NULL,
-                captured_at TEXT NOT NULL
+                captured_at TEXT NOT NULL,
+                document_id TEXT NOT NULL DEFAULT ''
             )
             """
         )
+        # A data root created by an older collector has no `document_id`. #178 needs it:
+        # TikTok signs its play addresses per page render and the CDN answers from a path
+        # the page state never contains, so the captured URL alone cannot be traced back
+        # to the page (and therefore the record) the video was played on.
+        columns = {row[1] for row in self._db.execute("PRAGMA table_info(captured_media)")}
+        if "document_id" not in columns:
+            self._db.execute(
+                "ALTER TABLE captured_media ADD COLUMN document_id TEXT NOT NULL DEFAULT ''"
+            )
         self._db.commit()
 
     def append_raw(self, platform: str, payload: dict) -> str:
@@ -372,7 +382,7 @@ class CollectionStore:
         with self._db_lock:
             rows = self._db.execute(
                 """
-                SELECT media_key, platform, document_id, media_index
+                SELECT media_key, platform, document_id, media_index, url
                 FROM media_references WHERE url=? ORDER BY media_key
                 """,
                 (url,),
@@ -383,6 +393,54 @@ class CollectionStore:
                 "platform": row[1],
                 "document_id": row[2],
                 "media_index": row[3],
+                "url": row[4],
+            }
+            for row in rows
+        ]
+
+    def media_references_for_document(self, document_id: str) -> list[dict]:
+        """Every media reference of one page (the record's own source URL)."""
+        if not document_id:
+            return []
+        with self._db_lock:
+            rows = self._db.execute(
+                """
+                SELECT media_key, platform, document_id, media_index, url
+                FROM media_references WHERE document_id=? ORDER BY media_key, media_index
+                """,
+                (document_id,),
+            ).fetchall()
+        return [
+            {
+                "media_key": row[0],
+                "platform": row[1],
+                "document_id": row[2],
+                "media_index": row[3],
+                "url": row[4],
+            }
+            for row in rows
+        ]
+
+    def captured_media_for_document(self, document_id: str) -> list[dict]:
+        """Captures attributed to one page, newest first."""
+        if not document_id:
+            return []
+        with self._db_lock:
+            rows = self._db.execute(
+                """
+                SELECT url, local_path, sha256, byte_size, mime_type, captured_at
+                FROM captured_media WHERE document_id=? ORDER BY captured_at DESC, url
+                """,
+                (document_id,),
+            ).fetchall()
+        return [
+            {
+                "url": row[0],
+                "local_path": row[1],
+                "sha256": row[2],
+                "byte_size": row[3],
+                "mime_type": row[4],
+                "captured_at": row[5],
             }
             for row in rows
         ]
@@ -394,13 +452,14 @@ class CollectionStore:
         sha256: str,
         byte_size: int,
         mime_type: str,
+        document_id: str = "",
     ) -> None:
         with self._db_lock:
             self._db.execute(
                 """
                 INSERT OR REPLACE INTO captured_media
-                (url, local_path, sha256, byte_size, mime_type, captured_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                (url, local_path, sha256, byte_size, mime_type, captured_at, document_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     url,
@@ -409,6 +468,7 @@ class CollectionStore:
                     byte_size,
                     mime_type,
                     datetime.now(UTC).isoformat(timespec="seconds"),
+                    document_id,
                 ),
             )
             self._db.commit()

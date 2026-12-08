@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import mimetypes
 import os
+import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -33,6 +34,9 @@ TERMINAL_MEDIA_STATUSES = {"completed", "ok", "downloaded", "access_restricted",
 #: fourth. ``LACLAUGPT_MEDIA_MAX_ATTEMPTS`` overrides it (issue #338).
 DEFAULT_MAX_MEDIA_ATTEMPTS = 3
 TIKTOK_MEDIA_HOST_SUFFIXES = ("tiktok.com", "tiktokcdn-eu.com")
+#: A TikTok page that shows exactly one video. Only such a page may be used to attribute
+#: captured file bytes to a record when the CDN answered from a URL the page never held.
+_VIDEO_PAGE = re.compile(r"/video/\d+")
 
 
 def is_tiktok_media_host(host: str) -> bool:
@@ -359,22 +363,31 @@ class CaptureTimeMediaHandoff:
                 job.url, job.media_key, job.platform, job.source_id, job.media_index
             )
             captured = self.store.captured_media(job.url)
+            if captured is None and job.kind == "video" and _VIDEO_PAGE.search(job.source_id):
+                # The bytes arrived before this record, from a URL the CDN invented for the
+                # response. A single-video page has exactly one video, so its newest capture
+                # is this record's video.
+                captured = next(
+                    iter(self.store.captured_media_for_document(job.source_id)), None
+                )
             if captured is not None:
                 self._complete(job, captured)
                 self._attach_reference(record, job, captured)
                 reconciled += 1
         return reconciled
 
-    def capture(self, url: str, body: bytes, mime_type: str) -> dict:
+    def capture(self, url: str, body: bytes, mime_type: str, document_url: str = "") -> dict:
         """Store a bounded browser response once and link every known reference."""
         mime = (mime_type or "application/octet-stream").split(";", 1)[0].strip()
         checksum = hashlib.sha256(body).hexdigest()
         extension = (mimetypes.guess_extension(mime) or ".bin").replace(".jpe", ".jpg")
         path = self.backend.save(f"captured/{checksum}{extension}", body, mime)
-        self.store.record_captured_media(url, path, checksum, len(body), mime)
+        self.store.record_captured_media(
+            url, path, checksum, len(body), mime, document_url
+        )
         captured = self.store.captured_media(url)
         assert captured is not None
-        references = self.store.media_references_for_url(url)
+        references = self._references(url, document_url)
         for ref in references:
             job = MediaJob(
                 media_key=ref["media_key"],
@@ -383,7 +396,9 @@ class CaptureTimeMediaHandoff:
                 source_id=ref["document_id"],
                 media_index=ref["media_index"],
                 kind="unknown",
-                url=url,
+                # The canonical reference URL, not the URL this response arrived on: the
+                # record (and the Mongo link) is keyed by what the page declared.
+                url=ref.get("url") or url,
             )
             self._complete(job, captured)
             if self.on_captured is not None:
@@ -402,6 +417,27 @@ class CaptureTimeMediaHandoff:
             "mime_type": mime,
             "linked": len(references),
         }
+
+    def _references(self, url: str, document_url: str) -> list[dict]:
+        """Which references may accept these bytes.
+
+        Exact URL first. TikTok signs its play address per page render and the CDN then
+        answers from a *different* path than the one the page state holds, so the captured
+        URL is not a URL any record carries (measured live in #178: the speech was served
+        from `…/tos/no1a/…/osIzl…` while the record held `…/tos/useast2a/…/o8gsg…`). The
+        page the request came from is the stable key, but only a single-video page may be
+        used: a profile feed plays many videos under one document URL and guessing would
+        attribute one video's bytes to another video's record.
+        """
+        references = self.store.media_references_for_url(url)
+        if references or not document_url or not _VIDEO_PAGE.search(document_url):
+            return references
+        candidates = self.store.media_references_for_document(document_url)
+        # media_key carries the media index, so one record's video and thumbnail are two
+        # keys; compare the record part, and never attribute across two records.
+        if len({candidate["media_key"].rsplit(":", 1)[0] for candidate in candidates}) != 1:
+            return []
+        return [min(candidates, key=lambda candidate: int(candidate["media_index"]))]
 
     def _complete(self, job: MediaJob, captured: dict) -> None:
         self.store.record_media(
