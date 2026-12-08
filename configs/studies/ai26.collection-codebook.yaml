@@ -27,6 +27,15 @@ language_priority:
   en: global
 media_policy: text_only
 
+# Issue #651: the sampling merge that absorbed the former FI27 scope. #666 then fixed what
+# the merge left open — that this is a stream of one study, not a second study.
+study_lineage:
+  - study: fi27
+    issue: 651
+    merged: "2026-12-08"
+    arenas_absorbed: [parliamentary]
+    codebook: fi27-collection-v1
+
 principles:
   - formations are provisional sensitising concepts, not fixed actor identities
   - collect claims, articulations and relations across formations rather than classifying by source identity
@@ -53,6 +62,26 @@ arenas:
     geography: global
     finnish_priority: primary
     note: Eduskunta and party material is the deepest Finnish stratum; Swedish Riksdag material is not Finnish evidence
+    # Issue #651: the former FI27 sampling scope, absorbed into this arena rather than kept
+    # as a second codebook. Terms, categories and platforms are preserved verbatim.
+    merged_from: fi27
+    languages: [fi, sv, en]
+    scope: >
+      Parliamentary, electoral, governmental and regulatory discourse about AI, including the
+      former FI27 Finnish scope in Finnish and Swedish. The 2027 election date is a context, not
+      a collection stop date; a term match is a retrieval cue, and every item still passes the
+      same relevance assessment as any other arena's items.
+    discovery_terms:
+      fi: [eduskunta, eduskuntavaalit, hallitus, puolue, politiikka, kansanedustaja, vaalit, talous, työ, ilmasto, turvallisuus, tekoäly]
+      sv: [riksdag, riksdagsval, regering, parti, politik, riksdagsledamot, val, ekonomi, arbete, klimat, säkerhet, artificiell intelligens]
+    actor_categories:
+      - parliament and parliamentary groups
+      - public candidates and elected politicians
+      - government and ministries
+      - political parties
+      - mainstream news media
+      - public civil society and political organizations
+    platforms: [tiktok, instagram, x, rss, web, eduskunta, bluesky, mastodon]
 
 formation_sampling_cues:
   accelerationism:

@@ -75,9 +75,13 @@ def test_geography_and_language_are_not_inferred_from_arena(ai26: dict) -> None:
     assert ai26["geography"] == "global"
     assert set(ai26["language_priority"]) >= {"fi", "sv", "en"}
     assert ai26["language_priority"]["fi"] == "primary"
-    # No arena may carry a language key: language is recorded per record, not per arena.
+    # An arena may *declare* a language scope (the merged parliamentary arena does, from
+    # FI27), but it may not introduce a language the study has not declared — language is
+    # recorded per record and never inferred from the arena or the platform.
+    declared = set(ai26["language_priority"])
     for name, arena in ai26["arenas"].items():
-        assert "language" not in arena and "languages" not in arena, name
+        for language in arena.get("languages", []):
+            assert language in declared, f"{name} declares undeclared language {language}"
 
 
 def test_collection_stays_text_only(ai26: dict) -> None:
