@@ -64,7 +64,7 @@ relevance:
 arenas:
   elites:
     title: AI elites
-    languages: [en]
+    languages: [en, fi, sv]
     regions: [GLOBAL, US, EU, FI]
     # Issue #249: `youtube` is deliberately NOT declared. The five
     # [[youtube_source]] rows exist as a retained sampling intention, but all
@@ -97,6 +97,7 @@ arenas:
         Coverage of the labs. Read the lab layer as the feeds that exist, not as the
         industry: a claim about frontier-lab discourse cannot be read off this stratum.
     sampling_focus:
+      - Finnish AI researchers, industry and public intellectuals (active discovery)
       - frontier-lab and industry discourse
       - accelerationism and techno-optimism
       - existential-risk and catastrophic-risk discourse
@@ -107,7 +108,7 @@ arenas:
 
   grassroots:
     title: Grassroots mobilisation around and against AI
-    languages: [en, fi]
+    languages: [en, fi, sv]
     regions: [GLOBAL, FI, EU, US]
     # Issue #249: only platforms with an ACTIVE manifest row able to feed this
     # arena are declared.
@@ -124,6 +125,7 @@ arenas:
     # excluded from the declaration, not deleted or re-activated.
     platforms: [rss, web, x, bluesky]
     sampling_focus:
+      - Finnish and global AI-focused protest movements and grassroots debate
       - labour and automation
       - creative work and copyright
       - surveillance and data extraction
@@ -142,7 +144,8 @@ arenas:
     # re-activate them to satisfy this list.
     platforms: [rss, web, x, bluesky]
     sampling_focus:
-      - Finnish political communication, parliamentary and electoral context (formerly FI27)
+      - Comprehensive Finnish AI-related parliamentary and electoral coverage (formerly FI27)
+      - Select international politicians with documented AI-related public statements
       - Finnish- and Swedish-language public political actors and news
       - regulation and public oversight
       - innovation, competitiveness and the AI race
