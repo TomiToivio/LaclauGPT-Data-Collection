@@ -113,10 +113,37 @@ def _preserve_downstream_sections(incoming: dict[str, Any], existing: Mapping[st
         if not isinstance(incoming_section, Mapping) or not _has_content(incoming_section):
             incoming[section] = dict(existing_section)
 
+    # A merged record (study consolidation) keeps its origin through a re-collect:
+    # the collector rebuilds the document from the feed row and knows nothing about
+    # the merge, so without this a routine upsert would erase where the record came
+    # from (observed 2026-12-08: 22 merged FI27 records lost their merge block when
+    # AI26 re-collected the same articles).
+    incoming_merge = incoming.get("merge")
+    existing_merge = existing.get("merge")
+    if (not isinstance(incoming_merge, Mapping) or not incoming_merge) and isinstance(
+        existing_merge, Mapping
+    ) and existing_merge:
+        incoming["merge"] = dict(existing_merge)
+
     incoming_source = incoming.setdefault("source", {})
     existing_source = existing.get("source") or {}
     if not isinstance(existing_source, Mapping):
         return
+    existing_metadata = existing_source.get("raw_metadata")
+    if isinstance(existing_metadata, Mapping) and existing_metadata:
+        incoming_metadata = incoming_source.setdefault("raw_metadata", {})
+        if not isinstance(incoming_metadata, Mapping):
+            incoming_metadata = {}
+            incoming_source["raw_metadata"] = incoming_metadata
+        for key in ("legacy_project_id", "legacy_collection_id"):
+            if existing_metadata.get(key) and not incoming_metadata.get(key):
+                incoming_metadata[key] = existing_metadata[key]
+    incoming_provenance = incoming.get("provenance")
+    if isinstance(incoming_provenance, list):
+        for event in existing.get("provenance") or []:
+            if isinstance(event, Mapping) and event.get("stage") == "merge":
+                if event not in incoming_provenance:
+                    incoming_provenance.insert(0, dict(event))
     existing_collected = existing_source.get("collected_at")
     if existing_collected:
         # First insertion is an immutable fact; recapture time is not "when we first saw it".
