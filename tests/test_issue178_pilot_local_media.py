@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import pytest
 
+from laclaugpt_data_collection import ai26_browser
 from laclaugpt_data_collection.ai26_browser import _browser_settings, _media_backend
 from laclaugpt_data_collection.distributed_media_runner import S3MediaBackend
 
@@ -107,6 +108,12 @@ def test_the_local_media_pilot_archives_bytes_on_local_disk(monkeypatch: pytest.
 
 
 def test_the_distributed_pilot_still_archives_in_allas(monkeypatch: pytest.MonkeyPatch):
+    # `S3ObjectStore` needs boto3, which CI does not install (`[distributed]` is an extra);
+    # what this pins is the *decision*, so the object store is stubbed.
+    class _FakeStore:
+        pass
+
+    monkeypatch.setattr(ai26_browser, "S3ObjectStore", lambda **kwargs: _FakeStore())
     monkeypatch.setenv("LACLAUGPT_AI26_TIKTOK_PILOT", "true")
     monkeypatch.setenv("LACLAUGPT_OBJECT_BACKEND", "s3")
     monkeypatch.setenv("LACLAUGPT_S3_BUCKET", "LaclauGPT-AI26")
@@ -114,11 +121,16 @@ def test_the_distributed_pilot_still_archives_in_allas(monkeypatch: pytest.Monke
 
     settings = _browser_settings()
 
-    assert isinstance(_media_backend(settings), S3MediaBackend)
+    backend = _media_backend(settings)
+    assert isinstance(backend, S3MediaBackend)
 
 
 def test_the_local_flag_alone_cannot_move_an_s3_pilot_off_allas(monkeypatch: pytest.MonkeyPatch):
     # Filesystem backend + flag is the only combination that yields local storage.
+    class _FakeStore:
+        pass
+
+    monkeypatch.setattr(ai26_browser, "S3ObjectStore", lambda **kwargs: _FakeStore())
     monkeypatch.setenv("LACLAUGPT_AI26_TIKTOK_PILOT", "true")
     monkeypatch.setenv("LACLAUGPT_AI26_TIKTOK_PILOT_LOCAL_MEDIA", "true")
     monkeypatch.setenv("LACLAUGPT_OBJECT_BACKEND", "s3")
