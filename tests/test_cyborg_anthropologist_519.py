@@ -59,6 +59,8 @@ class Sink:
         )
         self.records = SimpleNamespace(
             project_id=store_project if store_project is not None else project_id,
+            database="laclaugpt",
+            collection=f"{project_id}__records",
             contains=lambda url, **_: url in self.saved,
             document_id=lambda url, **_: (f"doc-{url}" if url in self.saved else None),
         )
@@ -105,6 +107,7 @@ def test_submit_real_canonical_record_and_skip_duplicate():
     assert sink.saved["https://example.invalid/post"]["source"]["raw_metadata"]["discovered_by"]
     duplicate = submit_urls(request, sink, fetch=fetch)[0]
     assert duplicate["status"] == "already_present"
+    assert duplicate["document_id"] == result[0]["document_id"]
     assert duplicate["handoff_status"] == "unknown"
 
 
@@ -166,6 +169,23 @@ def test_submit_reports_the_route_and_reads_the_document_id_back():
     assert result["database"] == "laclaugpt"
     assert result["collection"] == "ai26__records"
     assert result["document_id"] == "doc-https://example.invalid/post"
+
+
+def test_submit_refuses_a_mismatched_physical_collection():
+    sink = Sink()
+    sink.records.collection = "fi27__records"
+    with pytest.raises(ValueError, match="database/collection"):
+        submit_urls(_submit_request(), sink)
+    assert not sink.saved
+
+
+def test_submit_cannot_report_success_without_readback():
+    sink = Sink()
+    sink.records.document_id = lambda url, **kwargs: None
+    sink.saved["https://example.invalid/post"] = {}
+    result = submit_urls(_submit_request(), sink)[0]
+    assert result["status"] == "unavailable"
+    assert result["reason"] == "readback_not_verified"
 
 
 def test_undated_candidate_not_submitted():
