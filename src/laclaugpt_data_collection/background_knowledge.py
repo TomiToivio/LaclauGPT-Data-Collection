@@ -35,8 +35,8 @@ import os
 import re
 import sys
 from dataclasses import asdict, dataclass, field
-from html.parser import HTMLParser
 from datetime import datetime, timezone
+from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Iterable
 
