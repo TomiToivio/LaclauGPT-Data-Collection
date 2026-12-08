@@ -86,7 +86,9 @@ def x_attachments(payload: Mapping[str, Any]) -> list[AttachmentRef]:
 def bluesky_attachments(payload: Mapping[str, Any]) -> list[AttachmentRef]:
     """Bluesky: `embed.images[].fullsize`, `embed.video`, and the media half of a quote-with-media."""
     record = payload.get("record") if isinstance(payload.get("record"), Mapping) else payload
-    embed = payload.get("embed") or ((record or {}).get("embed") if isinstance(record, Mapping) else None)
+    embed = payload.get("embed") or (
+        (record or {}).get("embed") if isinstance(record, Mapping) else None
+    )
     embeds: list[Mapping[str, Any]] = []
     if isinstance(embed, Mapping):
         embeds.append(embed)
@@ -113,8 +115,11 @@ def bluesky_attachments(payload: Mapping[str, Any]) -> list[AttachmentRef]:
             url = str(video.get("ref", {}).get("$link") or video.get("url") or "")
             if url.startswith("https://"):
                 found.append(AttachmentRef(url=url, mime_hint="video/mp4", kind="video"))
-        for external in ([item["external"]] if isinstance(item.get("external"), Mapping)
-                         else _as_list(item.get("external"))):
+        for external in (
+            [item["external"]]
+            if isinstance(item.get("external"), Mapping)
+            else _as_list(item.get("external"))
+        ):
             # A link card is metadata; only an explicitly attached PDF is archived.
             if str(external.get("mimeType") or "").casefold() == "application/pdf":
                 url = str(external.get("uri") or "")
@@ -148,6 +153,108 @@ def mastodon_attachments(payload: Mapping[str, Any]) -> list[AttachmentRef]:
     return found
 
 
+def tiktok_attachments(payload: Mapping[str, Any]) -> list[AttachmentRef]:
+    """TikTok: the video file, or the images of a photo post. Never the cover of a video.
+
+    The captured item is the API's `itemStruct`. A video post carries `video.playAddr`
+    (the web-playable file) and `video.downloadAddr`; a photo post carries
+    `imagePost.images[].imageURL.urlList`.
+    """
+    found: list[AttachmentRef] = []
+    item_id = str(payload.get("id") or "")
+
+    images = _as_list((payload.get("imagePost") or {}).get("images"))
+    for index, image in enumerate(images):
+        urls = _as_list(((image or {}).get("imageURL") or {}).get("urlList"))
+        url = next((str(u) for u in urls if str(u).startswith("https://")), "")
+        if url:
+            found.append(
+                AttachmentRef(
+                    url=url,
+                    mime_hint="image/jpeg",
+                    attachment_id=f"{item_id}:{index}",
+                    kind="image",
+                )
+            )
+    if found:
+        return found
+
+    video = payload.get("video") or {}
+    url = str(video.get("playAddr") or video.get("downloadAddr") or "")
+    if url.startswith("https://"):
+        found.append(
+            AttachmentRef(url=url, mime_hint="video/mp4", attachment_id=item_id, kind="video")
+        )
+    return found
+
+
+def _instagram_media(item: Mapping[str, Any]) -> list[AttachmentRef]:
+    found: list[AttachmentRef] = []
+    pk = str(item.get("pk") or item.get("id") or item.get("code") or "")
+
+    versions = _as_list(item.get("video_versions"))
+    if versions:
+        url = next(
+            (
+                str(v.get("url") or "")
+                for v in versions
+                if str(v.get("url") or "").startswith("https://")
+            ),
+            "",
+        )
+        if url:
+            found.append(
+                AttachmentRef(url=url, mime_hint="video/mp4", attachment_id=pk, kind="video")
+            )
+        return found
+
+    candidates = _as_list((item.get("image_versions2") or {}).get("candidates"))
+    ordered = sorted(
+        (c for c in candidates if str(c.get("url") or "").startswith("https://")),
+        key=lambda c: int(c.get("width") or 0) * int(c.get("height") or 0),
+        reverse=True,
+    )
+    if ordered:
+        found.append(
+            AttachmentRef(
+                url=str(ordered[0]["url"]), mime_hint="image/jpeg", attachment_id=pk, kind="image"
+            )
+        )
+        return found
+
+    fallback = str(item.get("display_url") or "")
+    if fallback.startswith("https://"):
+        found.append(
+            AttachmentRef(url=fallback, mime_hint="image/jpeg", attachment_id=pk, kind="image")
+        )
+    return found
+
+
+def instagram_attachments(payload: Mapping[str, Any]) -> list[AttachmentRef]:
+    """Instagram: video or image of a post/reel, including every carousel child.
+
+    A partial item (a timeline payload trimmed to caption fields) yields nothing: it carries
+    no media URL, and inventing one would archive the wrong file.
+    """
+    if payload.get("_laclaugpt_partial"):
+        return []
+    found = _instagram_media(payload)
+    if found:
+        return found
+    carousel: list[AttachmentRef] = []
+    for index, child in enumerate(_as_list(payload.get("carousel_media"))):
+        for ref in _instagram_media(child or {}):
+            carousel.append(
+                AttachmentRef(
+                    url=ref.url,
+                    mime_hint=ref.mime_hint,
+                    attachment_id=f"{ref.attachment_id}:{index}",
+                    kind=ref.kind,
+                )
+            )
+    return carousel
+
+
 def attachments_for(platform: str, payload: Mapping[str, Any]) -> list[AttachmentRef]:
     """Dispatch on the platform the collector recorded. Unknown platforms yield nothing, not a guess."""
     name = platform.strip().casefold()
@@ -157,4 +264,8 @@ def attachments_for(platform: str, payload: Mapping[str, Any]) -> list[Attachmen
         return bluesky_attachments(payload)
     if name in {"mastodon", "fediverse"}:
         return mastodon_attachments(payload)
+    if name in {"tiktok"}:
+        return tiktok_attachments(payload)
+    if name in {"instagram", "ig"}:
+        return instagram_attachments(payload)
     return []
