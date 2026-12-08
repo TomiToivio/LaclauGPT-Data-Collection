@@ -2,7 +2,7 @@
 # Sampling taxonomy only. This guides source/query selection and provenance;
 # it does not perform discourse analysis or assign ideology to records/actors.
 
-version: ai26-collection-v7
+version: ai26-collection-v8
 study: ai26
 purpose: balanced_collection_discovery
 source_of_truth: https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md
@@ -91,7 +91,7 @@ arenas:
   parliamentary:
     definition: >-
       Public roles in parliamentary democracy and its wider political public sphere, including politicians, officials, researchers, journalists, media, parliaments, governments, parties and universities in those capacities.
-    focus: parliamentary, electoral, governmental and regulatory discourse about AI
+    focus: Finnish parliamentary politics across topics; international parliamentary discourse about AI only
     geography: global
     finnish_priority: primary
     note: Eduskunta and party material is the deepest Finnish stratum; Swedish Riksdag material is not Finnish evidence
@@ -100,10 +100,16 @@ arenas:
     merged_from: fi27
     languages: [fi, sv, en]
     scope: >
-      Parliamentary, electoral, governmental and regulatory discourse about AI, including the
-      former FI27 Finnish scope in Finnish and Swedish. The 2027 election date is a context, not
+      Finland: all public parliamentary, electoral, governmental and regulatory political topics.
+      Outside Finland: public-role contributions on AI by actors demonstrably active in AI policy or debate. The 2027 election date is a context, not
       a collection stop date; a term match is a retrieval cue, and every item still passes the
       same relevance assessment as any other arena's items.
+    sampling_scope:
+      finland: all_public_political_topics
+      outside_finland: ai_related_public_role_contributions_only
+      international_actor_eligibility: documented_substantive_ai_policy_or_debate_activity
+      item_relevance: existing_analysis_step_0_exclude_non_ai_outside_finland_hold_uncertain
+      stance_neutral: true
     discovery_terms:
       fi: [eduskunta, eduskuntavaalit, hallitus, puolue, politiikka, kansanedustaja, vaalit, talous, työ, ilmasto, turvallisuus, tekoäly]
       sv: [riksdag, riksdagsval, regering, parti, politik, riksdagsledamot, val, ekonomi, arbete, klimat, säkerhet, artificiell intelligens]
@@ -297,7 +303,7 @@ rss_content_adequacy:
 
 # Account-level evidence and operational handles belong in the private inventory.
 parliamentary_source_coverage:
-  scope: Finland
+  scope: Finland primary; international AI-only
   party_families: [kokoomus, sdp, perussuomalaiset, keskusta, vihreat, vasemmisto, rkp, kd, liike_nyt]
   actor_roles: [party, parliamentary_group, mp, election_candidate, politician, government, legislature, news]
   platforms: [x, instagram, tiktok, rss, web, eduskunta_api]
@@ -305,6 +311,7 @@ parliamentary_source_coverage:
     - Prefer official party and parliamentary directories and explicitly supplied public accounts.
     - Record evidence URL, verification date, role and platform separately from live reachability.
     - Exclude unresolved identities from automated roster generation.
+    - For international actors record public-role and substantive AI activity evidence before activation.
     - Track missing platforms and candidate coverage; do not infer handles.
   media:
     requested_scope: [x, instagram, tiktok]
