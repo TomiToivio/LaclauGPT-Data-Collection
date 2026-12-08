@@ -72,6 +72,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "media_runner",
             "distributed_media_runner",
             "handoff_runner",
+            "field_report_cli",
             "cli",
         ],
     ),
