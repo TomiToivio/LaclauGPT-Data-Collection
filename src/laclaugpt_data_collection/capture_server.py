@@ -646,6 +646,13 @@ class Handler(BaseHTTPRequestHandler):
                     with self.server.lock:
                         self.server.stats["x_unattributed_dropped"] += dropped
                 records = kept
+            if getattr(self.server, "collection_id", "") == "ai26_parliamentary_multimodal":
+                # Refuse out-of-roster authors even when the profile tab was declared.
+                from .distributed_media_runner import parliamentary_record
+                roster = {(row["platform"], row["handle"].lstrip("@").casefold())
+                          for row in self.server.cfg.accounts()
+                          if row.get("arena") == "parliamentary"}
+                records = [record for record in records if parliamentary_record(record, roster)]
             for record in records:
                 # Reconcile a media byte capture that arrived before this API payload
                 # before writing the canonical row. Otherwise the row is persisted with
