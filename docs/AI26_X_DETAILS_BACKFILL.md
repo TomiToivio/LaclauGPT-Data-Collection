@@ -1,0 +1,7 @@
+# AI26 X details backfill (#680)
+
+Use a reviewed, pinned checkout on the authorized AI26 host with its existing private settings. Stop competing writes to the affected records during the bounded repair; do not activate any paused collection or analysis streams. No data migration or new collection is required.
+
+1. Run `python scripts/backfill_ai26_x_details.py` (read-only; no index changes). Expected 834 rows ±10; zero means no selected backlog, not proof of correct host. Confirm configured destination and compare the counts to the prior audit. Any unresolved raw payload or unexpected date refuses the entire plan.
+2. After reviewing the dry-run, run the same command with `--apply`. The private BSON backup is created exclusively under ignored `data/backups/` with mode 0600 before writes. Guarded field patches preserve populated text/timestamps, raw capture, routing and downstream analysis/review; provenance identifies the run and version. The canonical handoff is recomputed for the changed source revision. A concurrency conflict aborts, never forces a write; verify actual partial progress and review any changed count before another repair.
+3. Record aggregate remaining timestamp backlog (must be zero after 2026-12-06), at least ten successful raw/persisted spot checks, backup receipt and run ID. Do not publish raw records or identifying URLs. Keep issue open until these checks pass. Review any affected old analysis and rerun only when that scope is authorized under the current sampling policy; no automatic reanalysis or schedule changes.
