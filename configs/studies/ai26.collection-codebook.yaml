@@ -2,10 +2,48 @@
 # Sampling taxonomy only. This guides source/query selection and provenance;
 # it does not perform discourse analysis or assign ideology to records/actors.
 
-version: ai26-collection-v3
+version: ai26-collection-v4
 study: ai26
 purpose: balanced_collection_discovery
 source_of_truth: https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md
+
+# Issue #651: AI26 is the single active study and absorbs the former FI27 scope
+# (Finnish parliamentary and electoral communication). Nothing from the FI27
+# codebook is deleted or rewritten: the FI27 codebook stays on disk as the
+# historical record of what was sampled under that identity, and the merged
+# values are carried here verbatim so a later edit cannot silently drop them.
+# Records already collected under `study: fi27` keep that study id and their
+# original provenance; merging scope is a sampling decision, not a rewrite.
+study_lineage:
+  - study: fi27
+    codebook: fi27-collection-v1
+    merged: "2026-12-08"
+    issue: 651
+    arenas_absorbed: [parliamentary]
+    policy: >-
+      Historical FI27 records, source ids, project flags and sampling dates are
+      preserved. This merge adds scope to AI26 discovery; it does not move,
+      duplicate, relabel or delete a single stored record.
+    retained_from_fi27:
+      scope: Open-ended Finnish political communication before and after the 2027 election
+      languages: [fi, sv, en]
+      actor_categories:
+        - parliament and parliamentary groups
+        - public candidates and elected politicians
+        - government and ministries
+        - political parties
+        - mainstream news media
+        - public civil society and political organizations
+      discovery_terms:
+        fi: [eduskunta, eduskuntavaalit, hallitus, puolue, politiikka, kansanedustaja, vaalit, talous, työ, ilmasto, turvallisuus, tekoäly]
+        sv: [riksdag, riksdagsval, regering, parti, politik, riksdagsledamot, val, ekonomi, arbete, klimat, säkerhet, artificiell intelligens]
+      platforms: [tiktok, instagram, x, rss, web, eduskunta, bluesky, mastodon]
+      principles:
+        - Include public actors across political perspectives and languages.
+        - Prefer official account links and verified public sources; retain selection provenance privately.
+        - Election dates provide context, not a collection stop date.
+        - Discovery metadata is not analytical relevance or an ideology label.
+        - Collect only authorized public material; restricted EP24 remains separate.
 
 principles:
   - formations are provisional sensitising concepts, not fixed actor identities
@@ -24,6 +62,66 @@ arenas:
     focus: mobilisation around labour, creative work, surveillance, data extraction, environment, data centres and AI risk
   parliamentary:
     focus: parliamentary, electoral, governmental and regulatory discourse about AI
+    # Issue #651: this arena is where the former FI27 scope lives. It keeps the
+    # AI-specific focus above and widens the sampling frame to Finnish national
+    # politics, so the arena holds both AI-governance articulation and the
+    # wider political discourse in which that articulation is situated. Every
+    # item collected here is still assessed for relevance downstream; being a
+    # parliamentary item is not evidence that it is about AI.
+    merged_from: fi27
+    languages: [fi, sv, en]
+    scope: >-
+      Finnish national parliamentary, electoral and policy communication, open
+      ended: the 2027 election is a context and a milestone, not a collection
+      stop date.
+    actor_categories:
+      - parliament and parliamentary groups
+      - public candidates and elected politicians
+      - government and ministries
+      - political parties
+      - mainstream news media
+      - public civil society and political organizations
+    # Discovery vocabulary only. A term match is a candidate for relevance
+    # assessment, never a relevance judgement and never an ideology label.
+    discovery_terms:
+      fi: [eduskunta, eduskuntavaalit, hallitus, puolue, politiikka, kansanedustaja, vaalit, talous, työ, ilmasto, turvallisuus, tekoäly]
+      sv: [riksdag, riksdagsval, regering, parti, politik, riksdagsledamot, val, ekonomi, arbete, klimat, säkerhet, artificiell intelligens]
+    # Platforms are the DESIGN of the arena, as inherited from FI27. Whether the
+    # current collection stage can reach one is a separate, measured claim: see
+    # `stage_reachability` in ai26.example.yaml. `eduskunta`, `rss` and `web` are
+    # reachable by the browser-free stage; `tiktok` and `instagram` need the
+    # browser node and are declared-but-deferred, not absent from the design.
+    platforms: [eduskunta, rss, web, x, bluesky, mastodon, tiktok, instagram]
+    safeguards:
+      - Party or account inclusion is a sampling decision, not an ideological classification and not a proxy for importance or support.
+      - Candidate inventories record the official listing URL and a verification date; a missing account is tracked as missing, never guessed.
+      - Private contact details and unnecessary personal data are out of scope; only public professional and political activity is collected.
+      - Collected records are not used for targeted political persuasion.
+
+# Issue #651: party-by-party expansion. Vasemmistoliitto is the first TECHNICAL
+# pilot (it exercises the candidate gallery, RSS and Eduskunta paths), not an
+# ideological preference, and nothing in the sampling or the analysis may treat
+# pilot order as significance.
+party_coverage_plan:
+  issue: 651
+  status: pilot
+  pilot_party: vasemmistoliitto
+  pilot_basis: technical_validation_not_ideological_preference
+  candidate_gallery: https://vasemmisto.fi/vaalit-2027/ehdokasgalleria/
+  expansion_target: all parliamentary parties represented in the 2027 election
+  required_fields_per_candidate:
+    - candidate name as listed officially
+    - party
+    - constituency when published
+    - official listing URL
+    - verified public website and social accounts
+    - verification date
+  missing_data_rule: >-
+    Record the gap. Never infer a handle, a constituency or an account from a
+    name, a party or another platform.
+  refresh_rule: >-
+    Nomination lists change. Re-run the inventory on a schedule and keep the
+    verification date with each row; a stale row is a known gap, not an error.
 
 formation_sampling_cues:
   accelerationism:
