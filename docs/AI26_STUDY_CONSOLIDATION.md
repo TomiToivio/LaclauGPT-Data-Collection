@@ -70,6 +70,8 @@ it says where the next euro of collection effort goes.
 
 Geography and language are recorded separately and neither is inferred from arena or platform.
 
+**Issue #673:** the Collection codebook v5 and example configuration now share `ai26-arenas-v1`; see [AI26 arena definitions](AI26_ARENA_DEFINITIONS.md). Official groups are contextual sampling sources, not automatically elite actors. Unknown roles and ordinary participants require downstream privacy review. This extends the #666 sampling plan without changing live reachability or historical records.
+
 ### Coverage assessment at 2026-12-08
 
 Derived from the configured source families and the frame audit already documented in
