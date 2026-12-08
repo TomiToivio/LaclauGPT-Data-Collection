@@ -178,9 +178,7 @@ and the rules below, which the codebook now states rather than leaves to memory:
    relabelling, no rewriting of `project_id`, no deletion.
 4. The stream tag travels with new collection (`sampling_stream: fi27`), so "Finnish political
    communication" remains queryable without pretending the older rows were always AI26.
-5. Reversal is possible at any step: the stream declaration is configuration; removing it stops
-   new Finnish-stream collection without touching stored records, and re-enabling the FI27 units
-   restores the previous collector path.
+5. Pause a problematic source via its existing configuration without touching stored records. Any rollback that would reactivate a separate FI27 study requires a new owner decision.
 
 
 ## 6. What stays unchanged
