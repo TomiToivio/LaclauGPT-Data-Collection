@@ -2,7 +2,7 @@
 # Sampling taxonomy only. This guides source/query selection and provenance;
 # it does not perform discourse analysis or assign ideology to records/actors.
 
-version: ai26-collection-v5
+version: ai26-collection-v6
 study: ai26
 purpose: balanced_collection_discovery
 source_of_truth: https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md
@@ -302,3 +302,54 @@ parliamentary_source_coverage:
     status: pending_bounded_runtime_validation
     storage: private
     note: Global collection remains text-only; no automatic publication of media.
+
+# ---------------------------------------------------------------------------
+# Discourse resources for discovery (owner request 2026-12-08, #651)
+#
+# DISCOVERY, NOT EVIDENCE. A query and a hashtag decide what enters the corpus; they never decide
+# what a record means. A hit says "this post is about the theme", not "this post is populist" and not
+# "this account holds position X". Signifiers below are CANDIDATES: floating status is a corpus-level
+# finding (a signifier pulled between competing articulations, THEORY.md §14), never an assumption
+# attached to a word in a list.
+discourse_resources:
+  status: candidate
+  search_queries:
+    ai_and_politics:
+      - "tekoäly hallitus"
+      - "tekoäly eduskunta"
+      - "datakeskus kunta"
+      - "tekoäly valvonta"
+      - "tekoäly työelämä"
+    grievance_and_frontier:
+      - "sähkön hinta"
+      - "leikkaukset"
+      - "ostovoima"
+      - "maahanmuutto kustannukset"
+      - "eliitin petturi"
+  hashtags:
+    ai: [tekoäly, tekoaly, datakeskus, laskentakapasiteetti, algoritmi]
+    politics: [eduskuntavaalit2027, vaalit2027, suomenpolitiikka, hallitus, oppositio]
+    movements: [elokapina, ilmastokriisi, maahanmuutto, kansallismielisyys]
+  query_rules:
+    - "Every query result is stored with collection_method = public_search and the query text."
+    - "Arena follows the account's public role, not the query: a private person commenting on politics is grassroots and anonymised."
+    - "No query may target a private group, a closed profile or a non-public space."
+    - "Query design is part of the sampling frame: the query list is versioned with this codebook, and a change to it is a sampling decision."
+  signifier_candidates:
+    - {id: signifier.tekoaly, term_fi: tekoäly, term_en: artificial intelligence, why: "the object term itself; its meaning is contested between opportunity, risk, sovereignty and extraction"}
+    - {id: signifier.kansallinen_etu, term_fi: kansallinen etu, term_en: national interest, why: "used across the party spectrum to justify incompatible policies"}
+    - {id: signifier.suvereniteetti, term_fi: suvereniteetti, term_en: sovereignty, why: "claimed both by state-centred and by data-colonial critique"}
+    - {id: signifier.eliitti, term_fi: eliitti, term_en: elite, why: "populist frontier term; the referent shifts between political, cultural and techno-capitalist elites"}
+    - {id: signifier.kansa, term_fi: kansa, term_en: the people, why: "the collective subject whose extension is contested"}
+    - {id: signifier.turvallisuus, term_fi: turvallisuus, term_en: security, why: "spans military, economic, social and AI-risk meanings"}
+    - {id: signifier.oikeudenmukaisuus, term_fi: oikeudenmukaisuus, term_en: justice, why: "claimed by redistribution and by nationalist framing alike"}
+    - {id: signifier.datakeskus, term_fi: datakeskus, term_en: data centre, why: "concrete site where growth and extraction framings collide"}
+  validation:
+    rule: >
+      A candidate becomes a validated floating signifier only when the corpus shows it used in at least
+      two competing articulations, across at least two arenas or actor sets, with the passages recorded.
+      Frequency alone is not evidence of floating status (THEORY.md §2).
+    next_step: "pilot on the current AI26 corpus; report counts per arena and the competing chains found"
+  provenance:
+    - "Search terms derived from the existing discovery vocabulary and the owner's 2026-12-08 list."
+    - "Signifier candidates are proposals with a stated reason, not findings; none is validated."
