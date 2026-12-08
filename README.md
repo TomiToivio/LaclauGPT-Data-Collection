@@ -42,7 +42,7 @@ New here? [A researcher's walkthrough of collection](docs/RESEARCHER_WALKTHROUGH
 
 ## Research and methodology
 
-- [Four manuscripts](https://github.com/TomiToivio/LaclauGPT/blob/main/MANUSCRIPTS.md) — separate unpublished publications, written and edited only by Tomi Toivio; only the AI26 project plan has a dated deadline.
+- [Four manuscripts](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PUBLICATION_PLAN.md) — separate unpublished publications, written and edited only by Tomi Toivio; only the [AI26 project plan](https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md) is due 31 December 2026; the other three deadlines are TBD.
 - [Theory and methodology](https://github.com/TomiToivio/LaclauGPT/blob/main/THEORY.md) — Ernesto Laclau and Chantal Mouffe, supported by computational social science.
 - [Research website](https://tomitoivio.github.io/LaclauGPT/) · [Roadmap](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/ROADMAP.md).
 

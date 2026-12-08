@@ -1362,6 +1362,8 @@ priority = "P2"
 # owner ruled that the stratum carries the major-party set on principle, so the
 # zeros become a finding about who is not speaking rather than an absence in the
 # sample frame. ----
+language = "fi"
+
 [[feed]]
 name = "vasemmistoliitto_press_releases"
 feed_url = "https://vasemmisto.fi/feed/"
@@ -1375,6 +1377,8 @@ priority = "P2"
 # owner ruled that the stratum carries the major-party set on principle, so the
 # zeros become a finding about who is not speaking rather than an absence in the
 # sample frame. ----
+language = "fi"
+
 [[feed]]
 name = "rkp_press_releases"
 feed_url = "https://www.sfp.fi/feed/"
@@ -1401,6 +1405,8 @@ priority = "P2"
 # owner ruled that the stratum carries the major-party set on principle, so the
 # zeros become a finding about who is not speaking rather than an absence in the
 # sample frame. ----
+language = "fi"
+
 [[feed]]
 name = "keskusta_press_releases"
 feed_url = "https://keskusta.fi/feed/"
@@ -1414,6 +1420,8 @@ priority = "P2"
 # owner ruled that the stratum carries the major-party set on principle, so the
 # zeros become a finding about who is not speaking rather than an absence in the
 # sample frame. ----
+language = "fi"
+
 [[feed]]
 name = "kd_press_releases"
 feed_url = "https://www.kd.fi/feed/"
@@ -1447,6 +1455,8 @@ priority = "P2"
 # #474: bounded first-party parliamentary and supplemental governance sources.
 # The GovInfo feed covers general bills, not only AI. Preserve relevance as
 # unjudged; distinguish bill versions and collect text only, never PDF binaries.
+language = "fi"
+
 [[feed]]
 name = "us_congressional_bills"
 feed_url = "https://www.govinfo.gov/rss/bills.xml"
@@ -1609,12 +1619,15 @@ priority = "P3"
 # candidate URLs that returned HTML or nothing were not registered.
 # ---------------------------------------------------------------------------
 
-# `sdp_fi` (declared 2026-11-30) pointed at the same feed as
-# `sdp_press_releases` (declared 2026-10-25) and was retired by the FI27 merge
-# (#651, 2026-12-08) so that one URL is polled under one source name. Its
-# framing is kept rather than dropped: this feed is collected as Finnish
-# social-democratic AI and labour policy, and the 2026 programme proposal is an
-# AI-relevant statement in the corpus.
+[[feed]]
+name = "sdp_fi"
+feed_url = "https://www.sdp.fi/feed/"
+homepage = "https://www.sdp.fi"
+arena = "parliamentary"
+source_family = "Finnish social democrats — AI and labour policy"
+sampling_rationale = "Party releases; the 2026 political programme proposal is an AI-relevant statement in the corpus."
+priority = "P1"
+language = "fi"
 
 [[feed]]
 name = "kansan_uutiset"
@@ -1739,40 +1752,17 @@ source_family = "Finnish legislature / plenary speech"
 sampling_rationale = "Keyword-selected legislative debate; not a census or ideological classification."
 priority = "P1"
 
-# ---------------------------------------------------------------------------
-# Former FI27 declarations absorbed by the merge (#614, #651)
-# ---------------------------------------------------------------------------
-# The FI27 manifest declared twelve feeds. All twelve are declared in this
-# manifest by canonical URL, so the merge is complete at the feed level:
-#
-#   FI27 name                    absorbed as
-#   fi27_yle_tuoreimmat          yle_ai
-#   fi27_svenska_yle            svenska_yle_ai
-#   fi27_hs_tuoreimmat          hs_ai
-#   fi27_iltalehti              iltalehti_ai
-#   fi27_ilta_sanomat           ilta_sanomat_ai
-#   fi27_party_kokoomus         kokoomus_press_releases
-#   fi27_party_sdp              sdp_press_releases
-#   fi27_party_vihreat          vihreat_press_releases
-#   fi27_party_vasemmisto       vasemmistoliitto_press_releases
-#   fi27_party_perussuomalaiset perussuomalaiset_press_releases
-#   fi27_party_keskusta         keskusta_press_releases
-#   fi27_party_kd               kd_press_releases
-#
-# A first version of the merge appended the seven party feeds a second time,
-# next to the rows above that already declared the same URLs, so those URLs were
-# polled two or three times per cycle. Retired declarations, by name:
-#   finnish_politics_party_kokoomus, finnish_politics_party_sdp,
-#   finnish_politics_party_vihreat, finnish_politics_party_vasemmisto,
-#   finnish_politics_party_perussuomalaiset, finnish_politics_party_keskusta,
-#   finnish_politics_party_kd, plus the earlier sdp_fi (see the note above). Duplicate
-# declarations do not create a second sample frame: they waste budget and they
-# make the stratum's source list describe a coverage the study does not have.
-# The duplicates are retired here; the surviving row keeps the name records
-# already carry. The FI27 verification runs (2026-12-06, item counts recorded per
-# row there) remain the evidence for these feeds, including the two documented
-# empty channels (perussuomalaiset, keskusta, kd), which stay `enabled = false`.
-#
-# The FI27 manifest itself is kept as the historical record of what FI27 sampled:
-# configs/studies/fi27.sources.example.toml. Parity is checked by
-# tests/test_issue_651_fi27_merge.py.
+# Former FI27 Finnish political communication sampling stream (#614).
+# These feed declarations are collection context, not AI relevance or ideology.
+# Previously verified on 2026-12-06; live availability must be rechecked at cutover.
+
+[[feed]]
+name = "finnish_politics_party_kokoomus"
+feed_url = "https://kokoomus.fi/feed"
+homepage = "https://kokoomus.fi"
+arena = "parliamentary"
+source_family = "party first-party releases"
+sampling_rationale = "Governing party releases. First-party party speech, not journalistic coverage. Verified 2026-12-06: HTTP 200, 10 items."
+language = "fi"
+priority = "P1"
+
