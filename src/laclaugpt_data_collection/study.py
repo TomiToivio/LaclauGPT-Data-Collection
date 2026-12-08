@@ -14,6 +14,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
 
+from .discovery_tour import discovery_rows
+
 
 class StudyConfig:
     """Parsed study config: window, platforms, candidates, parties, groups."""
@@ -39,6 +41,11 @@ class StudyConfig:
         self.expected_candidates = int(data.get("expected_candidates",
                                                 _infer_expected(data)))
         self.study = data.get("study", "unnamed")
+        self.discovery_tour = discovery_rows(
+            list(data.get("discovery_queries") or []), self.platforms
+        ) if self.study == "ai26" else []
+        if self.discovery_tour and self.drop_unattributed_x:
+            raise ValueError("Discovery tour must use a separate non-roster-only AI26 config")
 
     @property
     def fetch_external_links_as_web_sources(self) -> bool:
