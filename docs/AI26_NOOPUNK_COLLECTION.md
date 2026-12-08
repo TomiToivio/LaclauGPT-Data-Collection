@@ -29,7 +29,7 @@ media and analysis workers without copying a local tree.
 | --- | --- |
 | browser capture | **always on** — the primary duty |
 | non-browser collectors | supported, but Laskin is the primary always-on non-browser node |
-| analysis | off by default, user activated |
+| analysis | off by default, user activated; **Qwen Cloud required** for text and authorized multimodal inputs; no provider fallback |
 | visualization | off by default, user activated |
 
 Collection must remain active **even when analysis and visualization are stopped**.
