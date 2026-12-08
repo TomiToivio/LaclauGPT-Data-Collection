@@ -196,17 +196,38 @@ catch; an `active` unit is evidence of a process, not of a source.
 
 ### Daily cron deployment (NooPunk, Europe/Helsinki)
 
-Install using the existing local Hermes/agent scheduler and its supported cron mechanism; discover and validate the actual runner and private profiles before installation. Reuse an existing equivalent job rather than duplicate it. Keep the desktop browser and continuous collectors running outside these jobs. Suggested daily schedules (local Helsinki time; confirm existing workload):
-- `30 7 * * *` — `maintenance`: load this skill, health-check, repair and develop Collection; record private run results.
-- `0 8 * * *` — `ethnography`: load this skill, survey public discourse/news/science, submit canonical discoveries and field report; deliver approved daily summary.
+**One skill, one daily job** (owner decision, 2026-12-07, recorded in #629). The earlier two-task
+model — separate `maintenance` and `ethnography` jobs — is superseded. Do not schedule a second
+daily job for either phase; reuse the installed one rather than duplicating it.
 
-Configure scheduler timezone explicitly, independently locked jobs, finite time budgets, restart-safe run ledger and private redacted logs, using the existing scheduler's supported syntax. Use date + study + task as an idempotency key and retry failed delivery without duplicating submissions. Preserve missed runs and report partial results. Verify both registered next-run times, invoke each once in bounded test mode, confirm persistent collection, and record actual results in the private repository. Do not claim installation until verified on NooPunk. If unavailable, file a redacted issue and defer to the host administrator.
+The installed job is `noopunk-daily-collection` (`40 7 * * *`, Europe/Helsinki, after
+`fleet-health-daily` 07:30 and `ai26-module-matrix` 07:35). One run does maintenance and then
+ethnography, in that order.
+
+- **One gate, one lock, one ledger key per Helsinki date:** `~/.hermes/scripts/noopunk_daily_run.py`.
+  `begin --mode daily --budget-min 120` prints `GO` (exit 0) or `SKIP`/`BLOCKED` (10 today already
+  closed, 11 another run holds the lock, 12 a stale lock is held). Stop on anything but `GO`, and
+  never delete or steal a lock.
+- **The run's last act is the ledger close:** `finish --mode daily --status ok|partial|failed
+  --summary … --delivery …`. A run that ends without it is reconciled as `abandoned` by the next
+  `begin` and has to be closed by an operator. Reserve the final tool calls for it: a run that
+  spends its whole budget on research and records nothing durable is a failed run, not a thorough
+  one, and `partial` with a stated shortfall is the honest outcome.
+- Keep the desktop browser and the continuous collectors (`ai26-capture`, `fi27-capture`,
+  `fi27-noopunk-collect.timer`) outside the job. It verifies them; it does not become them.
+- Delivery is Telegram. Email has never been verified from NooPunk, so it is untested rather than
+  working — say which channels actually delivered.
+- Verify the registered next-run time with `hermes cron list` and one successful execution before
+  claiming installation. If the scheduler is unavailable, file a redacted issue and defer to the
+  host administrator.
 
 ### Mode: ethnography (social science)
 
 Survey social media trends (including TikTok, Instagram Reels, X), mainstream news and new scientific publications. Use independent discovery, existing retrieval, dated primary sources, publisher/DOI metadata and counterexamples; follow the current study questions and compare longitudinally. Apply the theory-guided method below to both study scopes, without conflating them. Submit original source URLs through canonical Collection for pipeline processing, not generated summaries as source content. Register verified feeds through approved interfaces; maintain private source lists and propose evidence-backed, versioned codebook updates for review. Respect TOMI-LOCKED content; never silently change accepted human labels or codebook definitions.
 
 Create a daily digital ethnography field report even on no-discovery days. Include report ID, Helsinki date, UTC observation interval, author type (agent/human), author reference, study IDs, schema and codebook revisions, research questions, methods/sampling, social-media trends, mainstream news, scientific publications, original links and evidence, analytical interpretations, counterevidence, uncertainty, limitations, ingestion outcomes, proposed source/codebook changes and follow-up. Field reports are interpretations, separate from source observations.
+
+**Persisting one (as of 2026-12-07 there is no CLI for this).** Use `laclaugpt_data_collection.field_reports` from the repository venv: derive the id with `compute_report_id(task_id, report_date, author_type, studies)`, build a `FieldReport`, write it with `save_field_report(collection, report)` into `laclaugpt_ai26_fi27_field_reports`, then read it back and re-validate with `validate_document`. Two shape facts cost a run each if guessed: `delivery` is a **list** of `DeliveryOutcome` (`{"channel","status","at"}`), and `author` is `{"type","reference"}`. `save_field_report` returns `inserted` then `updated` on a retry, so identity is stable; original speech lives in `attributed_passages`, never in `interpretation`.
 
 Target a shared MongoDB collection `laclaugpt_ai26_fi27_field_reports` and an optional `digital_ethnography` field on collection records (reference to report/structured observation, never overwrite source content). Coordinate schema and migrations with Analysis #749 and Visualization #424; use the same validated format for authenticated human and agent reports. Until the shared contract and FI27 endpoint are implemented, use only supported canonical operations for authorized studies, retain unsubmitted reports privately for retry, and label pending operations explicitly. Do not create a competing direct-write path or imply the endpoint already supports FI27.
 
