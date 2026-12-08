@@ -129,6 +129,7 @@ protest_events_all_topics:
     nationalist: [suomen_sisu, sinimusta_liike]
     counter_mobilisation: [varisverkosto]
     civic_umbrella: [kansalaisareena]
+    solidarity: [sumud]          # Palestine solidarity; no feed, so the /fi page is the sampling frame
   no_feed:
     greenpeace_suomi: {instagram: greenpeacesuomi, tiktok: greenpeacesuomi, note: "no feed at the probed paths"}
     elokapina: {instagram: Elokapina, note: "no feed"}

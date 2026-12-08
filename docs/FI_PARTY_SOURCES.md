@@ -123,6 +123,11 @@ settled — a wrong handle would silently collect a different account's videos.
 Accounts that could not be verified from this host: the European Parliament's MEP pages return 403 to
 this machine, so Wikidata — not the institution — is the provenance for the EP actors.
 
+**SUMUD (Palestine solidarity, `sumud.fi/fi`)** is registered as a **web source**: the site publishes no
+RSS at any probed path (`/fi/feed`, `/rss`, `/fi/rss.xml`, `/api/rss` all 404), so its campaign
+(`/fi/kampanjat`), publication (`/fi/julkaisut`) and event (`/fi/tapahtumat`) listings are the sampling
+frame. Instagram `sumud.fi` is in the account list; Facebook exists but is not a collected platform.
+
 ## All-topic protest sweep (owner rule: regardless of cause)
 
 The rule is now written into the config: a group enters by being a Finnish protest or movement
