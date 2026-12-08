@@ -82,6 +82,23 @@ than as a fourth arena.
 - Counting by arena answers "where did this material come from", never "what does this actor
   believe". Frequency in an arena is not evidence of hegemony, and inclusion is not endorsement.
 
+
+## Implementation status (honest, 2026-12-08)
+
+The definitions above are policy. Two parts are **not yet enforced in code**, and must not be
+described as if they were:
+
+- **Anonymisation** — no collector or store path hashes or redacts author identity. Today the
+  `grassroots` arena holds three named Finnish public commentators (`ai-finland-public`), who
+  would arguably belong to `elites` (public intellectuals) under this definition. Participant-level
+  grassroots capture should stay off until author-identifier hashing and redaction exist.
+- **Relevance filtering** — there is no AI-relevance filter on hashtag or search intake; the
+  filter is currently a human/agent step, not a pipeline stage.
+
+Both are follow-ups to be implemented before the grassroots arena is used for ordinary
+participants. Moving the three existing accounts to another arena is a labelling decision for the
+study owner, not something this note changes.
+
 ## Where it is enforced
 
 - `configs/studies/ai26.collection-codebook.yaml` — `arenas:` block (definitions and tests above).
