@@ -214,7 +214,16 @@ def _legislative_document_date(html: str, url: str) -> str | None:
         visible[:12000],
         re.I,
     ):
-        parsed = parse_source_time(match.group("stamp"))
+        stamp = match.group("stamp")
+        parsed = parse_source_time(stamp)
+        if parsed is None:
+            # A labelled Finnish header may carry the date without a time ("Julkaistu:
+            # 22.10.2026"). Parsed here rather than in the shared formats, so an unlabelled
+            # date in a consideration history stays undated.
+            try:
+                parsed = datetime.strptime(stamp, "%d.%m.%Y").replace(tzinfo=UTC)
+            except ValueError:
+                parsed = None
         if parsed is not None:
             return parsed.date().isoformat()
     # Finlex/Eduskunta document headers can put the date directly after the

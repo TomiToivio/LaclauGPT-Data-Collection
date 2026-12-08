@@ -21,7 +21,13 @@ class _Settings:
         # #568: a distributed mirror is told which collection it belongs to, and the TikTok
         # pilot is the only thing that sets it. Both are real Settings fields.
         self.ai26_tiktok_pilot = False
+        self.ai26_parliamentary_media = False
         self.ai26_collection_id = ""
+
+    @property
+    def ai26_media_enabled(self) -> bool:
+        """What the browser reads: any AI26 media plane switched on (#568, #651)."""
+        return self.ai26_tiktok_pilot or self.ai26_parliamentary_media
 
 
 def test_local_profile_builds_no_mirror() -> None:
