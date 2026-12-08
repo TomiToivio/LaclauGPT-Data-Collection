@@ -56,7 +56,7 @@ media downloads opt-in only after a separately documented policy decision.
 
 **One generic Collection pipeline supports independent discovery across versioned research studies. AI26 is the only active deployment.**
 
-- AI26 remains the active/default study. Generic multi-study discovery development is authorized under #571; FI27 is planned and disabled. A source may be discovered independently by several studies. Discovery is not membership; Analysis Step 0 assesses each study separately. No live expansion or namespace migration.
+- AI26 remains the sole active/default study. Owner decision #614 (2026-12-08) folds former FI27 Finnish political communication into AI26 as a sampling stream, not a second active study. Preserve historical FI27 provenance and compatibility; do not bulk relabel or migrate existing data. Discovery is not analytical relevance or ideology. New source collection uses AI26 after verified source-by-source cutover; retain the text-only restriction.
 - EP24 remains a restricted historical case; Hungary26 and Brazil26 historical compatibility stays separate. Do not activate those studies or add study-specific pipeline forks.
 - Historical compatibility code may remain temporarily when removing it would create unnecessary risk, but agents must treat it as dormant legacy. Do not extend, polish, modernize or use it as an architectural target.
 - **Issue #575: active Collection Python code and repository structure must be clear, simple and human-readable for researchers.** This is a source-code readability requirement, not a change to canonical machine-readable outputs or deployment policy.
