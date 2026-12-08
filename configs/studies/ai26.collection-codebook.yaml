@@ -2,7 +2,7 @@
 # Sampling taxonomy only. This guides source/query selection and provenance;
 # it does not perform discourse analysis or assign ideology to records/actors.
 
-version: ai26-collection-v6
+version: ai26-collection-v7
 study: ai26
 purpose: balanced_collection_discovery
 source_of_truth: https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md
@@ -49,7 +49,7 @@ principles:
 arena_contract:
   version: ai26-arenas-v1
   source: https://github.com/TomiToivio/LaclauGPT/blob/main/docs/AI26_ARENA_CONTRACT.md
-  topic: AI
+  topic: "Finland: all politics; outside Finland: AI only"
   assignment: contextual_sampling_provenance
   overlap: permitted_with_evidence
   unknown: retain_unattributed
@@ -74,7 +74,17 @@ arenas:
   grassroots:
     definition: >-
       Ordinary citizens outside public roles, especially AI-focused protest participants and public debate; official group mobilization may be sampled independently of participants.
-    focus: mobilisation around labour, creative work, surveillance, data extraction, environment, data centres and AI risk
+    focus: Finnish protest politics across topics; prioritize environmental and anticapitalist movements; global AI mobilization only
+    platforms: [web, rss, x, bluesky, mastodon, instagram, tiktok, telegram, threads, youtube]
+    sampling_scope:
+      finland: all_public_political_protest_topics
+      outside_finland: ai_related_public_mobilization_only
+      priority_topics: [environment, climate, anticapitalism]
+      source_unit: official_public_organizational_statements
+      youtube: published_transcripts_only
+      threads: pending_supported_public_access
+      telegram: public_organization_channel_only
+      privacy: no_membership_lists_or_individual_participant_tracking
     geography: global
     finnish_priority: high
     note: includes pro-AI, anti-AI, critical, ambivalent and alternative mobilisations
@@ -353,3 +363,4 @@ discourse_resources:
   provenance:
     - "Search terms derived from the existing discovery vocabulary and the owner's 2026-12-08 list."
     - "Signifier candidates are proposals with a stated reason, not findings; none is validated."
+
