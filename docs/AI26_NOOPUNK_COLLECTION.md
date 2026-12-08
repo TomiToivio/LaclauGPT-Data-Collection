@@ -29,7 +29,7 @@ media and analysis workers without copying a local tree.
 | --- | --- |
 | browser capture | **always on** — the primary duty |
 | non-browser collectors | supported, but Laskin is the primary always-on non-browser node |
-| analysis | off by default, user activated; **Qwen Cloud required** for text and authorized multimodal inputs; no provider fallback |
+| analysis | off by default, user activated — **provider: Qwen Cloud (required, Tomi 2026-12-08)**; no parallel corpus, so it reads the shared canonical sink. `analysis/run.py` with the Qwen Cloud environment is the entry point; the wrapper's `--model local|cloud` modes are legacy Ollama plumbing tests |
 | visualization | off by default, user activated |
 
 Collection must remain active **even when analysis and visualization are stopped**.
