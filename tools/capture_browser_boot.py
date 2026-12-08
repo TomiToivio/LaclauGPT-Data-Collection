@@ -22,7 +22,6 @@ from __future__ import annotations
 import argparse
 import json
 import socket
-import sys
 import time
 from urllib.parse import urlparse
 
