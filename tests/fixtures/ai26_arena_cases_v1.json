@@ -1,0 +1,71 @@
+{
+  "version": "ai26-arenas-v1",
+  "synthetic": true,
+  "cases": [
+    {
+      "id": "researcher_manifesto",
+      "context": "Researcher publishes AI ideological manifesto as public intellectual",
+      "arenas": [
+        "elites"
+      ],
+      "role": "public",
+      "relevance": "relevant",
+      "substantive_analysis": true,
+      "public_identity": "public_role_only"
+    },
+    {
+      "id": "researcher_hearing",
+      "context": "Same researcher testifies in parliament as expert",
+      "arenas": [
+        "parliamentary"
+      ],
+      "role": "public",
+      "relevance": "relevant",
+      "substantive_analysis": true,
+      "public_identity": "public_role_only"
+    },
+    {
+      "id": "protest_leadership",
+      "context": "Public group statement articulates ideological leadership and organizes AI protest",
+      "arenas": [
+        "elites",
+        "grassroots"
+      ],
+      "role": "public",
+      "relevance": "relevant",
+      "substantive_analysis": true,
+      "public_identity": "public_role_only"
+    },
+    {
+      "id": "ordinary_protester",
+      "context": "Ordinary participant posts about AI protest",
+      "arenas": [
+        "grassroots"
+      ],
+      "role": "ordinary",
+      "relevance": "relevant",
+      "substantive_analysis": true,
+      "public_identity": "suppress_identifiers_and_identifying_quotes"
+    },
+    {
+      "id": "off_topic",
+      "context": "Ordinary citizen posts unrelated content with AI hashtag",
+      "arenas": [
+        "grassroots"
+      ],
+      "role": "ordinary",
+      "relevance": "irrelevant",
+      "substantive_analysis": false,
+      "public_identity": "suppress_identifiers_and_identifying_quotes"
+    },
+    {
+      "id": "ambiguous",
+      "context": "Unclear role and AI relevance",
+      "arenas": [],
+      "role": "unknown",
+      "relevance": "unknown",
+      "substantive_analysis": false,
+      "public_identity": "suppress_identifiers_and_identifying_quotes"
+    }
+  ]
+}
