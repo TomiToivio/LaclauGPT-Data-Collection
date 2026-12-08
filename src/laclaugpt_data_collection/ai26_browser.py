@@ -73,7 +73,8 @@ def _browser_settings() -> Settings:
     inline browser media capture.
     """
     settings = _ai26_settings()
-    if not settings.ai26_tiktok_pilot:
+    settings.validate_parliamentary_media()
+    if not settings.ai26_media_enabled:
         return _text_browser_settings()
     local_media = settings.object_backend == "filesystem" and settings.ai26_tiktok_pilot_local_media
     required: list[tuple[str, str]] = [("LACLAUGPT_MONGODB_URI", settings.mongodb_uri)]
@@ -96,7 +97,9 @@ def _browser_settings() -> Settings:
             "test may instead set LACLAUGPT_AI26_TIKTOK_PILOT_LOCAL_MEDIA=true with "
             "LACLAUGPT_OBJECT_BACKEND=filesystem"
         )
-    settings.capture_media_inline = True
+    settings.capture_media_inline = settings.ai26_tiktok_pilot
+    if settings.ai26_parliamentary_media:
+        settings.capture_media_immediate = False
     return settings
 
 
@@ -329,6 +332,9 @@ def run_backend(
             "(set LACLAUGPT_BROWSER_ALLOW_BRIDGE=1 only to bridge a WSL2 guest to a Windows browser)"
         )
     study = _ensure_ai26_study(study_config)
+    if settings.ai26_parliamentary_media:
+        from .distributed_media_runner import parliamentary_roster
+        parliamentary_roster(study_config)
     media_backend = None
     if settings.ai26_tiktok_pilot:
         # #568: the video response is uploaded before the request returns.  This
@@ -385,7 +391,7 @@ def run_backend(
         capture_media_max_bytes=getattr(settings, "capture_media_max_bytes", 64 * 1024 * 1024),
         allow_bridge=getattr(settings, "browser_allow_bridge", False),
         media_backend=media_backend,
-        collection_id=settings.ai26_collection_id if settings.ai26_tiktok_pilot else "",
+        collection_id=settings.ai26_collection_id if settings.ai26_media_enabled else "",
     )
     server.tiktok_pilot = bool(settings.ai26_tiktok_pilot)
     # The hook is installed only for the distributed pilot.  It records the
@@ -447,7 +453,7 @@ def _mirror_if_distributed(
         study_config=study_config,
         data_root=data_root,
         interval_seconds=interval_seconds,
-        collection_id=settings.ai26_collection_id if settings.ai26_tiktok_pilot else "",
+        collection_id=settings.ai26_collection_id if settings.ai26_media_enabled else "",
     )
 
 
@@ -484,13 +490,14 @@ def run_media(
 ) -> int:
     _ensure_ai26_study(study_config)
     settings = _ai26_settings()
+    settings.validate_parliamentary_media()
     result = run_distributed_media(
         settings,
         study_config=study_config,
         data_root=data_root,
         workers=workers,
         limit=limit,
-        collection_id=settings.ai26_collection_id if settings.ai26_tiktok_pilot else None,
+        collection_id=settings.ai26_collection_id if settings.ai26_media_enabled else None,
         use_lock=True,
     )
     result["study"] = PROJECT_ID
