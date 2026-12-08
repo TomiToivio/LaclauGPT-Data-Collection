@@ -220,8 +220,8 @@ def test_ordinary_html_discovery_rejects_binary() -> None:
 
 def test_finnish_legislative_header_date_is_preserved_in_source() -> None:
     """A dated government proposal must not be discarded as an undated web page."""
-    from laclaugpt_data_collection.web_fetch import fetch_web_child
     from laclaugpt_data_collection.handoff import build_handoff
+    from laclaugpt_data_collection.web_fetch import fetch_web_child
 
     html = (
         "<html><title>HE 270/2026 vp</title><body>"
