@@ -25,6 +25,7 @@ Usage:
     merge_study_records.sh --database laclaugpt --from fi27 --to ai26           # dry run
     merge_study_records.sh --database laclaugpt --from fi27 --to ai26 --apply   # write
 """
+
 from __future__ import annotations
 
 import argparse
@@ -83,7 +84,10 @@ def merged_payload(
             "model": None,
             "model_version": None,
             "visited_url": payload.get("source_url"),
-            "metadata": {"source_study": source_study, "source_collection": f"{source_study}__records"},
+            "metadata": {
+                "source_study": source_study,
+                "source_collection": f"{source_study}__records",
+            },
         }
     )
     payload["provenance"] = provenance
@@ -171,10 +175,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if not args.uri or not args.database:
-        raise SystemExit("set LACLAUGPT_MONGODB_URI and LACLAUGPT_MONGODB_DATABASE, or pass --uri/--database")
+        raise SystemExit(
+            "set LACLAUGPT_MONGODB_URI and LACLAUGPT_MONGODB_DATABASE, or pass --uri/--database"
+        )
     from pymongo import MongoClient
 
-    run_id = args.run_id or f"merge-{args.source}-into-{args.target}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
+    run_id = (
+        args.run_id or f"merge-{args.source}-into-{args.target}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
+    )
     client = MongoClient(args.uri, serverSelectionTimeoutMS=15000)
     db = client[args.database]
     source_collection = db[f"{args.source}__records"]
@@ -183,9 +191,7 @@ def main(argv: list[str] | None = None) -> int:
     cursor = source_collection.find({})
     if args.limit:
         cursor = cursor.limit(args.limit)
-    result = plan(
-        cursor, target_collection=target_collection, target=args.target, run_id=run_id
-    )
+    result = plan(cursor, target_collection=target_collection, target=args.target, run_id=run_id)
 
     report: dict[str, Any] = {
         "tool": TOOL,
