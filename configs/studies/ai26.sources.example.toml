@@ -1776,10 +1776,8 @@ homepage = "https://valtioneuvosto.fi/"
 arena = "parliamentary"
 language = "fi"
 source_family = "Finnish government"
-sampling_rationale = "Official government releases; documented endpoint, awaiting runtime XML validation."
+sampling_rationale = "Official government and ministry releases: the government's own voice, not media framing. Verified live 2026-12-08: HTTP 200, 100 items, newest 2026-12-08T15:33Z, dated pubDates. Enabled on that evidence; the earlier note 'awaiting runtime XML validation' was written before the check."
 priority = "P1"
-active = false
-enabled = false
 
 [[feed]]
 name = "yle_politics_topic"
@@ -1792,3 +1790,4 @@ sampling_rationale = "Documented topic feed; activate only after verifying XML a
 priority = "P2"
 active = false
 enabled = false
+inactive_reason = "Superseded by yle_uutiset_rss (the broadcaster's main headline feed), which is live and already registered; keeping this topic feed disabled avoids double-counting the same Yle items until an overlap check shows it adds coverage."
