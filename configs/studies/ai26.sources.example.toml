@@ -1790,3 +1790,26 @@ source_family = "mainstream news / politics"
 sampling_rationale = "Documented topic feed; activate only after verifying XML and overlap with main news."
 priority = "P2"
 active = false
+
+# Publisher-documented endpoints; no automatic enable until live XML validation.
+[[feed]]
+name = "elokapina_press_rss"
+feed_url = "https://elokapina.fi/feed.xml"
+homepage = "https://elokapina.fi/press/"
+arena = "grassroots"
+language = "fi"
+source_family = "public mobilisation organisation statements"
+sampling_rationale = "Official press RSS link; organizational discourse only, no participant tracking; XML reachability pending."
+priority = "P2"
+active = false
+
+[[feed]]
+name = "suomen_uutiset_party_press"
+feed_url = "https://www.suomenuutiset.fi/?feed=rss2"
+homepage = "https://www.suomenuutiset.fi/rss-2/"
+arena = "parliamentary"
+language = "fi"
+source_family = "party-affiliated political press"
+sampling_rationale = "Publisher documents legacy RSS endpoint; redirect currently appears as HTML in indexed retrieval, so verify XML before activation."
+priority = "P2"
+active = false
