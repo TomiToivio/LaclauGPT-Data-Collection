@@ -2,6 +2,10 @@
 
 # AI26 arena and source coverage: what is fixed, what is a decision
 
+> **What the arena labels mean:** see [AI26_ARENA_DEFINITIONS.md](AI26_ARENA_DEFINITIONS.md) —
+> the owner's 2026-12-08 definitions of `elites`, `parliamentary` and `grassroots`. This
+> document is about coverage and gap mechanics, not about the definitions themselves.
+
 Four issues opened on 2026-10-23/24 describe the same shape of problem at different layers: a
 **collection-side gap that the analysis layer then reports as a corpus property**. This document
 records the root-cause trace for each, what this change fixes, and what is left for the study owner

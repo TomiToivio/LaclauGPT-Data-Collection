@@ -17,14 +17,64 @@ principles:
   - balance means discursive coverage, not equal quotas for artificially symmetric camps
   - browser targets are bounded sampling strata, not endorsement, opposition or ideological ground truth
 
+# Arena = sampling provenance, not ideology and not a property of a text. Assigned to the
+# source/actor at collection time; a person or organisation may legitimately appear in more
+# than one arena. Full owner definitions: docs/AI26_ARENA_DEFINITIONS.md (2026-12-08).
 arenas:
   elites:
+    definition: >-
+      Global ideological leaders related to AI ideologies — researchers, intellectuals, CEOs and
+      comparable figures who set or contest the terms of the debate — together with their
+      organisations and corporations.
+    includes:
+      - individual ideological leaders and public intellectuals
+      - their labs, companies, institutes and foundations
+    examples:
+      actors: [Timnit Gebru, Elon Musk, Marc Andreessen, Eliezer Yudkowsky]
+      organisations: [OpenAI, MIRI, DAIR Institute]
+    topic_scope: AI only for now; other paradigm shifts only when they actually occur
+    inclusion_test: Does this actor, or the organisation through which it speaks, produce or contest AI ideology at global scale?
     focus: AI labs, researchers, entrepreneurs, intellectuals and adjacent ideological movements
-  grassroots:
-    focus: mobilisation around labour, creative work, surveillance, data extraction, environment, data centres and AI risk
-  parliamentary:
-    focus: parliamentary, electoral, governmental and regulatory discourse about AI
 
+  parliamentary:
+    definition: >-
+      People in public roles of parliamentary democracy — politicians, but also government
+      officials, researchers and media representatives — and the organisations themselves.
+    includes:
+      - elected politicians and candidates
+      - government officials and ministries
+      - universities and publicly funded research
+      - media outlets and editorial journalism
+      - parliament, government and their official channels
+    inclusion_test: Is the speaker acting from a public role or institution of parliamentary democracy, rather than as a private individual or a movement?
+    focus: parliamentary, electoral, governmental, regulatory, university and media discourse about AI
+
+  grassroots:
+    definition: >-
+      Ordinary citizens who are not in a public role. Collection focuses on global AI protest
+      groups and mobilisation around AI.
+    includes:
+      - participants in AI protest groups and campaigns
+      - ordinary posters found through hashtags and searches
+      - mobilisation around safety, labour, creative work, data centres, surveillance and democratic control
+    discovery: hashtags and searches, official accounts and feeds of AI protest groups, news and social-media trend monitoring
+    handling:
+      anonymise: required_not_yet_implemented   # no hashing/redaction exists in the collectors
+      relevance_filter_before_processing: required_not_yet_implemented  # today a human/agent step
+      note: >-
+        Author names, handles and profile URLs of non-public persons are hashed or omitted;
+        re-identifying material stays in the private store. Hashtag/search material is filtered
+        for AI relevance before enrichment or analysis.
+    provisional_rule: >-
+      An AI protest group's official account speaks as an organised public actor and is treated
+      as elite; individual members and ordinary posters are grassroots and anonymised. Pending
+      owner confirmation.
+    focus: mobilisation around labour, creative work, surveillance, data extraction, environment, data centres and AI risk
+
+# Legacy arena value: FI27-era rows used `media` for mainstream news feeds. New collection
+# labels those sources `parliamentary` (media outlets are institutions of parliamentary
+# democracy); the 621 merged FI27 records keep `media` as historical provenance and are not
+# relabelled. Treat `media` as a legacy synonym, not a fourth arena.
 formation_sampling_cues:
   accelerationism:
     discovery_terms: [abundance, growth, innovation, acceleration, progress, AI race, techno-optimism]
