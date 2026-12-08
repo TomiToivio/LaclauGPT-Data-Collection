@@ -35,6 +35,20 @@ CSV/JSONL remains the manual handoff fallback.
 
 All operational source lists, cookies, browser state, credentials, private configs, logs, data, downloads and run state belong below ignored `data/` or external secret/configuration management. Never print or return credentials from an agent tool.
 
+## AI26 arena sampling (ai26-arenas-v1)
+
+Follow the [umbrella arena contract](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/AI26_ARENA_CONTRACT.md) and the Collection codebook `configs/studies/ai26.collection-codebook.yaml`. AI is the only topic; all three arenas are global, with Finnish/Swedish prioritization (especially parliamentary and grassroots) and active diversification of Finnish elites.
+
+- **elites:** AI ideological leaders and influential voices, including researchers, intellectuals, CEOs and their organizations in that role.
+- **parliamentary:** public roles in parliamentary democracy and its wider public sphere, including politicians, officials, researchers, media representatives and institutions in that capacity.
+- **grassroots:** ordinary citizens outside public roles, particularly AI protest and public discussion. Discover official protest-group feeds independently of ordinary participants through public hashtags, searches, news, trends and ethnography.
+
+Verify original public statements and official feeds; record date, attribution, selection rationale, access limits and contextual contribution evidence privately. A researcher may occupy different arenas in different contributions. Official group leadership may be elite, mobilization grassroots, or both when evidenced; membership or publisher identity never determines arena or ideology. Preserve existing scalar arena routing, record overlap and evidence in private provenance/fieldnotes rather than overwriting identity, and retain unknowns as unattributed. Record geography and language independently. Do not guess handles or monitor private spaces.
+
+Treat grassroots and unknown-role material as privacy-sensitive: retain canonical source identity only in restricted records and flag it for downstream relevance and privacy review using the existing arena marker (including empty/unattributed). A public role is not established by an account or arena label alone. Analysis owns the relevance gate: irrelevant material is excluded with reason; uncertain material stays pending; relevant material proceeds only with safeguards. Never infer relevance or ideology from tags, source groups or search terms. An official account does not authorize identification of ordinary people it quotes.
+
+In any public report or export, suppress ordinary/unknown-role names, handles, source URLs, native IDs, identifying quotes and identifying contextual combinations; summarize or suppress where necessary. Keep operational watchlists, attribution evidence and row-level reports private. No media downloads, Allas uploads, historical migrations, EP24 disclosure or additional jobs.
+
 ## Hermes operations
 
 Use `laclaugpt_data_collection.integrations.hermes` to inspect redacted configuration, validate environment, plan dry runs, inspect browser readiness and distributed queue capability, and stamp agent-triggered canonical records with caller provenance such as `hermes-agent`.
@@ -223,7 +237,7 @@ ethnography, in that order.
 
 ### Mode: ethnography (social science)
 
-Survey social media trends (including TikTok, Instagram Reels, X), mainstream news and new scientific publications. Use independent discovery, existing retrieval, dated primary sources, publisher/DOI metadata and counterexamples; follow the current study questions and compare longitudinally. Apply the theory-guided method below to both study scopes, without conflating them. Submit original source URLs through canonical Collection for pipeline processing, not generated summaries as source content. Register verified feeds through approved interfaces; maintain private source lists and propose evidence-backed, versioned codebook updates for review. Respect TOMI-LOCKED content; never silently change accepted human labels or codebook definitions.
+Survey social media trends (including TikTok, Instagram Reels, X), mainstream news and new scientific publications. Use independent discovery, existing retrieval, dated primary sources, publisher/DOI metadata and counterexamples; follow the current study questions and compare longitudinally. Apply the theory-guided method below to AI26 including its former FI27 sampling stream. Submit original source URLs through canonical Collection for pipeline processing, not generated summaries as source content. Register verified feeds through approved interfaces; maintain private source lists and propose evidence-backed, versioned codebook updates for review. Respect TOMI-LOCKED content; never silently change accepted human labels or codebook definitions.
 
 Create a daily digital ethnography field report even on no-discovery days. Include report ID, Helsinki date, UTC observation interval, author type (agent/human), author reference, study IDs, schema and codebook revisions, research questions, methods/sampling, social-media trends, mainstream news, scientific publications, original links and evidence, analytical interpretations, counterevidence, uncertainty, limitations, ingestion outcomes, proposed source/codebook changes and follow-up. Field reports are interpretations, separate from source observations.
 
