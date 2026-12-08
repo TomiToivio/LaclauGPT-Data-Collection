@@ -43,6 +43,17 @@ class ParliamentaryConfigTests(unittest.TestCase):
         self.assertTrue(output["collection_policy"]["drop_unattributed_x"])
         self.assertEqual(self.base["groups"], [{"id": "global"}])
 
+    def test_profile_urls_include_handle(self):
+        config = build_config(self.base, self.inventory)
+        expected = {
+            "x": "https://x.com/example",
+            "instagram": "https://www.instagram.com/example/",
+            "tiktok": "https://www.tiktok.com/@example",
+        }
+        for platform, url in expected.items():
+            template = config["platforms"][platform]["base_urls"][0]
+            self.assertEqual(template.format(handle="example"), url)
+
     def test_conflict(self):
         self.inventory["accounts"].append(dict(self.row, actor="Other"))
         with self.assertRaises(ValueError):
