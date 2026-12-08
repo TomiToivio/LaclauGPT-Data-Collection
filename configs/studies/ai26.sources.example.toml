@@ -1776,17 +1776,17 @@ homepage = "https://valtioneuvosto.fi/"
 arena = "parliamentary"
 language = "fi"
 source_family = "Finnish government"
-sampling_rationale = "Official government releases; documented endpoint, awaiting runtime XML validation."
+sampling_rationale = "Official government releases; endpoint returns valid RSS (validated 2026-12-08, 100 items)."
 priority = "P1"
-active = false
+active = true
 
 [[feed]]
 name = "yle_politics_topic"
-feed_url = "https://yle.fi/rss/t/18-38033/fi"
+feed_url = "https://yle.fi/rss/t/18-220306/fi"
 homepage = "https://yle.fi/"
 arena = "parliamentary"
 language = "fi"
 source_family = "mainstream news / politics"
-sampling_rationale = "Documented topic feed; activate only after verifying XML and overlap with main news."
+sampling_rationale = "Yle politics topic feed; the documented 18-38033 path redirects here permanently. Validated 2026-12-08."
 priority = "P2"
-active = false
+active = true
