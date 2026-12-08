@@ -101,6 +101,7 @@ laclaugpt-distributed-media = "laclaugpt_data_collection.distributed_media_runne
 laclaugpt-brazil26 = "laclaugpt_data_collection.brazil26_browser:main"
 laclaugpt-ai26 = "laclaugpt_data_collection.ai26_browser:main"
 laclaugpt-handoff = "laclaugpt_data_collection.handoff_runner:main"
+laclaugpt-field-report = "laclaugpt_data_collection.field_report_cli:main"
 laclaugpt-server-rss = "laclaugpt_data_collection.server_runner:main"
 
 [tool.hatch.build.targets.wheel]
