@@ -297,3 +297,17 @@ def test_the_compatibility_alias_points_at_the_canonical_skill() -> None:
     assert "../laclaugpt-data-collection/SKILL.md" in alias
     assert "compatibility" in alias.casefold()
     assert len(alias.splitlines()) < 40, "the alias has grown back into a duplicate skill"
+
+
+@pytest.mark.parametrize("relative_path", [
+    "AGENTS.md", "CODEX.md", "CLAUDE.md", "HERMES.md", "README.md",
+    "docs/PHASE_BRANCHING.md", "skills/laclaugpt-data-collection/SKILL.md",
+    "docs/AI26_CYBORG_ANTHROPOLOGIST.md", "docs/agents/AI26_COLLECTION_TARGETS_AGENT.md",
+])
+def test_active_guidance_uses_current_publication_plan(relative_path: str) -> None:
+    text = (ROOT / relative_path).read_text(encoding="utf-8")
+    assert "LaclauGPT_Ideological_Contestation_Over_AI.md" in text
+    assert "https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PUBLICATION_PLAN.md" in text
+    assert "PAPER_DRAFT.md" not in text
+    assert "31 December 2026" in text
+    assert "TBD" in text
