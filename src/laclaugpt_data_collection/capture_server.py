@@ -27,6 +27,7 @@ from .attribution import match_account
 from .capture import BrowserCapture
 from .collectors.platforms import PARSERS, tiktok_extras
 from .config import Settings
+from .discovery_tour import discovery_match
 from .immediate_media import ImmediateMediaQueue
 from .media import CaptureTimeMediaHandoff, is_tiktok_media_host
 from .models import CanonicalRecord, CollectionProvenance, MediaReference, NormalizedRecord
@@ -328,6 +329,8 @@ class CaptureServer(ThreadingHTTPServer):
             urls = [tpl.format(handle=account["handle"]) for tpl in templates] or [""]
             for url in urls:
                 rows.append({**account, "url": url})
+        if not self.capture_media_inline and getattr(self, "collection_id", "") != "ai26_parliamentary_multimodal":
+            rows.extend(getattr(self.cfg, "discovery_tour", []))
         for name, row in self.publishers.items():
             rows.append({"platform": "publisher", "name": name, "url": row["homepage"]})
         return rows
@@ -649,6 +652,24 @@ class Handler(BaseHTTPRequestHandler):
                     with self.server.lock:
                         self.server.stats["x_unattributed_dropped"] += dropped
                 records = kept
+            discovery = discovery_match(
+                getattr(self.server.cfg, "discovery_tour", []), platform, platform_url
+            )
+            if discovery:
+                # The query describes sampling intent, not geography, relevance or ideology.
+                # Unknown authors require privacy review; never turn a search term into an actor.
+                for record in records:
+                    metadata = record["source"]["raw_metadata"]
+                    metadata["discovery_scope"] = discovery["region"]
+                    metadata["discovery_query"] = discovery["name"]
+                    if not metadata.get("account_declared") or metadata.get("attribution") != "author_match":
+                        metadata["account_declared"] = False
+                        metadata["account"] = "unattributed"
+                        metadata["arena"] = "grassroots"
+                        metadata["unattributed"] = True
+                        metadata["privacy_review_required"] = True
+                        metadata.pop("source_name", None)
+                        metadata.pop("group_id", None)
             if getattr(self.server, "collection_id", "") == "ai26_parliamentary_multimodal":
                 # Refuse out-of-roster authors even when the profile tab was declared.
                 from .distributed_media_runner import parliamentary_record

@@ -288,8 +288,8 @@ rss_content_adequacy:
 # Account-level evidence and operational handles belong in the private inventory.
 parliamentary_source_coverage:
   scope: Finland
-  party_families: [kokoomus, sdp, perussuomalaiset, keskusta, vihreat, vasemmisto, rkp, kd, liike_nyt]
-  actor_roles: [party, parliamentary_group, mp, election_candidate, politician, government, legislature, news]
+  party_families: [kokoomus, sdp, perussuomalaiset, keskusta, vihreat, vasemmisto, rkp, kd, liike_nyt, aland]
+  actor_roles: [party, parliamentary_group, mp, election_candidate, politician, government, legislature, news, journalist, researcher, government_official]
   platforms: [x, instagram, tiktok, rss, web, eduskunta_api]
   source_verification:
     - Prefer official party and parliamentary directories and explicitly supplied public accounts.
@@ -302,3 +302,39 @@ parliamentary_source_coverage:
     status: pending_bounded_runtime_validation
     storage: private
     note: Global collection remains text-only; no automatic publication of media.
+
+# Owner's expanded sampling decision, 2026-12-08 (issue #651).
+political_topic_scope:
+  FI: all_public_political_issues
+  outside_FI: AI_only
+  scopes_apply_to: [parliamentary, grassroots, elites]
+  unknown_geography_or_topic: pending_review
+  parliamentary_public_roles: [elected_representative, candidate, journalist, researcher, government_official, public_institution, media, party]
+  grassroots: ordinary_and_unknown_role_public_political_discourse
+  elites: AI_ideological_and_institutional_leadership_in_context
+  organisation_mobilisation: grassroots_sampling_not_member_profiling
+  public_identity: evidence_of_public_role_required
+  unknown_identity: private_unattributed_pending_review
+  no_public_identifying_quotes_faces_voices_or_handles: true
+  discovery:
+    modes: [public_hashtag, public_topic_search, public_organisation_feed, official_directory]
+    platforms: [x, instagram, tiktok, rss, web, eduskunta_api]
+    geography_is_verified_separately: true
+    discovery_implies_relevance: false
+    discovery_implies_ideology: false
+    query_examples:
+      fi: [eduskuntavaalit2027, politiikka, hallitus, oppositio, mielenosoitus, työtaistelu, sote, verotus, ilmasto, maahanmuutto, turvallisuus, sananvapaus, datakeskukset, tekoäly]
+      sv: [riksdagsval2027, politik, demonstration, arbetsliv, klimat, invandring, yttrandefrihet, artificiell intelligens]
+      global_ai: [AI safety, AI governance, AI regulation, AI labour, AI acceleration]
+    status: opt_in_text_discovery_pending_live_validation
+    media: private_pending_separate_privacy_and_runtime_validation
+  source_context:
+    - official party programmes and constituency candidate directories
+    - Eduskunta and ministry records, news and public institutional statements
+    - official activist-group statements and reported public events across political orientations
+    - AI research institutes and public AI leadership statements
+    - Wikipedia and independent directories as secondary discovery only; reconcile against first-party evidence
+  candidate_signifiers:
+    status: provisional_retrieval_cues_not_classified_floating_signifiers
+    terms: [oikeudenmukaisuus, vapaus, turvallisuus, vastuu, kansa, kotimaa, hyvinvointi, kasvu, työ, tasa-arvo, demokratia, sananvapaus, suvereniteetti, kestävyys]
+    analysis_validation: compare competing contextual articulations and demands before assigning any theoretical role

@@ -1790,3 +1790,27 @@ source_family = "mainstream news / politics"
 sampling_rationale = "Yle politics topic feed; the documented 18-38033 path redirects here permanently. Validated 2026-12-08."
 priority = "P2"
 active = true
+
+# Publisher-documented endpoints; no automatic enable until live XML validation.
+[[feed]]
+name = "elokapina_press_rss"
+feed_url = "https://elokapina.fi/feed.xml"
+homepage = "https://elokapina.fi/press/"
+arena = "grassroots"
+language = "fi"
+source_family = "public mobilisation organisation statements"
+sampling_rationale = "Official press Atom feed; organizational discourse only, no participant tracking. Validated 2026-12-08: 10 entries."
+priority = "P2"
+active = true
+
+[[feed]]
+name = "suomen_uutiset_party_press"
+feed_url = "https://www.suomenuutiset.fi/?feed=rss2"
+homepage = "https://www.suomenuutiset.fi/rss-2/"
+arena = "parliamentary"
+language = "fi"
+source_family = "party-affiliated political press"
+sampling_rationale = "Publisher documents a legacy RSS endpoint, but the endpoint returns an HTML page (checked 2026-12-08), so the source is not a feed."
+priority = "P2"
+active = false
+inactive_reason = "The documented ?feed=rss2 endpoint answers with HTML, not RSS or Atom (verified 2026-12-08)."
