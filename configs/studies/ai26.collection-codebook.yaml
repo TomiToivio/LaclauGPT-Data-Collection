@@ -59,8 +59,8 @@ arenas:
       - mobilisation around safety, labour, creative work, data centres, surveillance and democratic control
     discovery: hashtags and searches, official accounts and feeds of AI protest groups, news and social-media trend monitoring
     handling:
-      anonymise: true
-      relevance_filter_before_processing: true
+      anonymise: required_not_yet_implemented   # no hashing/redaction exists in the collectors
+      relevance_filter_before_processing: required_not_yet_implemented  # today a human/agent step
       note: >-
         Author names, handles and profile URLs of non-public persons are hashed or omitted;
         re-identifying material stays in the private store. Hashtag/search material is filtered
