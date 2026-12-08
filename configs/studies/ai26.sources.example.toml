@@ -1740,3 +1740,80 @@ arena = "parliamentary"
 source_family = "Finnish legislature / plenary speech"
 sampling_rationale = "Keyword-selected legislative debate; not a census or ideological classification."
 priority = "P1"
+
+# Former FI27 Finnish political communication sampling stream (#614).
+# These feed declarations are collection context, not AI relevance or ideology.
+# Previously verified on 2026-12-06; live availability must be rechecked at cutover.
+
+[[feed]]
+name = "finnish_politics_party_kokoomus"
+feed_url = "https://kokoomus.fi/feed"
+homepage = "https://kokoomus.fi"
+arena = "parliamentary"
+source_family = "party first-party releases"
+sampling_rationale = "Governing party releases. First-party party speech, not journalistic coverage. Verified 2026-12-06: HTTP 200, 10 items."
+language = "fi"
+priority = "P1"
+
+[[feed]]
+name = "finnish_politics_party_sdp"
+feed_url = "https://sdp.fi/feed"
+homepage = "https://sdp.fi"
+arena = "parliamentary"
+source_family = "party first-party releases"
+sampling_rationale = "Main opposition party releases. Verified 2026-12-06: HTTP 200, 10 items."
+language = "fi"
+priority = "P1"
+
+[[feed]]
+name = "finnish_politics_party_vihreat"
+feed_url = "https://www.vihreat.fi/feed"
+homepage = "https://www.vihreat.fi"
+arena = "parliamentary"
+source_family = "party first-party releases"
+sampling_rationale = "Green League releases. Verified 2026-12-06: HTTP 200, 10 items."
+language = "fi"
+priority = "P2"
+
+[[feed]]
+name = "finnish_politics_party_vasemmisto"
+feed_url = "https://vasemmisto.fi/feed"
+homepage = "https://vasemmisto.fi"
+arena = "parliamentary"
+source_family = "party first-party releases"
+sampling_rationale = "Left Alliance releases. Verified 2026-12-06: HTTP 200, 10 items."
+language = "fi"
+priority = "P2"
+
+[[feed]]
+name = "finnish_politics_party_perussuomalaiset"
+feed_url = "https://www.perussuomalaiset.fi/feed"
+homepage = "https://www.perussuomalaiset.fi"
+arena = "parliamentary"
+source_family = "party first-party releases"
+sampling_rationale = "Finns Party releases would be the third-largest parliamentary group's first-party register. Verified 2026-12-06: HTTP 200 but an EMPTY channel (0 items, 839 bytes) — the feed exists without content. Kept disabled so the gap is documented; re-enable when the party publishes into it or a replacement URL is verified."
+language = "fi"
+priority = "P1"
+enabled = false
+
+[[feed]]
+name = "finnish_politics_party_keskusta"
+feed_url = "https://keskusta.fi/feed"
+homepage = "https://keskusta.fi"
+arena = "parliamentary"
+source_family = "party first-party releases"
+sampling_rationale = "Centre Party releases. Verified 2026-12-06: HTTP 200, empty channel (0 items, 1076 bytes). Disabled until content or a replacement URL is verified."
+language = "fi"
+priority = "P2"
+enabled = false
+
+[[feed]]
+name = "finnish_politics_party_kd"
+feed_url = "https://www.kd.fi/feed"
+homepage = "https://www.kd.fi"
+arena = "parliamentary"
+source_family = "party first-party releases"
+sampling_rationale = "Christian Democrats releases. Verified 2026-12-06: HTTP 200, empty channel (0 items, 987 bytes). Disabled until content or a replacement URL is verified."
+language = "fi"
+priority = "P2"
+enabled = false
