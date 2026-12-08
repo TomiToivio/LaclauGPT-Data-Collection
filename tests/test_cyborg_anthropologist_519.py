@@ -1,3 +1,5 @@
+import io
+import json
 import sys
 from types import SimpleNamespace
 
@@ -186,6 +188,39 @@ def test_submit_cannot_report_success_without_readback():
     result = submit_urls(_submit_request(), sink)[0]
     assert result["status"] == "unavailable"
     assert result["reason"] == "readback_not_verified"
+
+
+def test_submit_cli_readback_at_reported_location(monkeypatch, capsys):
+    from laclaugpt_data_collection.integrations import cyborg_anthropologist as agent
+
+    sink = Sink()
+    settings = Settings(
+        project_id="ai26", ai26_hermes_enabled=True, mongodb_uri="mongodb://localhost:27017"
+    )
+
+    def fetch(url, parent, **kwargs):
+        return WebFetchOutcome(
+            url,
+            CanonicalRecord(
+                source_url=url,
+                content={"text": "AI."},
+                source={"platform": "web", "created_at": "2026-10-01T00:00:00Z"},
+            ),
+        )
+
+    monkeypatch.setattr(agent, "Settings", lambda: settings)
+    monkeypatch.setattr(agent, "DistributedCaptureSink", lambda _: sink)
+    monkeypatch.setattr(
+        agent, "submit_urls", lambda request, store: submit_urls(request, store, fetch=fetch)
+    )
+    monkeypatch.setattr(sys, "stdin", io.StringIO(_submit_request().model_dump_json()))
+    assert agent.main() == 0
+    result = json.loads(capsys.readouterr().out)["result"][0]
+    assert result["status"] == "inserted"
+    assert (result["database"], result["collection"]) == ("laclaugpt", "ai26__records")
+    assert result["document_id"] == sink.records.document_id(
+        result["source_url"], collection_id=result["project_id"]
+    )
 
 
 def test_undated_candidate_not_submitted():
