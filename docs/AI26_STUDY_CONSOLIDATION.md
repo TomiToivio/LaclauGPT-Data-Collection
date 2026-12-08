@@ -150,8 +150,7 @@ and the rules below, which the codebook now states rather than leaves to memory:
 - **EP24 isolation.** Untouched, and not a project name this pipeline can carry.
 - **TOMI-LOCKED definitions** and human-owned codings are not edited by this change.
 - **MongoDB/Redis contracts.** The same canonical record and handoff shapes.
-- **Scheduled jobs.** No new job is added by this change; the single `noopunk-daily-collection` run
-  and `fi27-collection-health` stay as they are.
+- **Scheduled jobs.** No new job is added by this change; the single `noopunk-daily-collection` run remains; the former FI27 health cron was reported retired in #666.
 
 ## 7. Open items this document does not close
 
@@ -164,11 +163,40 @@ and the rules below, which the codebook now states rather than leaves to memory:
 - The **ETLA concentration** is documented, not fixed: fixing it requires new Finnish sources,
   which is collection work with human review of the selection rationale.
 
-## 8. References
+## 8. Daily measurement and remaining acceptance
+
+The existing `tools/collection_health.py --json` reports AI26 as the active corpus
+and checks retired FI27 services for unexpected activation. Its additional read-only
+MongoDB aggregates show global and Finnish counts and capture yield in the past
+24 hours, across the three scalar arena routes plus unattributed. Global includes
+Finland; no country is inferred from language. The output also includes source-type
+and language breakdowns, stored duplicate URL counts and the checked-out
+codebook/arena-contract versions. This is coverage, not a measure of relevance or
+ideological strength. It does not measure overlap, distinct source-family reach,
+duplicate collection attempts, access failures or the deployed revision; these
+must be drawn from verified private source/run ledgers or marked unverified.
+
+Use the same daily field report to record these measures, source-selection rationale,
+missing cells, access limitations, and private provenance. For each prioritized
+stratum, review actual yield and then register one verified source at a time through
+the existing authorized collector. Finnish parliamentary coverage should compare
+party and institution coverage against an independently documented roster; Finnish
+grassroots work should discover public mobilization and official group statements
+without identifying ordinary participants; Finnish elite work should diversify
+institutional origin and communicative context. Report denominators where known
+and distinguish discovery candidates from verified collection and analysis-ready records.
+
+**Acceptance still pending:** live source-by-source cutover verification (including
+the previously reported duplicate feed declarations), source expansion and measured
+post-cutover yields; sibling Analysis/Visualization codebook and privacy acceptance;
+and private runtime revision checks. Do not claim that a checked-in example,
+successful unit test or historical report establishes these live conditions.
+
+## 9. References
 
 - `LaclauGPT_Ideological_Contestation_Over_AI.md` §4.1–4.4 (arenas, validation, limitations,
   ethics) — read before this change.
 - `docs/AI26_ARENA_AND_SOURCE_COVERAGE.md`, `docs/AI26_CORPUS_DENOMINATORS.md` — existing measured
   coverage records.
-- `configs/studies/ai26.collection-codebook.yaml` v4 — the machine-readable version of §3.
+- `configs/studies/ai26.collection-codebook.yaml` v5 — the machine-readable version of §3.
 - Issue #614 (consolidation decision), PR #663 (Finnish party feeds and reversible cutover).
