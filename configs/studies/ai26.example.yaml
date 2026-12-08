@@ -61,8 +61,27 @@ window:
 relevance:
   mode: retain_unjudged
 
+arena_contract:
+  version: ai26-arenas-v1
+  source: https://github.com/TomiToivio/LaclauGPT/blob/main/docs/AI26_ARENA_CONTRACT.md
+  topic: AI
+  assignment: contextual_sampling_provenance
+  overlap: permitted_with_evidence
+  unknown: retain_unattributed
+  role_evidence: required_for_public_identity
+  discovery: [official_group_feeds, public_hashtags, public_search, news, social_trends, digital_ethnography]
+  discovery_implies_relevance: false
+  discovery_implies_ideology: false
+  grassroots_privacy: restricted_pending_relevance_and_privacy_review
+  unknown_role_privacy: restricted_pending_role_review
+  public_identity: suppress_identifiers_and_identifying_quotes_unless_public_role_verified
+  operational_watchlists: private
+  source_identity: preserve_in_restricted_records
+
 arenas:
   elites:
+    definition: >-
+      Global AI ideological leaders and influential voices, including researchers, intellectuals, CEOs and their organizations and corporations in that capacity.
     title: AI elites
     languages: [en, fi, sv]
     regions: [GLOBAL, US, EU, FI]
@@ -107,6 +126,8 @@ arenas:
       - left-wing and postcapitalist techno-optimism
 
   grassroots:
+    definition: >-
+      Ordinary citizens outside public roles, especially AI-focused protest participants and public debate; official group mobilization may be sampled independently of participants.
     title: Grassroots mobilisation around and against AI
     languages: [en, fi, sv]
     regions: [GLOBAL, FI, EU, US]
@@ -134,6 +155,8 @@ arenas:
       - public-interest and emancipatory uses of automation
 
   parliamentary:
+    definition: >-
+      Public roles in parliamentary democracy and its wider political public sphere, including politicians, officials, researchers, journalists, media, parliaments, governments, parties and universities in those capacities.
     title: Parliamentary and electoral politics
     languages: [en, fi, sv]
     regions: [FI, EU, US, GLOBAL]
