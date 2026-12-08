@@ -77,6 +77,23 @@ the audit is the deliverable and this merge is a copy.
 - `/tour` on the AI26 backend (port 8765) now returns the merged parliamentary accounts
   across X, Instagram and TikTok — verified after `systemctl --user restart ai26-capture`.
 
+
+## 3b. Eduskunta cycle retargeted (same day)
+
+The six-hourly parliamentary collector was still scheduled as `fi27-eduskunta.timer`, which
+would have kept writing FI27 records after the merge. It now exists as
+`ai26-eduskunta.timer` → `ai26-eduskunta.service`:
+
+- the study, storage and study config are AI26's (`data/config/ai26-localhost.env`);
+- the search terms still come from the merged FI27 codebook, which is only a keyword index;
+- `LACLAUGPT_FI27_COLLECTION_ID=ai26` overrides the script's `fi27` default.
+
+First test run wrote 52 plenary speeches into `ai26__records` but stamped
+`collection_id: fi27` (the script default applied before the override). Those 52 were
+corrected to `collection_id: ai26`; no other field changed and none were deleted. A second
+run inserted 0 new documents (all duplicates of the same rotation slot). `fi27-eduskunta.timer`
+is stopped and disabled; `ai26-eduskunta.timer` is active with the next fire at 06:20 EET.
+
 ## 4. What is still open
 
 - **All-party expansion plan** and the **Vasemmistoliitto pilot inventory**: the official
