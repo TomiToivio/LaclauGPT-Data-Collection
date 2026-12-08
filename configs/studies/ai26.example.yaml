@@ -5,6 +5,9 @@
 
 study: ai26
 title: Ideological contestation over AI
+# Owner decision #614 (2026-12-08): former FI27 is a sampling stream of AI26.
+# Runtime continuous collection may extend the publication reference window;
+# historical FI27 records retain their original provenance. AI26 stays text-only.
 timezone: UTC
 reference_case: true
 paper: https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md
@@ -130,7 +133,7 @@ arenas:
 
   parliamentary:
     title: Parliamentary and electoral politics
-    languages: [en, fi]
+    languages: [en, fi, sv]
     regions: [FI, EU, US, GLOBAL]
     # Issue #249: `youtube` (all five [[youtube_source]] rows are `active =
     # false`) and `mastodon` (both [[mastodon_account]] rows are configured for
@@ -139,6 +142,8 @@ arenas:
     # re-activate them to satisfy this list.
     platforms: [rss, web, x, bluesky]
     sampling_focus:
+      - Finnish political communication, parliamentary and electoral context (formerly FI27)
+      - Finnish- and Swedish-language public political actors and news
       - regulation and public oversight
       - innovation, competitiveness and the AI race
       - national security and geopolitical competition
