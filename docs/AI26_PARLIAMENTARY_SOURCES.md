@@ -76,13 +76,25 @@ request must be checked against that documentation rather than assumed.
 `media.download` was switched on for AI26 on 2026-12-08. Archived bytes are stored and checksummed;
 analysis of them stays a separate, explicitly authorised step.
 
-## What is not done yet
+## Candidate pilot: Vasemmistoliitto 2027 (enumerated 2026-12-08)
 
-- **Candidates and MPs.** The 2027 candidate gallery is the authoritative list for Vasemmistoliitto
-  and will be for the other parties. Enumerating roughly two hundred sitting MPs' personal
-  accounts is a per-person verification job: each handle must be linked to a party page or an
-  official profile, and unverifiable ones recorded as gaps. No personal account is added from a
-  search result alone.
+The official gallery at `vasemmisto.fi/vaalit-2027/ehdokasgalleria/` lists entries behind age and
+gender filters, so a plain page load shows a subset. Unioning those filters on 2026-12-08 gave
+**20 listed candidates**.
+
+- **16 publish an Instagram account** on their own candidate page; the handles are in the private
+  study configuration, linked to their gallery URL.
+- **No candidate page publishes an X account.** X is a recorded gap for this pilot, not an omission.
+- TikTok starts with `@minjakoskela`, the owner's instructed starting point.
+- The gallery grows as nominations arrive. The enumeration is re-run, never hand-edited, so a new
+  candidate appears with their published link or not at all.
+
+Re-running the enumeration on the other eight parties is the same procedure against their own
+candidate pages once those pages exist. Sitting MPs are a separate, per-person verification job:
+about two hundred people, each linked to a party page or an official profile, unverifiable ones
+recorded as gaps. No personal account is added from a search result alone.
+
+## What is not done yet
 - **Manifestos.** Party programme PDFs are a document-ingestion task with dated versions, not a
   feed; nothing is ingested yet.
 - **Instagram payload.** The raw payload still lacks media fields, so anything that reads only `raw_capture.payload` sees nothing. The record-level `content.media_references` is what makes archival work today; keeping the payload fields would make the extractor and the record agree rather than differ.
