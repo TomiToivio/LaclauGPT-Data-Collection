@@ -247,6 +247,14 @@ Target a shared MongoDB collection `laclaugpt_ai26_fi27_field_reports` and an op
 
 Deliver the approved, appropriately minimized daily report to Tomi's configured email and configured Telegram channel and archive it in the private repository. Resolve destinations from private configuration; do not guess a channel or disclose raw captures, identifiers, private notes, settings or credentials to public destinations. Preserve delivery receipts and retry idempotently; if a destination is missing or unsafe, record the failure privately. No public-repository field reports or source lists.
 
+### Daily AI26 coverage ledger (issue #666)
+
+Use the existing `tools/collection_health.py --json` in the same daily run, not a second job. Treat AI26 as the only active study. FI27 units are retired: residual active/enabled status is a cutover warning, not a reason to restart them. Historic FI27 documents remain restricted and unchanged.
+
+Include the measured global and Finland counts for each of the three scalar arena routes and a separate unattributed row; global includes Finland. Review unknown geography and language separately (Finnish language is not Finnish location). Record the measurement window, source-type/language yields, zero cells, stored duplicate URL counts, actual attempted versus successful insertions and duplicate attempts from the authorized run ledger. Unknown/inaccessible sources, access limitations and missing denominators must be explicit, not zeros. The checkout codebook revision is not proof of deployed revision; record the latter only when verified.
+
+Use `FieldReport.revisions.codebook`, `methods`, `coverage_gaps`, `limitations` and `ingestion_outcomes` for the private report; no schema change and no public source-level data. A coverage gap guides the next bounded source-discovery task, not ideological inference. Prioritize Finnish parliamentary and grassroots coverage, then diversify Finnish elites beyond dominant institutions while continuing global sources. Document any proposed registrations with verified original statement/feed, date, contribution role, rationale and access limitations in the private watchlist.
+
 ### Mode: maintenance (social data science)
 
 Check both browser-plugin heartbeat, authorized profile, last successful capture and queue progress, and Python RSS/API process state, last success and errors. Restart only unhealthy components via existing service ownership; confirm resumed ingestion and avoid disrupting researcher tabs. Distinguish an inactive source from a failed collector. Inspect freshness, duplicates, malformed records, coverage and media references; repair quality issues with auditable, non-destructive changes.

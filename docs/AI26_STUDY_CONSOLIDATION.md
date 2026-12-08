@@ -190,21 +190,9 @@ and the rules below, which the codebook now states rather than leaves to memory:
 - **EP24 isolation.** Untouched, and not a project name this pipeline can carry.
 - **TOMI-LOCKED definitions** and human-owned codings are not edited by this change.
 - **MongoDB/Redis contracts.** The same canonical record and handoff shapes.
-- **Scheduled jobs.** No new job is added by this change; the single `noopunk-daily-collection` run
-  and `fi27-collection-health` stay as they are.
+- **Scheduled jobs.** No new job is added by this change; the single `noopunk-daily-collection` run remains; the former FI27 health cron was reported retired in #666.
 
-## 7. Acceptance position for #666
-
-| Acceptance criterion | State in this repository |
-|---|---|
-| AI26 is the only active/default study, including former FI27 sources after verified cutover | **yes** — codebook v5 `status: active` with `legacy_project_aliases: [fi27]`, the fi27 stream marked `legacy_sampling_stream`, and the record copy recorded in `docs/FI27_MERGED_INTO_AI26.md` |
-| One coherent versioned codebook/configuration contract, documented and validated across repositories | **partial** — Collection is at `ai26-collection-v5` with `ai26-arenas-v1` (#673) and the merged umbrella arena contract; Analysis (`ai26-public-v2`, #749) and Visualization (#424) are sibling-repository changes and are **not** done here |
-| A coverage matrix and reviewed source-discovery plan demonstrate Finnish prioritization within all three global arenas | **yes for the configured frame** — the matrix is generated from the manifest by `tools/ai26_arena_coverage.py` and gated in CI; the discovery plan has a probed candidate register. Neither measures *yield* |
-| Offline synthetic contract tests and repository quality gates pass; live coverage is reported only when verified | **yes** — the coverage tool is exercised by offline synthetic manifests; live yield remains the runtime tools' business |
-| Sampling limitations and uncertainty are explicit | **yes** — stated in the codebook principles and in §3 above: the corpus is not a representative sample of global opinion, discovery is not evidence of ideology, frequency is not hegemony |
-| No manuscript, private list or research data published | **yes** — public example configuration only, text-only policy unchanged, EP24 untouched |
-
-## 8. Open items this document does not close
+## 7. Open items this document does not close
 
 - **Live yield** — how many records each configured path produced is a runtime measurement
   (`tools/collection_health.py`, `scripts/audit_ai26_source_frame_474_475.py`), not this document. The
@@ -219,6 +207,41 @@ and the rules below, which the codebook now states rather than leaves to memory:
   from Laskin on 2026-12-08 and the repository example was deduplicated; whether the live file was
   corrected is a runtime question this document cannot answer.
 
+## 8. Daily measurement and remaining acceptance
+
+The existing `tools/collection_health.py --json` reports AI26 as the active corpus
+and checks retired FI27 services for unexpected activation. Its additional read-only
+MongoDB aggregates show global and Finnish counts and capture yield in the past
+24 hours, across the three scalar arena routes plus unattributed. Global includes
+Finland; no country is inferred from language. The output also includes source-type
+and language breakdowns, stored duplicate URL counts and the checked-out
+codebook/arena-contract versions. This is coverage, not a measure of relevance or
+ideological strength. It does not measure overlap, distinct source-family reach,
+duplicate collection attempts, access failures or the deployed revision; these
+must be drawn from verified private source/run ledgers or marked unverified.
+
+**Two of those gaps are now measured on the configured side**, statically and offline:
+distinct `source_family` reach and rows that would poll the same URL twice are counted by
+`tools/ai26_arena_coverage.py` in §3 (151 paths, 106 distinct families, no duplicate
+path). That is a property of the frame, not of the run — a configured row that never
+yields is still counted there, and the two measurements are read together, never
+substituted for one another.
+
+Use the same daily field report to record these measures, source-selection rationale,
+missing cells, access limitations, and private provenance. For each prioritized
+stratum, review actual yield and then register one verified source at a time through
+the existing authorized collector. Finnish parliamentary coverage should compare
+party and institution coverage against an independently documented roster; Finnish
+grassroots work should discover public mobilization and official group statements
+without identifying ordinary participants; Finnish elite work should diversify
+institutional origin and communicative context. Report denominators where known
+and distinguish discovery candidates from verified collection and analysis-ready records.
+
+**Acceptance still pending:** live source-by-source cutover verification (including
+the previously reported duplicate feed declarations), source expansion and measured
+post-cutover yields; sibling Analysis/Visualization codebook and privacy acceptance;
+and private runtime revision checks. Do not claim that a checked-in example,
+successful unit test or historical report establishes these live conditions.
 ## 9. References
 
 - `LaclauGPT_Ideological_Contestation_Over_AI.md` §4.1–4.4 (arenas, validation, limitations,
@@ -229,6 +252,6 @@ and the rules below, which the codebook now states rather than leaves to memory:
   merged umbrella arena contract `ai26-arenas-v1`.
 - `docs/AI26_ARENA_DEFINITIONS.md`, `docs/AI26_FINNISH_DISCOVERY_CANDIDATES.md` — arenas and the
   probed discovery register.
-- `tools/ai26_arena_coverage.py` — generates the coverage block above; `--check-strict` is the gate.
+- `tools/ai26_arena_coverage.py` — generates the coverage block in §3; `--check-strict` is the gate.
 - Issue #614 (consolidation decision), PR #663 (Finnish party feeds and reversible cutover),
-  #666 (this consolidation), #673 (arena contract alignment).
+  #666 (this consolidation), #673 (arena contract alignment), #677 (daily arena measurement).
