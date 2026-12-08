@@ -85,6 +85,13 @@ count, and not a claim about the world.
 Two of these cells are the reason the issue exists: the Finnish elite cell is too concentrated to
 generalise from, and the Finnish grassroots cell is close to empty.
 
+The parliamentary cell changed on 2026-12-08 with the sibling merge: Instagram and TikTok are now
+enabled for AI26 with a merged parliamentary roster (President, Government, Parliament, one row per
+registered party), so the Finnish parliamentary stratum now spans X, Instagram and TikTok rather
+than X alone. That is a new stratum, not a relabelled old one, and its yield is not yet measured in
+this document.
+
+
 ## 4. Source-discovery plan (Finnish priority within global arenas)
 
 Ordered, bounded, and source-by-source — no bulk import, no guessed handles.
@@ -108,7 +115,17 @@ reason, audit line, and no duplicate identity.
 
 ## 5. Cutover: source by source, reversible
 
-The cutover is deliberately **not** a migration:
+**Already executed on 2026-12-08 by the sibling merge run** (`docs/FI27_MERGED_INTO_AI26.md`,
+still uncommitted in the shared checkout at the time of writing): 703 FI27 records copied into
+`ai26__records` with a `merge` block naming the source document, 25 skipped because the
+`source_url` already existed, `fi27__records` left untouched at 728; the two FI27 capture units and
+both FI27 timers stopped and disabled; 12 FI27 feed rows added to the Laskin manifest with
+`legacy_study: fi27`. That work is the record and host half of the cutover and is not duplicated
+here.
+
+What this change adds is the part that merge explicitly left open — *"one canonical codebook across
+Collection, Analysis and Visualization is a cross-repository change and was not attempted here"* —
+and the rules below, which the codebook now states rather than leaves to memory:
 
 1. A former FI27 source enters AI26 through the **same canonical collection path** as any AI26
    source (same builders, same `source_url` identity, same relevance workflow).
@@ -120,7 +137,9 @@ The cutover is deliberately **not** a migration:
 4. The stream tag travels with new collection (`sampling_stream: fi27`), so "Finnish political
    communication" remains queryable without pretending the older rows were always AI26.
 5. Reversal is possible at any step: the stream declaration is configuration; removing it stops
-   new Finnish-stream collection without touching stored records.
+   new Finnish-stream collection without touching stored records, and re-enabling the FI27 units
+   restores the previous collector path.
+
 
 ## 6. What stays unchanged
 
