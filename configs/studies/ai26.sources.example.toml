@@ -1812,5 +1812,5 @@ language = "fi"
 source_family = "party-affiliated political press"
 sampling_rationale = "Publisher documents a legacy RSS endpoint, but the endpoint returns an HTML page (checked 2026-12-08), so the source is not a feed."
 priority = "P2"
-active = false
+enabled = false
 inactive_reason = "The documented ?feed=rss2 endpoint answers with HTML, not RSS or Atom (verified 2026-12-08)."

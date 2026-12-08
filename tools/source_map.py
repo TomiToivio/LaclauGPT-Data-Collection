@@ -84,6 +84,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "effective_config",
             "study",
             "study_discovery",
+            "discovery_tour",
             "codebook_scope",
             "profiles",
             "config_cli",
