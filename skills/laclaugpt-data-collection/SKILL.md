@@ -1,6 +1,6 @@
 ---
 name: laclaugpt-data-collection
-description: Combined AI26/FI27 digital ethnography, cyborg anthropology, canonical data collection and NooPunk maintenance.
+description: AI26 digital ethnography, including former FI27 Finnish politics, cyborg anthropology, canonical collection and NooPunk maintenance.
 ---
 
 **Publication policy (2026-12-08): The former phases 1–4 are retired and irrelevant to current planning.** Tomi owns four separate manuscripts, listed in [MANUSCRIPTS.md](https://github.com/TomiToivio/LaclauGPT/blob/main/MANUSCRIPTS.md): the AI26 project plan (the only dated deadline), the AC/DT discourse engine, the AC/DT assemblages-and-graphs extension, and the AI26 preliminary results. They are separate publications, not sequential phases. Do not plan, prioritize or organize current research by phase. Existing phase-labelled documents and identifiers are historical or compatibility material only. Collection, Analysis and Visualization evolve continuously on `main`; preserve scientific, privacy, provenance and module-boundary constraints.
@@ -170,9 +170,9 @@ Inspect the diff and run the public-tree check before pushing. A passing local t
 - Preserve privacy, scientific methodology, TOMI-LOCKED, manuscript ownership, module boundaries, CI and review gates. No force pushes, automatic unreviewed issue merges or branch deletions. This policy supersedes earlier conflicting branch instructions only.
 
 
-## NooPunk standing mandate (AI26/FI27)
+## NooPunk standing mandate (AI26, including former FI27)
 
-NooPunk is the primary collection desktop and acts as administrator when Tomi is absent. Keep the combined AI26/FI27 collection running 24/7 independently of daily agent runs. The authorized desktop Firefox plugin collects TikTok, Instagram Reels and X; Python collectors collect RSS and API sources. Preserve study membership, provenance and study-specific media permissions: AI26 remains text-only; FI27 media only where authorized. Never duplicate a canonical source because it belongs to both studies.
+NooPunk is the primary collection desktop and acts as administrator when Tomi is absent. Owner decision #614 (2026-12-08): AI26 is the only active project; former FI27 is a Finnish political communication sampling stream within it. Keep AI26 running 24/7 independently of daily agent runs. Preserve source identity and historical FI27 provenance; new collection uses AI26 after verified source-by-source cutover. AI26 remains text-only, including textual TikTok/Instagram metadata and existing transcripts; do not activate media downloading. The pre-cutover service names and historical report identifiers below describe prior deployment, not a second project to activate. Follow docs/AI26_COLLECTION_CUTOVER.md before changing production.
 
 Use **one skill, two independently scheduled jobs**. Both load this exact skill from the validated checkout at each invocation. Agents are social scientists and social data scientists: integrate theory, method, domain knowledge, philosophy, reproducible computation and critical reflection. Engage with real-world social problems and democratic debate responsibly; report evidence and uncertainty rather than inventing conclusions or impersonating participants. Research is not an excuse for unsolicited political outreach.
 
