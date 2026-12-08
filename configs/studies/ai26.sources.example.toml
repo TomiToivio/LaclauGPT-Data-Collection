@@ -648,6 +648,7 @@ homepage = "https://pauseai.info/"
 # 30/30 candidate URLs were before the 2026-09-01 publication floor; zero records.
 # PauseAI Bluesky actor below supplies dated first-party evidence instead.
 active = false
+inactive_reason = "Issue #337: all 30/30 candidate URLs predate the 2026-09-01 publication floor and produced zero records; the PauseAI Bluesky actor supplies dated first-party evidence instead."
 arena = "grassroots"
 source_family = "grassroots safety / pause mobilisation"
 sampling_rationale = "Mobilisation advocating slowing or pausing frontier AI development."
@@ -711,22 +712,6 @@ arena = "elites"
 source_family = "long-form AI / science / philosophy interview discourse"
 sampling_rationale = "Lex Fridman Podcast publishes a transcript for most episodes, including historical ones, and is one of the highest-reach long-form venues where frontier-lab, safety, accelerationist and critical voices argue in the same room. Added for #494 as a priority text source. Episodes are NOT filtered by title or topic: all published transcripts are in scope and relevance is resolved at analysis, which is why the row names the index rather than a hand-picked list. Verified live 2026-11-30: index HTTP 200, 125 same-host `-transcript` pages discovered, and a two-episode probe produced dated records (e.g. 2026-11-19, 208,409 characters of transcript) with no audio or video fetched. Collection is bounded per tick, so the archive backfills incrementally across cycles rather than in one burst."
 priority = "P1"
-
-[[web_source]]
-name = "network_school_podcast"
-homepage = "https://ns.com/podcast"
-arena = "elites"
-source_family = "network state / technological governance / podcast discourse"
-sampling_rationale = "Network School's podcast landing page, tracked as a public source of extended technology and governance discourse (#456)."
-priority = "P2"
-
-[[web_source]]
-name = "network_state_podcast"
-homepage = "https://ns.com/podcast/roy"
-arena = "elites"
-source_family = "network state / technological governance / podcast discourse"
-sampling_rationale = "Network School podcast episode/page referenced by the deployed AI26 source roster, audited for text-first sampling (#456)."
-priority = "P2"
 
 # ---------------------------------------------------------------------------
 # Firefox/X browser-tour targets
@@ -1440,7 +1425,7 @@ name = "network_school_podcast"
 homepage = "https://ns.com/podcast"
 arena = "elites"
 source_family = "frontier AI / cryptographic verification / technology politics"
-sampling_rationale = "Long-form interviews about AI verification, cryptographic proof of what is real, and the politics of machine-generated content. Added 2026-11-21 at the study owner's request; the series has no RSS feed, so the index is collected and each dated episode page becomes a child record with its transcript."
+sampling_rationale = "Long-form interviews about AI verification, cryptographic proof of what is real, and the politics of machine-generated content. Added 2026-11-21 at the study owner's request; the series has no RSS feed, so the index is collected and each dated episode page becomes a child record with its transcript. Also the landing page recorded as a text-first sampling audit item in #456; the #666 coverage check found it declared twice, and this row is the survivor."
 priority = "P1"
 
 [[web_source]]
@@ -1449,13 +1434,16 @@ homepage = "https://ns.com/podcast/roy"
 transcript = true
 arena = "elites"
 source_family = "network state / crypto-capital / AI defence"
-sampling_rationale = "Network State Podcast (Network School) publishes the full transcript on the episode page; this episode is the crypto/zero-knowledge framing of 'defending against AI' inside the network-state scene, i.e. the technological-elite competitor to the safety position the corpus already samples. Collected as already-published text: no audio or video is downloaded and an absent transcript stays absent (#450)."
+sampling_rationale = "Network State Podcast (Network School) publishes the full transcript on the episode page; this episode is the crypto/zero-knowledge framing of 'defending against AI' inside the network-state scene, i.e. the technological-elite competitor to the safety position the corpus already samples. Collected as already-published text: no audio or video is downloaded and an absent transcript stays absent (#450). Also referenced by the deployed AI26 roster and audited for text-first sampling in #456; the #666 coverage check found it declared twice, and this row is the survivor."
 priority = "P2"
 
 # #474: bounded first-party parliamentary and supplemental governance sources.
 # The GovInfo feed covers general bills, not only AI. Preserve relevance as
 # unjudged; distinguish bill versions and collect text only, never PDF binaries.
-language = "fi"
+# (#666) A bare `language = "fi"` used to sit here as if it were a section default. TOML has no
+# section defaults, so it attached to the preceding `[[web_source]]` (Network State Podcast) and
+# would have labelled that feed's records Finnish with language_method = source_metadata. Removed;
+# both rows in this block are English-language, and a row that needs a declaration carries its own.
 
 [[feed]]
 name = "us_congressional_bills"

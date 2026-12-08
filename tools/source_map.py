@@ -150,6 +150,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "evaluation_frame",
             "ai26_local_reconcile",
             "arena_backfill",
+            "ai26_arena_coverage",
         ],
     ),
     (
