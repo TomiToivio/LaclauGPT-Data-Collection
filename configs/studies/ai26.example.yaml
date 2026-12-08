@@ -11,6 +11,37 @@ paper: https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_C
 collection_codebook: ai26.collection-codebook.yaml
 source_manifest: ai26.sources.example.toml
 
+# Issue #651: AI26 is the single active study and absorbs the former FI27 scope.
+# This block is documentation plus one machine-checkable contract; it changes no
+# collection behaviour by itself. Two rules make it honest:
+#   * nothing historical is moved, relabelled or deleted -- records collected
+#     under `study: fi27` keep that identity and their original provenance;
+#   * a platform listed as design intent here is NOT thereby declared collectable.
+#     Reachability stays in `stage_reachability`, and `platforms.<p>.enabled`
+#     stays false until an ACTIVE source and a stage can actually feed it.
+merged_study_scope:
+  - study: fi27
+    merged: "2026-12-08"
+    issue: 651
+    arena: parliamentary
+    # FI27 sampled from 2026-12-06 with an open-ended window. The AI26 window
+    # below is unchanged; this records where the merged arena's sampling starts.
+    sampling_start: 2026-12-06
+    window_rule: election_context_not_stop_date
+    languages: [fi, sv, en]
+    candidate_gallery: https://vasemmisto.fi/vaalit-2027/ehdokasgalleria/
+    pilot_party: vasemmistoliitto
+    pilot_basis: technical_validation_not_ideological_preference
+    provenance_rule: >-
+      Historical FI27 records keep study=fi27, their source ids and their
+      sampling dates. Downstream frames may pool them with AI26 only through an
+      explicit, documented mapping, never by rewriting the stored study field.
+    not_migrated:
+      - stored records and their provenance
+      - private candidate and account inventories
+      - the FI27 codebook file itself, which stays as the historical record
+
+
 distributed:
   config_backend: redis
   messaging_backend: none
@@ -180,6 +211,17 @@ discovery_hints:
     - democratic AI
     - open source
     - open weights
+  # Issue #651: the Finnish political discovery vocabulary inherited from FI27.
+  # These are candidate terms for relevance assessment, sampled in Finnish and
+  # Swedish as published; they are not a classifier and must not be used to infer
+  # what an item is about without the downstream relevance step.
+  parliamentary_signifiers:
+    fi: [eduskunta, eduskuntavaalit, hallitus, puolue, politiikka, kansanedustaja, vaalit, talous, työ, ilmasto, turvallisuus, tekoäly]
+    sv: [riksdag, riksdagsval, regering, parti, politik, riksdagsledamot, val, ekonomi, arbete, klimat, säkerhet, artificiell intelligens]
+    note: >-
+      A term match is a retrieval cue. Most Finnish political communication is
+      not about AI; every parliamentary item still passes the same relevance
+      assessment as any other arena's items.
 
 collection_policy:
   preserve_exact_raw_payload: true
