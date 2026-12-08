@@ -1609,14 +1609,12 @@ priority = "P3"
 # candidate URLs that returned HTML or nothing were not registered.
 # ---------------------------------------------------------------------------
 
-[[feed]]
-name = "sdp_fi"
-feed_url = "https://www.sdp.fi/feed/"
-homepage = "https://www.sdp.fi"
-arena = "parliamentary"
-source_family = "Finnish social democrats — AI and labour policy"
-sampling_rationale = "Party releases; the 2026 political programme proposal is an AI-relevant statement in the corpus."
-priority = "P1"
+# `sdp_fi` (declared 2026-11-30) pointed at the same feed as
+# `sdp_press_releases` (declared 2026-10-25) and was retired by the FI27 merge
+# (#651, 2026-12-08) so that one URL is polled under one source name. Its
+# framing is kept rather than dropped: this feed is collected as Finnish
+# social-democratic AI and labour policy, and the 2026 programme proposal is an
+# AI-relevant statement in the corpus.
 
 [[feed]]
 name = "kansan_uutiset"
@@ -1741,79 +1739,40 @@ source_family = "Finnish legislature / plenary speech"
 sampling_rationale = "Keyword-selected legislative debate; not a census or ideological classification."
 priority = "P1"
 
-# Former FI27 Finnish political communication sampling stream (#614).
-# These feed declarations are collection context, not AI relevance or ideology.
-# Previously verified on 2026-12-06; live availability must be rechecked at cutover.
-
-[[feed]]
-name = "finnish_politics_party_kokoomus"
-feed_url = "https://kokoomus.fi/feed"
-homepage = "https://kokoomus.fi"
-arena = "parliamentary"
-source_family = "party first-party releases"
-sampling_rationale = "Governing party releases. First-party party speech, not journalistic coverage. Verified 2026-12-06: HTTP 200, 10 items."
-language = "fi"
-priority = "P1"
-
-[[feed]]
-name = "finnish_politics_party_sdp"
-feed_url = "https://sdp.fi/feed"
-homepage = "https://sdp.fi"
-arena = "parliamentary"
-source_family = "party first-party releases"
-sampling_rationale = "Main opposition party releases. Verified 2026-12-06: HTTP 200, 10 items."
-language = "fi"
-priority = "P1"
-
-[[feed]]
-name = "finnish_politics_party_vihreat"
-feed_url = "https://www.vihreat.fi/feed"
-homepage = "https://www.vihreat.fi"
-arena = "parliamentary"
-source_family = "party first-party releases"
-sampling_rationale = "Green League releases. Verified 2026-12-06: HTTP 200, 10 items."
-language = "fi"
-priority = "P2"
-
-[[feed]]
-name = "finnish_politics_party_vasemmisto"
-feed_url = "https://vasemmisto.fi/feed"
-homepage = "https://vasemmisto.fi"
-arena = "parliamentary"
-source_family = "party first-party releases"
-sampling_rationale = "Left Alliance releases. Verified 2026-12-06: HTTP 200, 10 items."
-language = "fi"
-priority = "P2"
-
-[[feed]]
-name = "finnish_politics_party_perussuomalaiset"
-feed_url = "https://www.perussuomalaiset.fi/feed"
-homepage = "https://www.perussuomalaiset.fi"
-arena = "parliamentary"
-source_family = "party first-party releases"
-sampling_rationale = "Finns Party releases would be the third-largest parliamentary group's first-party register. Verified 2026-12-06: HTTP 200 but an EMPTY channel (0 items, 839 bytes) — the feed exists without content. Kept disabled so the gap is documented; re-enable when the party publishes into it or a replacement URL is verified."
-language = "fi"
-priority = "P1"
-enabled = false
-
-[[feed]]
-name = "finnish_politics_party_keskusta"
-feed_url = "https://keskusta.fi/feed"
-homepage = "https://keskusta.fi"
-arena = "parliamentary"
-source_family = "party first-party releases"
-sampling_rationale = "Centre Party releases. Verified 2026-12-06: HTTP 200, empty channel (0 items, 1076 bytes). Disabled until content or a replacement URL is verified."
-language = "fi"
-priority = "P2"
-enabled = false
-
-[[feed]]
-name = "finnish_politics_party_kd"
-feed_url = "https://www.kd.fi/feed"
-homepage = "https://www.kd.fi"
-arena = "parliamentary"
-source_family = "party first-party releases"
-sampling_rationale = "Christian Democrats releases. Verified 2026-12-06: HTTP 200, empty channel (0 items, 987 bytes). Disabled until content or a replacement URL is verified."
-language = "fi"
-priority = "P2"
-enabled = false
+# ---------------------------------------------------------------------------
+# Former FI27 declarations absorbed by the merge (#614, #651)
+# ---------------------------------------------------------------------------
+# The FI27 manifest declared twelve feeds. All twelve are declared in this
+# manifest by canonical URL, so the merge is complete at the feed level:
+#
+#   FI27 name                    absorbed as
+#   fi27_yle_tuoreimmat          yle_ai
+#   fi27_svenska_yle            svenska_yle_ai
+#   fi27_hs_tuoreimmat          hs_ai
+#   fi27_iltalehti              iltalehti_ai
+#   fi27_ilta_sanomat           ilta_sanomat_ai
+#   fi27_party_kokoomus         kokoomus_press_releases
+#   fi27_party_sdp              sdp_press_releases
+#   fi27_party_vihreat          vihreat_press_releases
+#   fi27_party_vasemmisto       vasemmistoliitto_press_releases
+#   fi27_party_perussuomalaiset perussuomalaiset_press_releases
+#   fi27_party_keskusta         keskusta_press_releases
+#   fi27_party_kd               kd_press_releases
+#
+# A first version of the merge appended the seven party feeds a second time,
+# next to the rows above that already declared the same URLs, so those URLs were
+# polled two or three times per cycle. Retired declarations, by name:
+#   finnish_politics_party_kokoomus, finnish_politics_party_sdp,
+#   finnish_politics_party_vihreat, finnish_politics_party_vasemmisto,
+#   finnish_politics_party_perussuomalaiset, finnish_politics_party_keskusta,
+#   finnish_politics_party_kd, plus the earlier sdp_fi (see the note above). Duplicate
+# declarations do not create a second sample frame: they waste budget and they
+# make the stratum's source list describe a coverage the study does not have.
+# The duplicates are retired here; the surviving row keeps the name records
+# already carry. The FI27 verification runs (2026-12-06, item counts recorded per
+# row there) remain the evidence for these feeds, including the two documented
+# empty channels (perussuomalaiset, keskusta, kd), which stay `enabled = false`.
+#
+# The FI27 manifest itself is kept as the historical record of what FI27 sampled:
+# configs/studies/fi27.sources.example.toml. Parity is checked by
+# tests/test_issue_651_fi27_merge.py.

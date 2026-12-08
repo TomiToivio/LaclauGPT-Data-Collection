@@ -41,9 +41,14 @@ def test_ai26_codebook_declares_the_fi27_lineage() -> None:
     data = _load(AI26_CODEBOOK)
 
     assert data["study"] == "ai26"
-    assert data["version"] == "ai26-collection-v4", (
+    # The merge must move the taxonomy version past v3, but later merges keep
+    # bumping it (#666 went to v5 the same night), so pin the floor, not the
+    # number: a hard pin turned every subsequent bump into a red main.
+    version = data["version"]
+    assert version.startswith("ai26-collection-v"), version
+    assert int(version.rsplit("v", 1)[1]) >= 4, (
         "absorbing FI27 changes the sampling taxonomy, so the codebook needs a "
-        "new version rather than an in-place edit of v3"
+        f"new version rather than an in-place edit of v3 (got {version})"
     )
 
     lineage = [row for row in data["study_lineage"] if row["study"] == "fi27"]
@@ -140,3 +145,89 @@ def test_the_example_carries_the_same_fi_sv_vocabulary() -> None:
 
     for language in ("fi", "sv"):
         assert hints[language] == merged[language]
+
+
+# --- source-manifest parity -------------------------------------------------
+# A merge that leaves the same feed declared twice is not a merge: the study
+# then describes a coverage it does not have, and the collector spends budget
+# re-polling one URL under two source names.
+
+AI26_MANIFEST = STUDIES / "ai26.sources.example.toml"
+FI27_MANIFEST = STUDIES / "fi27.sources.example.toml"
+
+
+def _canonical_feed(url: str) -> str:
+    """Scheme, `www.` and a trailing slash are spelling, not a different feed."""
+    import re
+
+    canonical = url.strip().lower()
+    canonical = re.sub(r"^https?://", "", canonical)
+    canonical = re.sub(r"^www\.", "", canonical)
+    return canonical.rstrip("/")
+
+
+def _feeds(path: Path) -> list[dict]:
+    import tomllib
+
+    return tomllib.loads(path.read_text(encoding="utf-8")).get("feed", [])
+
+
+def test_no_feed_is_declared_twice_in_the_ai26_manifest() -> None:
+    seen: dict[str, list[str]] = {}
+    for row in _feeds(AI26_MANIFEST):
+        seen.setdefault(_canonical_feed(row["feed_url"]), []).append(row["name"])
+
+    duplicated = {url: names for url, names in seen.items() if len(names) > 1}
+    assert not duplicated, (
+        "the same feed is declared under several names, so it is polled several "
+        f"times per cycle: {duplicated}"
+    )
+
+
+def test_every_fi27_feed_is_declared_in_the_ai26_manifest() -> None:
+    """No-loss half of the merge: FI27's source families all survive the move."""
+    declared = {_canonical_feed(row["feed_url"]) for row in _feeds(AI26_MANIFEST)}
+    missing = [
+        row["feed_url"]
+        for row in _feeds(FI27_MANIFEST)
+        if _canonical_feed(row["feed_url"]) not in declared
+    ]
+    assert not missing, f"FI27 feeds that the AI26 manifest does not declare: {missing}"
+
+
+def test_the_retired_duplicate_declarations_are_recorded_in_the_manifest() -> None:
+    """Retiring a row must not delete its provenance.
+
+    The FI27 merge first appended `finnish_politics_party_*` (and an earlier
+    `sdp_fi`) next to rows that already declared the same URLs. They are gone as
+    rows; the manifest still says which names they were and which row absorbed
+    them, and that note is what this test guards.
+    """
+    text = AI26_MANIFEST.read_text(encoding="utf-8")
+
+    for retired in (
+        "finnish_politics_party_kokoomus",
+        "finnish_politics_party_sdp",
+        "finnish_politics_party_vihreat",
+        "finnish_politics_party_vasemmisto",
+        "finnish_politics_party_perussuomalaiset",
+        "finnish_politics_party_keskusta",
+        "finnish_politics_party_kd",
+        "sdp_fi",
+    ):
+        assert retired in text, f"the retired declaration {retired} left no provenance behind"
+
+    # The retirement note must not re-introduce a row for them.
+    declared_names = {row["name"] for row in _feeds(AI26_MANIFEST)}
+    assert not declared_names & {
+        "finnish_politics_party_kokoomus",
+        "sdp_fi",
+    }, "a retired duplicate is declared again"
+
+
+def test_fi27_manifest_is_preserved_as_the_historical_record() -> None:
+    rows = _feeds(FI27_MANIFEST)
+
+    assert len(rows) == 12, "the FI27 manifest documents what FI27 sampled; keep all rows"
+    assert all(row["feed_url"] for row in rows)
+
