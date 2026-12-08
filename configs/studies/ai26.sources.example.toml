@@ -1619,15 +1619,11 @@ priority = "P3"
 # candidate URLs that returned HTML or nothing were not registered.
 # ---------------------------------------------------------------------------
 
-[[feed]]
-name = "sdp_fi"
-feed_url = "https://www.sdp.fi/feed/"
-homepage = "https://www.sdp.fi"
-arena = "parliamentary"
-source_family = "Finnish social democrats — AI and labour policy"
-sampling_rationale = "Party releases; the 2026 political programme proposal is an AI-relevant statement in the corpus."
-priority = "P1"
-language = "fi"
+# `sdp_fi` (declared 2026-11-30) pointed at the same feed as `sdp_press_releases`
+# (2026-10-25) and is retired so that one URL is polled under one source name. Its
+# framing is kept rather than dropped: this feed is collected as Finnish
+# social-democratic AI and labour policy, and the 2026 programme proposal is an
+# AI-relevant statement in the corpus.
 
 [[feed]]
 name = "kansan_uutiset"
@@ -1752,17 +1748,34 @@ source_family = "Finnish legislature / plenary speech"
 sampling_rationale = "Keyword-selected legislative debate; not a census or ideological classification."
 priority = "P1"
 
-# Former FI27 Finnish political communication sampling stream (#614).
-# These feed declarations are collection context, not AI relevance or ideology.
-# Previously verified on 2026-12-06; live availability must be rechecked at cutover.
-
-[[feed]]
-name = "finnish_politics_party_kokoomus"
-feed_url = "https://kokoomus.fi/feed"
-homepage = "https://kokoomus.fi"
-arena = "parliamentary"
-source_family = "party first-party releases"
-sampling_rationale = "Governing party releases. First-party party speech, not journalistic coverage. Verified 2026-12-06: HTTP 200, 10 items."
-language = "fi"
-priority = "P1"
+# ---------------------------------------------------------------------------
+# Former FI27 declarations absorbed by the merge (#614, #651)
+# ---------------------------------------------------------------------------
+# The FI27 manifest declared twelve feeds; all twelve are declared in this
+# manifest by canonical URL, so the merge is complete at the feed level. What is
+# retired here is only the *second declaration* of a feed that already had a row:
+#
+#   fi27_yle_tuoreimmat          absorbed as yle_ai
+#   fi27_svenska_yle             absorbed as svenska_yle_ai
+#   fi27_hs_tuoreimmat           absorbed as hs_ai
+#   fi27_iltalehti               absorbed as iltalehti_ai
+#   fi27_ilta_sanomat            absorbed as ilta_sanomat_ai
+#   fi27_party_kokoomus          absorbed as kokoomus_press_releases
+#   fi27_party_sdp               absorbed as sdp_press_releases
+#   fi27_party_vihreat           absorbed as vihreat_press_releases
+#   fi27_party_vasemmisto        absorbed as vasemmisto_press_releases
+#   fi27_party_perussuomalaiset  absorbed as perussuomalaiset_press_releases
+#   fi27_party_keskusta          absorbed as keskusta_press_releases
+#   fi27_party_kd                absorbed as kd_press_releases
+#
+# The first version of the merge appended the seven party feeds a second time as
+# `finnish_politics_party_*`, and an earlier `sdp_fi` declared SDP twice, so the
+# same URL was polled two or three times per cycle and the stratum claimed a
+# coverage it does not have. Retired by name: finnish_politics_party_kokoomus,
+# finnish_politics_party_sdp, finnish_politics_party_vihreat,
+# finnish_politics_party_vasemmisto, finnish_politics_party_perussuomalaiset,
+# finnish_politics_party_keskusta, finnish_politics_party_kd, sdp_fi.
+#
+# The FI27 manifest stays as the historical record of what FI27 sampled:
+# configs/studies/fi27.sources.example.toml.
 
