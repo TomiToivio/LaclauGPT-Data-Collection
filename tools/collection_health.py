@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic collection health report for the continuous AI26/FI27 collection.
+"""Deterministic collection health report for the continuous AI26 collection.
 
 This tool answers one question with measurements: *is the collection actually
 running and is data arriving?* It does not interpret the corpus and it never
@@ -44,18 +44,17 @@ PRIVATE_ROOT = Path(
 STUDY_CONFIGS = {
     "ai26": Path(os.environ.get(
         "LACLAUGPT_AI26_STUDY_CONFIG", PRIVATE_ROOT / "collection/ai26/ai26.private.yaml")),
-    "fi27": Path(os.environ.get(
-        "LACLAUGPT_FI27_STUDY_CONFIG", PRIVATE_ROOT / "collection/fi27/fi27.private.yaml")),
 }
-BACKENDS = {"ai26": 8765, "fi27": 8766}
-EXPECTED_PLATFORMS = {"ai26": ("x", "rss"), "fi27": ("tiktok", "instagram", "x", "rss")}
-UNITS = [
-    "ai26-capture.service",
+BACKENDS = {"ai26": 8765}
+EXPECTED_PLATFORMS = {"ai26": ("x", "rss", "tiktok", "instagram", "eduskunta")}
+UNITS = ["ai26-capture.service", "ai26-eduskunta.timer"]
+RETIRED_UNITS = [
     "fi27-capture.service",
     "fi27-noopunk-collect.timer",
     "fi27-eduskunta.timer",
     "fi27-browser-sync.timer",
 ]
+ARENAS = ("elites", "grassroots", "parliamentary", "unattributed")
 LASKIN_WORKSPACE = os.environ.get(
     "LACLAUGPT_LASKIN_WORKSPACE", "/mnt/workspace/LaclauGPT-Data-Collection")
 LASKIN_LOG = f"{LASKIN_WORKSPACE}/data/logs/ai26-laskin-collect.log"
@@ -95,6 +94,67 @@ def platform_coverage(project: str, rows: list[dict[str, Any]], warnings: list[s
         if state != "fresh":
             warnings.append(f"{project}/{platform}: {state}; inspect source and browser coverage")
     return coverage
+
+
+def arena_coverage(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Aggregate observed sampling routes; never infer country from language or arena."""
+    result = [
+        {"arena": arena, "global_records": 0, "global_last_24h": 0,
+         "finland_records": 0, "finland_last_24h": 0, "unknown_country_records": 0}
+        for arena in ARENAS
+    ]
+    by_arena = {row["arena"]: row for row in result}
+    for row in rows:
+        key = row.get("_id") or {}
+        target = by_arena.get(key.get("arena"), by_arena["unattributed"])
+        count, recent = row["records"], row["last_24h"]
+        target["global_records"] += count
+        target["global_last_24h"] += recent
+        country = str(key.get("country") or "").strip().casefold()
+        if country in {"fi", "fin", "finland", "suomi"}:
+            target["finland_records"] += count
+            target["finland_last_24h"] += recent
+        elif country in {"", "unknown", "unattributed"}:
+            target["unknown_country_records"] += count
+    return result
+
+
+def codebook_revision() -> dict[str, Any]:
+    """The checked-out policy, not a claim about a deployed private config."""
+    import yaml
+
+    path = REPO / "configs" / "studies" / "ai26.collection-codebook.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    return {"collection": data["version"], "arena_contract": data["arena_contract"]["version"],
+            "scope": "repository_checkout"}
+
+
+def measure_arena_coverage(coll: Any, capture: dict[str, Any], cutoff: datetime) -> dict[str, Any]:
+    """Read-only aggregate counts, never emit source URLs or participant identifiers."""
+    arena = {"$ifNull": ["$arena", "$source.raw_metadata.arena",
+                         {"$arrayElemAt": ["$provenance.metadata.arena", -1]}, ""]}
+    rows = list(coll.aggregate([
+        {"$addFields": {"_captured": capture}},
+        {"$group": {
+            "_id": {"arena": arena, "country": "$source.country"},
+            "records": {"$sum": 1},
+            "last_24h": {"$sum": {"$cond": [{"$gte": ["$_captured", cutoff]}, 1, 0]}},
+        }},
+    ], allowDiskUse=True))
+    duplicates = list(coll.aggregate([
+        {"$match": {"source_url": {"$type": "string", "$ne": ""}}},
+        {"$group": {"_id": "$source_url", "records": {"$sum": 1}}},
+        {"$match": {"records": {"$gt": 1}}},
+        {"$group": {"_id": None, "duplicate_urls": {"$sum": 1},
+                    "extra_records": {"$sum": {"$subtract": ["$records", 1]}}}},
+    ], allowDiskUse=True))
+    return {"status": "measured", "arenas": arena_coverage(rows),
+            "duplicate_urls": duplicates[0]["duplicate_urls"] if duplicates else 0,
+            "extra_records": duplicates[0]["extra_records"] if duplicates else 0,
+            "limitations": [
+                "Global includes Finland and unknown geography; scalar arena is sampling provenance.",
+                "Stored URL equality only; inaccessible sources and duplicate capture attempts require source logs.",
+            ]}
 
 
 def mongo_section(warnings: list[str]) -> dict[str, Any]:
@@ -168,6 +228,12 @@ def mongo_section(warnings: list[str]) -> dict[str, Any]:
             "platforms": rows,
             "expected_platform_coverage": platform_coverage(project, rows, warnings),
         }
+        try:
+            out[project]["arena_coverage"] = measure_arena_coverage(coll, capture, cutoff)
+        except Exception as exc:
+            out[project]["arena_coverage"] = {"status": "unverified"}
+            warnings.append(f"{project} arena coverage unavailable: {type(exc).__name__}")
+    client.close()
     return out
 
 
@@ -202,14 +268,17 @@ def backend_section(warnings: list[str]) -> dict[str, Any]:
 
 def unit_section(warnings: list[str]) -> dict[str, Any]:
     out: dict[str, Any] = {}
-    for unit in UNITS:
+    for unit in UNITS + RETIRED_UNITS:
         try:
             state = subprocess.run(["systemctl", "--user", "is-active", unit],
                                    capture_output=True, text=True, timeout=10).stdout.strip()
             enabled = subprocess.run(["systemctl", "--user", "is-enabled", unit],
                                      capture_output=True, text=True, timeout=10).stdout.strip()
             out[unit] = {"active": state, "enabled": enabled}
-            if unit.endswith(".timer") and enabled not in {"enabled", "static"}:
+            if unit in RETIRED_UNITS:
+                if state == "active" or enabled == "enabled":
+                    warnings.append(f"retired {unit} is still active or enabled")
+            elif unit.endswith(".timer") and enabled not in {"enabled", "static"}:
                 warnings.append(f"{unit} is not enabled (state: {state or 'unknown'})")
         except (OSError, subprocess.SubprocessError) as exc:
             out[unit] = {"error": type(exc).__name__}
@@ -288,7 +357,12 @@ def laskin_section(warnings: list[str]) -> dict[str, Any]:
 
 def build_report() -> dict[str, Any]:
     warnings: list[str] = []
+    try:
+        revisions = codebook_revision()
+    except (OSError, KeyError, ValueError):
+        revisions = {"scope": "unverified"}
     report = {
+        "codebook_revisions": revisions,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "host": "NooPunk",
         "corpus": mongo_section(warnings),
@@ -322,6 +396,20 @@ def render_markdown(report: dict[str, Any]) -> str:
             for row in coverage:
                 lines.append(f"  - {row['platform']}: {row['state']} · "
                              f"{row['last_24h']} in 24h · newest {row['newest_capture'] or '–'}")
+    revisions = report.get("codebook_revisions", {})
+    lines += ["", f"Codebook revisions: {json.dumps(revisions)}"]
+    arena = (corpus.get("ai26") or {}).get("arena_coverage") or {}
+    if arena.get("status") == "measured":
+        lines += ["", "| arena | global | Finland | unknown country | global 24h | Finland 24h |",
+                  "| --- | --- | --- | --- | --- | --- |"]
+        for row in arena["arenas"]:
+            lines.append(f"| {row['arena']} | {row['global_records']} | {row['finland_records']} | "
+                         f"{row['unknown_country_records']} | {row['global_last_24h']} | "
+                         f"{row['finland_last_24h']} |")
+        lines.append(f"Duplicate stored URLs: {arena['duplicate_urls']}; extra rows: {arena['extra_records']}.")
+        lines.extend(arena["limitations"])
+    else:
+        lines.append("AI26 arena coverage: unverified.")
     lines += ["", "| unit | active | enabled |", "| --- | --- | --- |"]
     for unit, state in report["units"].items():
         lines.append(f"| {unit} | {state.get('active', '?')} | {state.get('enabled', '?')} |")
