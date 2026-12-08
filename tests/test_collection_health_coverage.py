@@ -8,7 +8,7 @@ def test_ai26_missing_browser_strata_visible():
     result = platform_coverage("ai26", rows, warnings)
     assert {row["platform"]: row["state"] for row in result} == {
         "tiktok": "no_persisted_records", "instagram": "no_persisted_records",
-        "x": "no_persisted_records", "rss": "fresh", "eduskunta": "no_persisted_records",
+        "x": "no_persisted_records", "rss": "fresh", "web": "no_persisted_records",
     }
     assert len(warnings) == 4
 
