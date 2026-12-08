@@ -5,15 +5,16 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import urlsplit
 
 from ..models import CollectionProvenance, MediaReference, NormalizedRecord
 from .base import CollectionResult
 
 _STATUS_RE = re.compile("[0-9][0-9][0-9]")
 
-#: Caption languages AI26 asks for, in order. The study is English-language; a video without
-#: English captions is a documented gap, never a reason to fetch audio.
-TRANSCRIPT_LANGUAGES: tuple[str, ...] = ("en", "en-US", "en-GB")
+#: Caption languages AI26 asks for, in order; Finnish and Swedish are included.
+#: A missing caption track is a documented gap, never a reason to fetch audio.
+TRANSCRIPT_LANGUAGES: tuple[str, ...] = ("en", "en-US", "en-GB", "fi", "sv")
 
 
 def fetch_published_transcript(
@@ -34,12 +35,18 @@ def fetch_published_transcript(
         return "", "", "transcript_api_missing"
     try:
         fetched = YouTubeTranscriptApi().fetch(video_id, languages=list(languages))
-        segments = fetched.to_raw_data() if hasattr(fetched, "to_raw_data") else list(fetched)
+        segments = (
+            fetched.to_raw_data() if hasattr(fetched, "to_raw_data") else list(fetched)
+        )
     except Exception as exc:  # noqa: BLE001 - any caption failure is a documented gap
         return "", "", f"captions_unavailable:{type(exc).__name__}"
     pieces: list[str] = []
     for segment in segments:
-        value = segment.get("text") if isinstance(segment, dict) else getattr(segment, "text", "")
+        value = (
+            segment.get("text")
+            if isinstance(segment, dict)
+            else getattr(segment, "text", "")
+        )
         text = str(value or "").strip()
         if text:
             pieces.append(text)
@@ -98,7 +105,9 @@ def map_video(
     if len(upload_date) == 8 and upload_date.isdigit():
         created_at = f"{upload_date[:4]}-{upload_date[4:6]}-{upload_date[6:]}"
     text = transcript or (
-        "" if transcript_requested else str(info.get("description") or info.get("title") or "")
+        ""
+        if transcript_requested
+        else str(info.get("description") or info.get("title") or "")
     )
     raw_payload = dict(info)
     if transcript:
@@ -193,6 +202,48 @@ def _collection_error(exc: Exception) -> YouTubeCollectionError:
     )
 
 
+def discover_channel_videos(channel_url: str, *, limit: int, loader=None) -> list[str]:
+    """Bounded flat channel listing; never downloads a media file."""
+    url = urlsplit(channel_url)
+    if (
+        url.scheme != "https"
+        or url.netloc not in {"www.youtube.com", "youtube.com"}
+        or not re.fullmatch(
+            r"/(?:channel/UC[A-Za-z0-9_-]{22}|@[A-Za-z0-9_.-]+)(?:/videos)?/?", url.path
+        )
+        or url.query
+        or url.fragment
+        or not 1 <= limit <= 100
+    ):
+        raise ValueError("Invalid public YouTube channel URL or limit")
+    listing = channel_url.rstrip("/")
+    if not listing.endswith("/videos"):
+        listing += "/videos"
+    if loader is None:
+        import yt_dlp
+
+        with yt_dlp.YoutubeDL(
+            {
+                "quiet": True,
+                "no_warnings": True,
+                "skip_download": True,
+                "extract_flat": True,
+                "playlistend": limit,
+            }
+        ) as ydl:
+            info = ydl.extract_info(listing, download=False) or {}
+    else:
+        info = loader(listing, limit)
+    ids = []
+    for entry in (info.get("entries") or [])[:limit]:
+        if not isinstance(entry, dict):
+            continue
+        video_id = str(entry.get("id") or "")
+        if re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id) and video_id not in ids:
+            ids.append(video_id)
+    return [f"https://www.youtube.com/watch?v={video_id}" for video_id in ids]
+
+
 class YouTubeCollector:
     """Collect bounded YouTube metadata pages without doing downstream analysis."""
 
@@ -205,6 +256,8 @@ class YouTubeCollector:
         raw_ref_prefix: str | None = None,
         info_loader: Callable[[str], dict[str, Any]] | None = None,
         transcript: bool = False,
+        transcript_only: bool = False,
+        caption_languages: tuple[str, ...] = TRANSCRIPT_LANGUAGES,
         whisper_fallback: Any | None = None,
         transcript_loader: Callable[[str], tuple[str, str, str]] | None = None,
     ) -> None:
@@ -215,10 +268,15 @@ class YouTubeCollector:
         self.cursor = cursor
         self.raw_ref_prefix = raw_ref_prefix
         self.info_loader = info_loader
-        self.transcript = transcript
+        self.transcript_only = transcript_only
+        self.transcript = transcript or transcript_only
         self.whisper_fallback = whisper_fallback
         #: Injected in tests; production reads the video's own published captions.
-        self.transcript_loader = transcript_loader or fetch_published_transcript
+        self.transcript_loader = transcript_loader or (
+            lambda video_id: fetch_published_transcript(
+                video_id, languages=caption_languages
+            )
+        )
 
     def _video_info(self, url: str) -> dict[str, Any]:
         if self.info_loader is not None:
@@ -226,7 +284,9 @@ class YouTubeCollector:
         try:
             import yt_dlp
         except ImportError as exc:
-            raise RuntimeError("Install the 'youtube' extra for yt-dlp support") from exc
+            raise RuntimeError(
+                "Install the 'youtube' extra for yt-dlp support"
+            ) from exc
         try:
             with yt_dlp.YoutubeDL(
                 {"quiet": True, "no_warnings": True, "skip_download": True}
@@ -241,7 +301,9 @@ class YouTubeCollector:
         try:
             offset = int(str(self.cursor))
         except ValueError as exc:
-            raise ValueError("youtube cursor must be a non-negative integer offset") from exc
+            raise ValueError(
+                "youtube cursor must be a non-negative integer offset"
+            ) from exc
         if offset < 0:
             raise ValueError("youtube cursor must be a non-negative integer offset")
         return offset
@@ -267,13 +329,33 @@ class YouTubeCollector:
             transcript_text = ""
             transcript_source = ""
             if self.transcript and video_id:
-                transcript_text, transcript_source, reason = self.transcript_loader(video_id)
+                transcript_text, transcript_source, reason = self.transcript_loader(
+                    video_id
+                )
                 if reason:
                     # A gap is recorded, not papered over: the record stays metadata-only and the
                     # cycle says why, so "no transcript" cannot be mistaken for "not attempted".
                     result.warnings.append(
                         f"youtube {video_id}: no published transcript ({reason})"
                     )
+            if self.transcript_only and not transcript_text.strip():
+                continue
+            if self.transcript_only:
+                # Keep only identity/publication metadata and caption text, not video URL manifests.
+                info = {
+                    k: info[k]
+                    for k in (
+                        "id",
+                        "channel_id",
+                        "uploader_id",
+                        "channel",
+                        "uploader",
+                        "upload_date",
+                        "title",
+                        "webpage_url",
+                    )
+                    if k in info
+                }
             record = map_video(
                 info,
                 raw_ref=_raw_ref(self.raw_ref_prefix, video_id) if video_id else "",
@@ -282,9 +364,13 @@ class YouTubeCollector:
                 transcript_requested=self.transcript,
             )
             if record:
+                if self.transcript_only:
+                    record.content.media_references.clear()
                 result.records.append(record)
         if end < len(self.video_urls):
             result.next_cursor = str(end)
         if not result.records:
-            result.warnings.append(result.zero_result_warning or "No YouTube videos collected")
+            result.warnings.append(
+                result.zero_result_warning or "No YouTube videos collected"
+            )
         return result
