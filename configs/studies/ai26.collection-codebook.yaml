@@ -105,6 +105,9 @@ arenas:
       - mainstream news media
       - public civil society and political organizations
     platforms: [tiktok, instagram, x, rss, web, eduskunta, bluesky, mastodon]
+    # Verified actor roster, per-platform handles and the explicit gaps live in
+    # docs/AI26_PARLIAMENTARY_SOURCES.md. A handle is added only from the actor's own site.
+    source_inventory: docs/AI26_PARLIAMENTARY_SOURCES.md
 
 formation_sampling_cues:
   accelerationism:

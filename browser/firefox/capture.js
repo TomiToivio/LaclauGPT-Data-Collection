@@ -192,6 +192,11 @@
   async function postMediaToBackend(details, mimeType, chunks, byteSize) {
     const metadata = new TextEncoder().encode(JSON.stringify({
       url: details.url,
+      // The page the media request came from. TikTok signs its play address per page
+      // render and its CDN then answers from a different path than the page state holds,
+      // so `url` alone cannot be traced back to the record (#178). `documentUrl` is the
+      // stable key; `originUrl` is the older name for it.
+      document_url: details.documentUrl || details.originUrl || "",
       mime_type: mimeType,
       status_code: details.statusCode,
       content_range: responseHeader(details, "content-range"),
