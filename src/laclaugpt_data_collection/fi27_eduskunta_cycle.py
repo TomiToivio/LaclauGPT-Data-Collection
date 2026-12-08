@@ -101,6 +101,9 @@ def run_cycle(
         "queries": list(queries),
         "queries_scanned": 0,
         "records_scanned": 0,
+        "records_rejected": 0,
+        "records_entered": 0,
+        "page_cap_reached": False,
         "records_written": 0,
         "records_new": 0,
         "skipped_existing": 0,
@@ -123,6 +126,8 @@ def run_cycle(
                 continue
             summary["queries_scanned"] += 1
             summary["records_scanned"] += len(result.records)
+            summary["records_rejected"] += max(0, result.raw_items_seen - len(result.records))
+            summary["page_cap_reached"] |= any("page cap reached" in w for w in result.warnings)
             summary["warnings"].extend(result.warnings)
             for record in result.records:
                 if summary["records_written"] >= write_limit:
@@ -150,12 +155,16 @@ def run_cycle(
                     continue
                 summary["records_written"] += 1
                 summary["records_new"] += int(bool(created))
+                summary["records_entered"] += int(bool(created))
             sleep(0.1)
     finally:
         if owned_client is not None:
             owned_client.close()
     if summary["errors"]:
         summary["status"] = "partial"
+    if summary["records_written"] == 0 and summary["page_cap_reached"]:
+        summary["status"] = "degraded"
+        summary["warnings"].append("eduskunta zero writes with capped search: coverage unverified")
     return summary
 
 

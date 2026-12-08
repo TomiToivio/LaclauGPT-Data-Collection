@@ -30,7 +30,7 @@ from .models import (
     SourceSection,
     canonicalize_source_url,
 )
-from .realtime import extract_external_urls
+from .realtime import extract_external_urls, parse_source_time
 
 _TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
 _TAG_RE = re.compile(r"<[^>]+>")
@@ -191,12 +191,50 @@ def _title(value: str) -> str | None:
     return _html_text(match.group(1))[:500] if match else None
 
 
-def _published(value: str) -> str | None:
+_PARLIAMENTARY_DOMAINS = frozenset({"finlex.fi", "www.finlex.fi", "eduskunta.fi", "www.eduskunta.fi"})
+_DATE_HEADER = re.compile(
+    r"(?<![\\d.])(?P<day>[0-3]?\\d)\\.(?P<month>[01]?\\d)\\.(?P<year>20\\d{2})(?![\\d.])"
+)
+
+
+def _legislative_document_date(html: str, url: str) -> str | None:
+    """Extract a clearly labelled document date, never an arbitrary date in a debate.
+
+    Only the official Finnish legislative domains get this fallback. A header such as
+    '22.10.2026' can be a publication date, whereas a date buried in a parliamentary
+    consideration history is not sufficient evidence for publication time.
+    """
+    if (urlsplit(url).hostname or "").casefold() not in _PARLIAMENTARY_DOMAINS:
+        return None
+    visible = _html_text(html)
+    for match in re.finditer(
+        r"(?:Julkaistu|Julkaisupäivä|Antopäivä|Annettu|Päiväys|"
+        r"Published|Publication date)\\s*:?\\s*"
+        r"(?P<stamp>[0-3]?\\d\\.[01]?\\d\\.20\\d{2})",
+        visible[:12000],
+        re.I,
+    ):
+        parsed = parse_source_time(match.group("stamp"))
+        if parsed is not None:
+            return parsed.date().isoformat()
+    # Finlex/Eduskunta document headers can put the date directly after the
+    # document number; do not grab a random date from the whole document.
+    header = visible[:500]
+    if re.search(r"\\b(?:HE|Hallituksen esitys)\\s*\\d{1,4}/20\\d{2}\\s*vp\\b", header, re.I):
+        match = _DATE_HEADER.search(header)
+        if match is not None:
+            parsed = parse_source_time(match.group(0))
+            if parsed is not None:
+                return parsed.date().isoformat()
+    return None
+
+
+def _published(value: str, *, url: str = "") -> str | None:
     for pattern in _PUBLISHED_PATTERNS:
         match = pattern.search(value)
         if match:
             return match.group(1).strip()
-    return None
+    return _legislative_document_date(value, url)
 
 
 HTTPX_TRANSPORT = "httpx"
@@ -460,7 +498,7 @@ def _build_child(
             return WebFetchOutcome(current, None, "binary_body_rejected", diagnostics=diagnostics)
         if "html" in content_type:
             title = _title(decoded)
-            published_at = _published(decoded)
+            published_at = _published(decoded, url=current)
             if text_only:
                 from .extraction.html import extract_visible_text
 
