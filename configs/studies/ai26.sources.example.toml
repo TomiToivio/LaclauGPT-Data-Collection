@@ -1791,3 +1791,35 @@ priority = "P2"
 active = false
 enabled = false
 inactive_reason = "Superseded by yle_uutiset_rss (the broadcaster's main headline feed), which is live and already registered; keeping this topic feed disabled avoids double-counting the same Yle items until an overlap check shows it adds coverage."
+
+# --- Far-right populist sources, added on the owner's instruction (2026-12-08) ---------------
+# Inclusion is a sampling decision about a political field the study analyses, not endorsement.
+# Both are Finnish-language. Both are read, never reproduced wholesale, and their robots files are
+# respected: sarastuslehti.com is a WordPress.com site with a standard robots file; hommaforum.org
+# sets "Content-Signal: search=yes,ai-train=no,use=reference", so material is used for reference
+# and research analysis only and must not enter model training.
+
+[[feed]]
+name = "sarastus_lehti_rss"
+feed_url = "https://sarastuslehti.com/feed/"
+homepage = "https://sarastuslehti.com/"
+arena = "elites"
+language = "fi"
+source_family = "far-right / ethnonationalist ideological publishing"
+sampling_rationale = "Editorial publications of the Finnish far-right ideological field; analysed as ideological articulation, not as news. Feed validated 2026-12-08 (10 items)."
+priority = "P1"
+enabled = true
+known_limitation = "The feed carries title, link and a teaser that ends in 'Lue loppuun'; full text needs article extraction, which the generic RSS collector does not do."
+
+[[feed]]
+name = "hommaforum_recent_posts"
+feed_url = "https://hommaforum.org/index.php?action=.xml;type=rss2"
+homepage = "https://hommaforum.org/index.php"
+arena = "grassroots"
+language = "fi"
+source_family = "far-right grassroots discussion forum"
+sampling_rationale = "User-generated discussion of the Finnish far-right grassroots; one of the field's longest-running forums. Feed validated 2026-12-08 (5 items, SMF recent-posts stream)."
+priority = "P2"
+enabled = true
+known_limitation = "SMF serves only the five most recent posts across the whole forum, and board-scoped feeds return nothing, so this samples a rolling stream rather than threads. Posts are usernames and personal speech: the grassroots anonymisation policy applies."
+robots_note = "Content-Signal: search=yes,ai-train=no,use=reference — reference and analysis only, never training data."
