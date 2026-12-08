@@ -122,3 +122,32 @@ settled — a wrong handle would silently collect a different account's videos.
 
 Accounts that could not be verified from this host: the European Parliament's MEP pages return 403 to
 this machine, so Wikidata — not the institution — is the provenance for the EP actors.
+
+## All-topic protest sweep (owner rule: regardless of cause)
+
+The rule is now written into the config: a group enters by being a Finnish protest or movement
+organisation, not by being sympathetic, important or on-topic. Every feed below returned dated items
+when registered on 2026-12-08.
+
+| Topic | Organisations | Feed |
+|---|---|---|
+| Animal rights | Oikeutta eläimille, Animalia | both (10 items each) |
+| Human rights | Ihmisoikeusliitto, Amnesty Finland | both |
+| Peace | Sadankomitea | 10 |
+| Disability rights | Kynnys | 10 |
+| Feminist | Naisasialiitto Unioni | 10 |
+| Trans rights | Trasek, Seta | both |
+| Students | SYL | 10 |
+| Climate | Ilmastofoorumi, Elokapina, Greenpeace Suomi | Ilmastofoorumi only (10); the other two publish accounts, not feeds |
+| Anti-poverty | EAPN Finland | 10 |
+| Labour | SAK, JHL, PAM, Tehy, OAJ, Akava | five feeds (25, 12, 25, 10, 25) |
+| Nationalist | Suomen Sisu, Sinimusta liike | both |
+| Counter-mobilisation | Varisverkosto | 10 |
+| Civic umbrella | Kansalaisareena | 9 |
+
+**Not collected, with the reason:** `ps-nuoret.fi` returned 0 bytes to this host (unverified, so not
+added), and `rauhanpuolustajat.fi` returns an empty shell with no feed. Greenpeace Suomi has no feed at
+the probed paths; its Instagram and TikTok are in the account list instead.
+
+Suomen Sisu was already registered (`suomen_sisu_feed`); the `www.` variant the owner supplied serves the
+same 10-item feed.

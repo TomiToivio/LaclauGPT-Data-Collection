@@ -110,3 +110,27 @@ global_parliamentary_ai:
     ChiOnwurah: "UK shadow digital/science brief, AI scrutiny"
     avhuffelen: "Dutch digitalisation portfolio covering AI"
   rule: "An account enters only when its AI activity can be stated in one line."
+
+# All-topic sweep of Finnish protest groups (owner rule 2026-12-08: collect them regardless of cause).
+# One line per organisation: feed where one exists, accounts where the site publishes none.
+protest_events_all_topics:
+  rule: "A group enters by being a Finnish protest or movement organisation, not by being sympathetic or important. Topic balance is a sampling question, not an inclusion filter."
+  organisations:
+    animal_rights: [oikeutta_elaimille, animalia]
+    human_rights: [ihmisoikeusliitto, amnesty_finland]
+    peace: [sadankomitea]
+    disability_rights: [kynnys]
+    feminist: [naisunioni]
+    trans_rights: [trasek, seta]
+    students: [syl]
+    climate: [ilmastofoorumi, elokapina, greenpeace_suomi]
+    anti_poverty: [eapn_finland]
+    labour: [sak, jhl, pam, tehy, oaj, akava]
+    nationalist: [suomen_sisu, sinimusta_liike]
+    counter_mobilisation: [varisverkosto]
+    civic_umbrella: [kansalaisareena]
+  no_feed:
+    greenpeace_suomi: {instagram: greenpeacesuomi, tiktok: greenpeacesuomi, note: "no feed at the probed paths"}
+    elokapina: {instagram: Elokapina, note: "no feed"}
+    rauhanpuolustajat: {note: "site returns an empty shell; nothing to collect yet"}
+    ps_nuoret: {note: "site returned 0 bytes to this host; unverified, not added"}
