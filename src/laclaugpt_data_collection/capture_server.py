@@ -497,13 +497,16 @@ class Handler(BaseHTTPRequestHandler):
             self._json(422, {"error": "partial or unsuccessful media response"})
             return
         url = str(metadata.get("url") or "")
+        # #178: the page the media request came from. TikTok's CDN answers from a URL the
+        # page state never carries, so this is the only stable path back to the record.
+        document_url = str(metadata.get("document_url") or "")[:2048]
         mime_type = str(metadata.get("mime_type") or "")
         host = (urlparse(url).hostname or "").casefold()
         if not is_tiktok_media_host(host) or not mime_type.casefold().startswith("video/"):
             self._json(400, {"error": "unsupported media origin or type"})
             return
         try:
-            result = self.server.media_handoff.capture(url, body, mime_type)
+            result = self.server.media_handoff.capture(url, body, mime_type, document_url)
         except Exception:  # noqa: BLE001 - never echo signed URLs or credentials
             with self.server.lock:
                 self.server.stats["media_rejected"] += 1
