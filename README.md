@@ -42,7 +42,7 @@ New here? [A researcher's walkthrough of collection](docs/RESEARCHER_WALKTHROUGH
 
 ## Research and methodology
 
-- [Current paper draft](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md) — unpublished, written and edited only by Tomi Toivio.
+- [Four manuscripts](https://github.com/TomiToivio/LaclauGPT/blob/main/MANUSCRIPTS.md) — separate unpublished publications, written and edited only by Tomi Toivio; only the AI26 project plan has a dated deadline.
 - [Theory and methodology](https://github.com/TomiToivio/LaclauGPT/blob/main/THEORY.md) — Ernesto Laclau and Chantal Mouffe, supported by computational social science.
 - [Research website](https://tomitoivio.github.io/LaclauGPT/) · [Roadmap](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/ROADMAP.md).
 

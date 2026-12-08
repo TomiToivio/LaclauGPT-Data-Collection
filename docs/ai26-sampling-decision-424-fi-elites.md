@@ -70,6 +70,6 @@ anyone asking.
 
 - Recompute the final frozen frame by arena × language × source and identify the denominator/window.
 - Confirm independent double-coded cases for every subgroup agreement estimate.
-- Apply the final wording in `PAPER_DRAFT.md` in the main LaclauGPT repository, which is the governing paper draft; this Collection decision record does not modify the locked paper automatically.
+- Apply the final wording in `LaclauGPT_Ideological_Contestation_Over_AI.md` in the main LaclauGPT repository, which is the governing AI26 project plan; this Collection decision record does not modify the locked manuscript automatically.
 
 Language provenance for this cell improved on 2026-11-15: 70 blank labels were resolved by the backfill described in `docs/AI26_RSS_BODY_ENRICHMENT.md`, and enrichment now labels records as it fetches them (#423). The cell's size did not change, because the missing evidence was never text — it was actors.

@@ -7,7 +7,7 @@ study: ai26
 title: Ideological contestation over AI
 timezone: UTC
 reference_case: true
-paper: https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md
+paper: https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md
 collection_codebook: ai26.collection-codebook.yaml
 source_manifest: ai26.sources.example.toml
 
