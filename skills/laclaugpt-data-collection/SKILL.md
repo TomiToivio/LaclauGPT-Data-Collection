@@ -188,15 +188,14 @@ Inspect the diff and run the public-tree check before pushing. A passing local t
 
 NooPunk is the primary collection desktop and acts as administrator when Tomi is absent. Owner decision #614 (2026-12-08): AI26 is the only active project; former FI27 is a Finnish political communication sampling stream within it. Keep AI26 running 24/7 independently of daily agent runs. Preserve source identity and historical FI27 provenance; new collection uses AI26 after verified source-by-source cutover. AI26 remains text-only, including textual TikTok/Instagram metadata and existing transcripts; do not activate media downloading. The pre-cutover service names and historical report identifiers below describe prior deployment, not a second project to activate. Follow docs/AI26_COLLECTION_CUTOVER.md before changing production.
 
-Use **one skill, two independently scheduled jobs**. Both load this exact skill from the validated checkout at each invocation. Agents are social scientists and social data scientists: integrate theory, method, domain knowledge, philosophy, reproducible computation and critical reflection. Engage with real-world social problems and democratic debate responsibly; report evidence and uncertainty rather than inventing conclusions or impersonating participants. Research is not an excuse for unsolicited political outreach.
+Use **one skill, one daily scheduled job**. It loads this exact skill from the validated checkout at each invocation. Agents are social scientists and social data scientists: integrate theory, method, domain knowledge, philosophy, reproducible computation and critical reflection. Engage with real-world social problems and democratic debate responsibly; report evidence and uncertainty rather than inventing conclusions or impersonating participants. Research is not an excuse for unsolicited political outreach.
 
 ### Which machine collects what (owner, 2026-12-07)
 
 Collection is not "the collection host": each machine has a specific source duty, and a machine being up
 says nothing about whether its sources are being harvested.
 
-- **NooPunk** — Firefox capture for `ai26` and `fi27` (`ai26-capture.service`, `fi27-capture.service`), plus
-  the `fi27-noopunk-collect.timer` RSS/API path. This is the only host with an authenticated browser.
+- **NooPunk** — AI26 Firefox capture (`ai26-capture.service`) and the AI26 Eduskunta timer. This is the only host with an authenticated browser. Former FI27 units were reported retired; verify actual status without reactivating them.
 - **Laskin** — the hourly AI26 collection cron (`:10`, `run_ai26_laskin_collect.sh`) for the non-browser
   sources. It does **not** do browser capture, and it must not do AI26 media work: AI26 is text-only, so
   `media_analysis_enabled` must stay unset there. Video-bearing posts are routed away from Laskin.
@@ -227,8 +226,7 @@ ethnography, in that order.
   `begin` and has to be closed by an operator. Reserve the final tool calls for it: a run that
   spends its whole budget on research and records nothing durable is a failed run, not a thorough
   one, and `partial` with a stated shortfall is the honest outcome.
-- Keep the desktop browser and the continuous collectors (`ai26-capture`, `fi27-capture`,
-  `fi27-noopunk-collect.timer`) outside the job. It verifies them; it does not become them.
+- Keep the desktop browser and the continuous AI26 collectors outside the job. It verifies them; it does not become them.
 - Delivery is Telegram. Email has never been verified from NooPunk, so it is untested rather than
   working — say which channels actually delivered.
 - Verify the registered next-run time with `hermes cron list` and one successful execution before
