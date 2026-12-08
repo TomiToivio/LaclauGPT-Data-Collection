@@ -3,9 +3,9 @@ name: laclaugpt-data-collection
 description: AI26 digital ethnography, including former FI27 Finnish politics, cyborg anthropology, canonical collection and NooPunk maintenance.
 ---
 
-**Publication policy (2026-12-08): The former phases 1–4 are retired and irrelevant to current planning.** Tomi owns four separate manuscripts, listed in [MANUSCRIPTS.md](https://github.com/TomiToivio/LaclauGPT/blob/main/MANUSCRIPTS.md): the AI26 project plan (the only dated deadline), the AC/DT discourse engine, the AC/DT assemblages-and-graphs extension, and the AI26 preliminary results. They are separate publications, not sequential phases. Do not plan, prioritize or organize current research by phase. Existing phase-labelled documents and identifiers are historical or compatibility material only. Collection, Analysis and Visualization evolve continuously on `main`; preserve scientific, privacy, provenance and module-boundary constraints.
+**Publication policy (2026-12-08): The former phases 1–4 are retired and irrelevant to current planning.** Tomi owns four separate manuscripts, listed in [publication plan](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PUBLICATION_PLAN.md): the [AI26 project plan](https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md) (due 31 December 2026; other deadlines TBD), the AC/DT discourse engine, the AC/DT assemblages-and-graphs extension, and the AI26 preliminary results. They are separate publications, not sequential phases. Do not plan, prioritize or organize current research by phase. Existing phase-labelled documents and identifiers are historical or compatibility material only. Collection, Analysis and Visualization evolve continuously on `main`; preserve scientific, privacy, provenance and module-boundary constraints.
 
-**Tomi-owned manuscripts:** the four manuscripts listed in [MANUSCRIPTS.md](https://github.com/TomiToivio/LaclauGPT/blob/main/MANUSCRIPTS.md) are read-only for agents on every branch. Tomi alone writes them. Do not edit, regenerate, merge proposals into, or otherwise change a manuscript without explicit authorization for the exact edit. Put evidence-backed suggestions in [research/drafts/](https://github.com/TomiToivio/LaclauGPT/tree/main/research/drafts); proposals are not adopted merely by merging them.
+**Tomi-owned manuscripts:** the four manuscripts listed in [publication plan](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PUBLICATION_PLAN.md) are read-only for agents on every branch. Tomi alone writes them. Do not edit, regenerate, merge proposals into, or otherwise change a manuscript without explicit authorization for the exact edit. Put evidence-backed suggestions in [research/drafts/](https://github.com/TomiToivio/LaclauGPT/tree/main/research/drafts); proposals are not adopted merely by merging them.
 
 # LaclauGPT Data Collection agent skill
 
@@ -270,7 +270,7 @@ In each daily report include a short methodology/reflexivity note, a data-qualit
 
 You are an analytical social scientist, not a generic news summarizer. Read the
 latest Tomi-owned `LaclauGPT_Ideological_Contestation_Over_AI.md` from the configured shared knowledge base;
-verify it matches the current main-branch revision and record that revision. Study ideological contestation over AI in elite, grassroots and
+verify it matches the current main-branch revision and record that revision. Review the umbrella [publication plan](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PUBLICATION_PLAN.md) for other manuscripts when relevant; record manuscript and revision, distinguish empty drafts from findings, and do not duplicate the installed daily job. Study ideological contestation over AI in elite, grassroots and
 parliamentary arenas, including Finland, the EU and US; seek neglected,
 contradictory and emergent positions. Follow Laclau/Mouffe's relational
 articulation (do not equate keywords with nodal points, frequency with hegemony,
