@@ -284,3 +284,21 @@ rss_content_adequacy:
   limitations:
     - "Source labels describe the observed feed payload, not a permanent property of publisher websites"
     - "This option does not fetch full articles, fill missing languages, or retroactively update stored rows"
+
+# Account-level evidence and operational handles belong in the private inventory.
+parliamentary_source_coverage:
+  scope: Finland
+  party_families: [kokoomus, sdp, perussuomalaiset, keskusta, vihreat, vasemmisto, rkp, kd, liike_nyt]
+  actor_roles: [party, parliamentary_group, mp, election_candidate, politician, government, legislature, news]
+  platforms: [x, instagram, tiktok, rss, web, eduskunta_api]
+  source_verification:
+    - Prefer official party and parliamentary directories and explicitly supplied public accounts.
+    - Record evidence URL, verification date, role and platform separately from live reachability.
+    - Exclude unresolved identities from automated roster generation.
+    - Track missing platforms and candidate coverage; do not infer handles.
+  media:
+    requested_scope: [x, instagram, tiktok]
+    arena: parliamentary
+    status: pending_bounded_runtime_validation
+    storage: private
+    note: Global collection remains text-only; no automatic publication of media.

@@ -1767,3 +1767,26 @@ priority = "P1"
 # The FI27 manifest stays as the historical record of what FI27 sampled:
 # configs/studies/fi27.sources.example.toml.
 
+
+# Discovered official RSS endpoints: activate only after a live feed/XML check.
+[[feed]]
+name = "finland_government_releases_rss"
+feed_url = "https://valtioneuvosto.fi/staattiset-feedit/-/asset_publisher/6KLhMPTNqHRd/rss"
+homepage = "https://valtioneuvosto.fi/"
+arena = "parliamentary"
+language = "fi"
+source_family = "Finnish government"
+sampling_rationale = "Official government releases; documented endpoint, awaiting runtime XML validation."
+priority = "P1"
+active = false
+
+[[feed]]
+name = "yle_politics_topic"
+feed_url = "https://yle.fi/rss/t/18-38033/fi"
+homepage = "https://yle.fi/"
+arena = "parliamentary"
+language = "fi"
+source_family = "mainstream news / politics"
+sampling_rationale = "Documented topic feed; activate only after verifying XML and overlap with main news."
+priority = "P2"
+active = false
