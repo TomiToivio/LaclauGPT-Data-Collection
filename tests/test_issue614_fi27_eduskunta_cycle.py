@@ -196,10 +196,11 @@ def test_api_failure_is_a_partial_cycle_not_a_crash() -> None:
 
 def test_zero_writes_with_page_cap_is_degraded_not_healthy() -> None:
     sink = FakeSink()
-    fetch = lambda payload: quick_search_response(
-        int(payload["startFromIndex"]), 20, 93221,
-        ["2026-09-01T09:00:00+00:00"],
-    )
+    def fetch(payload: dict) -> dict:
+        return quick_search_response(
+            int(payload["startFromIndex"]), 20, 93221,
+            ["2026-09-01T09:00:00+00:00"],
+        )
     summary = run_cycle(
         settings=FakeSettings(), sink=sink, queries=["tekoäly"], collection_id="ai26",
         max_pages=1, write_limit=10,
