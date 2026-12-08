@@ -89,6 +89,22 @@ gender filters, so a plain page load shows a subset. Unioning those filters on 2
 - The gallery grows as nominations arrive. The enumeration is re-run, never hand-edited, so a new
   candidate appears with their published link or not at all.
 
+### Sitting MPs
+
+The party's own MP list is the only acceptable route: a page per person, read from the party
+domain. Read on 2026-12-08:
+
+| Party | MP pages read | Publish their own account | Note |
+| --- | --- | --- | --- |
+| Vasemmistoliitto | 11 | **11 Instagram** | none publishes X or TikTok on the party page |
+| Perussuomalaiset | 45 | **0** | the pages link the party account only; personal accounts are a gap |
+
+A handle is accepted only when it contains the MP's surname — that is what separates a personal
+account from the party's site-wide link, which appears on every page. The remaining seven parties
+publish their MP list in other page structures (`keskusta.fi/meista/ihmiset/kansanedustajat/`,
+`sfp.fi/kontakt/riksdagsledamoter/`, and unverified paths for Kokoomus, SDP, KD and Liike Nyt);
+each needs its own pattern before it is read.
+
 Re-running the enumeration on the other eight parties is the same procedure against their own
 candidate pages once those pages exist. Sitting MPs are a separate, per-person verification job:
 about two hundred people, each linked to a party page or an official profile, unverifiable ones
