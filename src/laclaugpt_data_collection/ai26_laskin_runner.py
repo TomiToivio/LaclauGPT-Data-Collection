@@ -29,7 +29,7 @@ from .collectors.mastodon import MastodonCollectionError, MastodonCollector
 from .collectors.openalex import OpenAlexCollector
 from .collectors.podcast import PodcastTranscriptCollector
 from .collectors.rss import RSSCollector
-from .collectors.youtube import YouTubeCollector
+from .collectors.youtube import TRANSCRIPT_LANGUAGES, YouTubeCollector, discover_channel_videos
 from .config import Settings
 from .distributed_capture import DistributedCaptureSink, HollowRecordError
 from .distributed_jobs import (
@@ -80,6 +80,8 @@ _NON_BROWSER_TABLES = (
     "bluesky_account",
     "mastodon_account",
     "youtube_source",
+    "threads_account",
+    "telegram_channel",
     "scholarly_query",
 )
 
@@ -87,7 +89,8 @@ _NON_BROWSER_TABLES = (
 # pyproject.toml's phase1-non-browser aggregate extra. Kinds absent here use core deps.
 _OPTIONAL_DEPENDENCY_CONTRACT: dict[str, tuple[str, tuple[str, ...]]] = {
     "mastodon_account": ("mastodon", ("mastodon",)),
-    "youtube_source": ("youtube", ("yt_dlp",)),
+    "telegram_channel": ("telegram", ("telethon",)),
+    "youtube_source": ("youtube", ("yt_dlp", "youtube_transcript_api")),
     "scholarly_query": ("documents", ("arxiv",)),
 }
 
@@ -364,11 +367,36 @@ def _records_for_job(
         )
         return stamped_result(result)
 
+    if kind == "telegram_channel":
+        from .collectors.telegram import TelegramCollector, collect_public_channel
+
+        result = collect_public_channel(TelegramCollector(
+            str(row.get("channel_url") or ""), limit=min(per_source_limit, 50),
+            api_id=int(os.environ.get("LACLAUGPT_TELEGRAM_API_ID", "0")) or None,
+            api_hash=os.environ.get("LACLAUGPT_TELEGRAM_API_HASH"),
+            session=os.environ.get("LACLAUGPT_TELEGRAM_SESSION"),
+        ))
+        return stamped_result(result)
+
+    if kind == "threads_account":
+        from .collectors.threads import ThreadsCollector
+
+        result = ThreadsCollector(
+            str(row.get("handle") or ""), token=os.environ.get("LACLAUGPT_THREADS_ACCESS_TOKEN", ""),
+            query=str(row.get("query") or ""), limit=min(per_source_limit, 50)
+        ).collect()
+        return stamped_result(result)
+
     if kind == "youtube_source":
         urls = row.get("video_urls") or ([] if not row.get("video_url") else [row["video_url"]])
+        if not urls and row.get("channel_url"):
+            urls = discover_channel_videos(str(row["channel_url"]), limit=min(per_source_limit, 100))
         if not urls:
             raise SourceJobError("missing_video_urls")
-        result = YouTubeCollector([str(v) for v in urls], page_size=per_source_limit).collect()
+        result = YouTubeCollector(
+            [str(v) for v in urls], page_size=per_source_limit, transcript_only=True,
+            caption_languages=tuple(row.get("caption_languages") or TRANSCRIPT_LANGUAGES)
+        ).collect()
         return stamped_result(result)
 
     if kind == "web_source":
@@ -1142,3 +1170,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
