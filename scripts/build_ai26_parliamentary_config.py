@@ -12,9 +12,9 @@ from pathlib import Path
 import yaml
 
 PLATFORMS = {
-    "x": "https://x.com/",
-    "instagram": "https://www.instagram.com/",
-    "tiktok": "https://www.tiktok.com/@",
+    "x": "https://x.com/{handle}",
+    "instagram": "https://www.instagram.com/{handle}/",
+    "tiktok": "https://www.tiktok.com/@{handle}",
 }
 VERIFIED = {"official_link", "owner_supplied"}
 
