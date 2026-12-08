@@ -20,6 +20,8 @@ from typing import Any
 
 import yaml
 
+from .codebook_scope import load_scope, partition_rows
+from .codebook_scope import summary as scope_summary
 from .collectors.arxiv import ArxivCollector
 from .collectors.base import CollectionResult
 from .collectors.bluesky import BlueskyCollector
@@ -575,6 +577,7 @@ def run_phase1_laskin(
     dispatch: Any | None = None,
     dispatch_lease_seconds: int = 1800,
     capabilities: Any = None,
+    codebook: str | Path | None = None,
 ) -> dict[str, Any]:
     routed = collection_id or settings.project_id
     if routed != settings.project_id:
@@ -582,7 +585,12 @@ def run_phase1_laskin(
     if rotation is None:
         rotation = int(time.time() // 3600)
 
+    scope = load_scope(codebook) if codebook else None
     all_jobs = load_non_browser_jobs(source_manifest)
+    if scope is not None:
+        all_jobs, paused_jobs = partition_rows(all_jobs, scope)
+    else:
+        paused_jobs = []
     setup_errors = preflight_optional_dependencies(all_jobs)
     if setup_errors:
         return {
@@ -630,6 +638,7 @@ def run_phase1_laskin(
         per_feed_limit=rss_feed_depth,
         limit=rss_limit,
         rotation=rotation * rss_feeds,
+        codebook_scope=scope,
     )
     remaining = max(limit - int(rss.get("records_synced", 0)), 0)
     created = int(rss.get("records_new", 0))
@@ -907,6 +916,7 @@ def run_phase1_laskin(
     }
     return {
         "status": "partial" if errors or any(o.get("access_constrained") for o in source_outcomes) else "ok",
+        "codebook_scope": scope_summary(scope, active=len(all_jobs), paused=len(paused_jobs)),
         "project_id": settings.project_id,
         "collection_id": routed,
         "worker_id": worker_id,
@@ -1050,6 +1060,12 @@ def main(argv: list[str] | None = None) -> int:
         default=1800,
         help="lease length for claimed jobs; must exceed one collection cycle",
     )
+    parser.add_argument(
+        "--codebook",
+        default=os.environ.get("LACLAUGPT_CODEBOOK"),
+        help=("shared codebook YAML (#222). Its scope.arenas decides which sources run; "
+              "out-of-scope sources are paused, never deleted"),
+    )
     args = parser.parse_args(argv)
 
     settings = Settings()
@@ -1093,6 +1109,7 @@ def main(argv: list[str] | None = None) -> int:
                 LOCALHOST_CAPABILITIES if args.capabilities in {"localhost", "all"}
                 else LASKIN_CAPABILITIES
             ),
+            codebook=args.codebook,
         )
     except STORE_UNAVAILABLE_ERRORS as exc:
         # A store outage should degrade the pipeline and say so, not vanish into a

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from .codebook_scope import partition_rows
 from .collectors.rss import RSSCollector
 from .config import Settings
 from .language import unlabelled_language_warning
@@ -466,6 +467,7 @@ def run_phase1_rss(
     per_feed_limit: int = 10,
     limit: int = 50,
     rotation: int | None = None,
+    codebook_scope: Any = None,
 ) -> dict[str, Any]:
     """Run one bounded Phase 1 RSS batch through canonical local or distributed storage."""
     from .factory import build_record_store
@@ -492,6 +494,10 @@ def run_phase1_rss(
         return bool(published and published < policy.publication_date_floor)
 
     manifest_feeds = load_feed_manifest(source_manifest)
+    if codebook_scope is not None:
+        # #222: the shared codebook decides which arenas this study collects. Out-of-scope
+        # feeds are paused, not removed: their rows and history stay for a later resume.
+        manifest_feeds, _paused_feeds = partition_rows(manifest_feeds, codebook_scope)
     # A deployment (or a test stub) that predates the agent flag must keep running the ordinary
     # scheduled collection: absence of the opt-in is "off", not an AttributeError.
     if getattr(settings, "ai26_hermes_enabled", False) and routed_collection == "ai26":
