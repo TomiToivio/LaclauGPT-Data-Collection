@@ -85,3 +85,18 @@ encyclopaedia calls them.
 Hashtags and queries are discovery, not evidence. A hit says a post is about the theme; it never says
 the post is populist, and never says the account holds a position. Query results are recorded with
 `method = public_search`, and their arena follows the account's public role, not the query.
+
+## Protest events and movement sources (2026-12-08)
+
+| Source | Feed | Accounts | Role |
+|---|---|---|---|
+| 612 march | none (page only) | none | annual nationalist march, 6 December; sampled as an event |
+| Varisverkosto | `varisverkosto.com/feed/` (10) | — | anti-fascist monitoring / counter-mobilisation |
+| Suomen Sisu | `suomensisu.fi/feed/` (10) | X `SuomenSisu`, IG `suomensisu` | nationalist mobilisation |
+| Seta | `seta.fi/feed/` (10) | IG `seta_ry` | rights mobilisation, the target of "gender" mobilisation |
+| Elokapina | none | IG `Elokapina` | climate mobilisation |
+| Kansalaisareena | `kansalaisareena.fi/feed/` (9) | X `kansalaisareena`, IG `kansalaisareena` | civic-organisation umbrella |
+
+Two rules are recorded with the sources rather than left to memory: an event page is a sampling frame for
+announcements and framings and never evidence of crowd size, and both sides of a confrontation are
+sampled — or the imbalance is stated as a design choice.

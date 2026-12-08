@@ -76,3 +76,19 @@ party_pages:
   rkp: {site: https://www.rkp.fi/, candidates: pending, programme: pending}
   kd: {site: https://www.kd.fi/, candidates: pending, programme: pending}
   liikenyt: {site: https://liikenyt.fi/, candidates: pending, programme: pending}
+
+# Protest events (owner request 2026-12-08). An event is sampled as an event — its date, place and the
+# organisers' framing — never as a crowd to be counted, and its participants are ordinary citizens.
+protest_events:
+  events:
+    - {id: event.612, name: "612 march (6 December)", page: "https://612.fi/", arena: grassroots, feed: none}
+  organisations:
+    varisverkosto: {feed: "https://varisverkosto.com/feed/", role: counter_mobilisation}
+    suomen_sisu: {feed: "https://suomensisu.fi/feed/", x: SuomenSisu, instagram: suomensisu, role: nationalist_mobilisation}
+    seta: {feed: "https://seta.fi/feed/", instagram: seta_ry, role: rights_mobilisation}
+    elokapina: {feed: none, instagram: Elokapina, role: climate_mobilisation}
+    kansalaisareena: {feed: "https://www.kansalaisareena.fi/feed/", x: kansalaisareena, instagram: kansalaisareena, role: civic_umbrella}
+  rules:
+    - "An event page is a sampling frame for announcements and framings; crowd size is never inferred from it."
+    - "Participants are ordinary citizens: anonymised unless they hold a public role."
+    - "Both sides of a confrontation are sampled, or the imbalance is stated as a design choice."
