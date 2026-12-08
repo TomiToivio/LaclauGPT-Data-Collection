@@ -63,6 +63,16 @@ organisational actor** (public, organisational capacity), while **individual mem
 posters are grassroots and anonymised**. This is a provisional rule pending the owner's
 confirmation; it is recorded here rather than silently applied.
 
+
+## Legacy value: `media`
+
+The former FI27 manifest labelled its five mainstream news feeds `arena: media`. Under the
+definition above, a media outlet is an institution of parliamentary democracy, so **new
+collection labels media sources `parliamentary`**. The 621 records merged from FI27 keep their
+original `media` value: they are historical sampling provenance, and #666 forbids bulk
+relabelling. Reports must therefore read `media` as a legacy synonym of `parliamentary` rather
+than as a fourth arena.
+
 ## Consequences for the data
 
 - A record with an unknown or unattributable actor keeps an **empty arena** and is counted as

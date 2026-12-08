@@ -71,6 +71,10 @@ arenas:
       owner confirmation.
     focus: mobilisation around labour, creative work, surveillance, data extraction, environment, data centres and AI risk
 
+# Legacy arena value: FI27-era rows used `media` for mainstream news feeds. New collection
+# labels those sources `parliamentary` (media outlets are institutions of parliamentary
+# democracy); the 621 merged FI27 records keep `media` as historical provenance and are not
+# relabelled. Treat `media` as a legacy synonym, not a fourth arena.
 formation_sampling_cues:
   accelerationism:
     discovery_terms: [abundance, growth, innovation, acceleration, progress, AI race, techno-optimism]
