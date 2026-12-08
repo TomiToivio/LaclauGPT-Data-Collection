@@ -100,3 +100,25 @@ the post is populist, and never says the account holds a position. Query results
 Two rules are recorded with the sources rather than left to memory: an event page is a sampling frame for
 announcements and framings and never evidence of crowd size, and both sides of a confrontation are
 sampled — or the imbalance is stated as a design choice.
+
+## Global parliamentary arena (AI-active only)
+
+Inclusion rule: parliamentary office **and** AI activity documented in one line. Handles verified from
+Wikidata entity data on 2026-12-08 (properties P2002 X, P2003 Instagram, P7085 TikTok), never guessed.
+
+| Actor | Office | AI basis | Accounts |
+|---|---|---|---|
+| Brando Benifei | MEP | co-rapporteur, EU AI Act | X `brandobenifei`, IG `brandobenifei` |
+| Bernie Sanders | US Senate | AI and platform regulation | X `BernieSanders` (office: `SenSanders`), IG `berniesanders` |
+| Todd Young | US Senate | AI legislation and caucus work | X `SenToddYoung`, IG `sentoddyoung` |
+| Peter Kyle | UK MP | digital/AI portfolio (DSIT) | X `peterkyle`, IG `peterkylemp` |
+| Chi Onwurah | UK MP | shadow digital/science brief | X `ChiOnwurah` |
+| Alexandra van Huffelen | NL | digitalisation portfolio, AI policy | X `avhuffelen` |
+
+**One handle needs the owner's confirmation.** The owner supplied `tiktok.com/@sensanders`; Wikidata
+records TikTok as `bernie` and `sensanders` as an Instagram handle, so the supplied link may be the
+Instagram name applied to TikTok. Only the Wikidata-verified TikTok handle is collected until that is
+settled — a wrong handle would silently collect a different account's videos.
+
+Accounts that could not be verified from this host: the European Parliament's MEP pages return 403 to
+this machine, so Wikidata — not the institution — is the provenance for the EP actors.

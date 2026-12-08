@@ -92,3 +92,21 @@ protest_events:
     - "An event page is a sampling frame for announcements and framings; crowd size is never inferred from it."
     - "Participants are ordinary citizens: anonymised unless they hold a public role."
     - "Both sides of a confrontation are sampled, or the imbalance is stated as a design choice."
+
+# Global parliamentary arena: actors in parliamentary office whose AI activity is documented in one
+# line (a rapporteur role, a portfolio, legislation). Prominence alone does not qualify, and no handle
+# is guessed — every handle below came from Wikidata's entity data on 2026-12-08.
+global_parliamentary_ai:
+  arena: parliamentary
+  accounts:
+    x: [BernieSanders, brandobenifei, SenToddYoung, peterkyle, ChiOnwurah, avhuffelen]
+    instagram: [brandobenifei, sentoddyoung, peterkylemp, chionwurahnclmp, berniesanders]
+    tiktok: [bernie]
+  ai_basis:
+    brandobenifei: "co-rapporteur, EU AI Act"
+    BernieSanders: "US senator active on AI and platform regulation"
+    SenToddYoung: "US Senate AI legislation and caucus work"
+    peterkyle: "UK digital/AI portfolio (DSIT)"
+    ChiOnwurah: "UK shadow digital/science brief, AI scrutiny"
+    avhuffelen: "Dutch digitalisation portfolio covering AI"
+  rule: "An account enters only when its AI activity can be stated in one line."
