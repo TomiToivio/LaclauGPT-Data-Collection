@@ -1,5 +1,7 @@
 """Synthetic coverage checks for the consolidated AI26 monitor."""
-from tools.collection_health import arena_coverage, platform_coverage
+from datetime import datetime, timezone
+
+from tools.collection_health import arena_coverage, measure_arena_coverage, platform_coverage
 
 
 def test_ai26_missing_browser_strata_visible():
@@ -43,3 +45,28 @@ def test_arena_coverage_counts_finland_only_from_explicit_country():
     assert result["grassroots"]["unknown_country_records"] == 2
     assert result["parliamentary"]["global_records"] == 0
     assert result["unattributed"]["finland_records"] == 1
+
+
+def test_measured_coverage_returns_aggregate_duplicates_not_identifiers():
+    class FakeCollection:
+        def aggregate(self, pipeline, *, allowDiskUse):
+            assert allowDiskUse
+            if "$addFields" in pipeline[0]:
+                return [{
+                    "_id": {
+                        "arena": "parliamentary", "country": "FI",
+                        "source_type": "parliamentary_speech", "language": "fi",
+                    },
+                    "records": 3, "last_24h": 2,
+                }]
+            assert pipeline[-1]["$group"]["_id"] is None
+            return [{"_id": None, "duplicate_urls": 1, "extra_records": 2}]
+
+    result = measure_arena_coverage(FakeCollection(), {}, datetime.now(timezone.utc))
+    assert result["status"] == "measured"
+    assert result["duplicate_urls"] == 1
+    assert result["extra_records"] == 2
+    assert result["source_yield"] == [{
+        "arena": "parliamentary", "geography": "Finland", "language": "fi",
+        "source_type": "parliamentary_speech", "records": 3, "last_24h": 2,
+    }]
