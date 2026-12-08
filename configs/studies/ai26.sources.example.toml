@@ -1779,6 +1779,7 @@ source_family = "Finnish government"
 sampling_rationale = "Official government releases; documented endpoint, awaiting runtime XML validation."
 priority = "P1"
 active = false
+enabled = false
 
 [[feed]]
 name = "yle_politics_topic"
@@ -1790,3 +1791,4 @@ source_family = "mainstream news / politics"
 sampling_rationale = "Documented topic feed; activate only after verifying XML and overlap with main news."
 priority = "P2"
 active = false
+enabled = false
