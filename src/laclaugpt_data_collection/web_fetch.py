@@ -193,7 +193,7 @@ def _title(value: str) -> str | None:
 
 _PARLIAMENTARY_DOMAINS = frozenset({"finlex.fi", "www.finlex.fi", "eduskunta.fi", "www.eduskunta.fi"})
 _DATE_HEADER = re.compile(
-    r"(?<![\\d.])(?P<day>[0-3]?\\d)\\.(?P<month>[01]?\\d)\\.(?P<year>20\\d{2})(?![\\d.])"
+    r"(?<![\d.])(?P<day>[0-3]?\d)\.(?P<month>[01]?\d)\.(?P<year>20\d{2})(?![\d.])"
 )
 
 
@@ -209,8 +209,8 @@ def _legislative_document_date(html: str, url: str) -> str | None:
     visible = _html_text(html)
     for match in re.finditer(
         r"(?:Julkaistu|Julkaisupäivä|Antopäivä|Annettu|Päiväys|"
-        r"Published|Publication date)\\s*:?\\s*"
-        r"(?P<stamp>[0-3]?\\d\\.[01]?\\d\\.20\\d{2})",
+        r"Published|Publication date)\s*:?\s*"
+        r"(?P<stamp>[0-3]?\d\.[01]?\d\.20\d{2})",
         visible[:12000],
         re.I,
     ):
@@ -220,7 +220,7 @@ def _legislative_document_date(html: str, url: str) -> str | None:
     # Finlex/Eduskunta document headers can put the date directly after the
     # document number; do not grab a random date from the whole document.
     header = visible[:500]
-    if re.search(r"\\b(?:HE|Hallituksen esitys)\\s*\\d{1,4}/20\\d{2}\\s*vp\\b", header, re.I):
+    if re.search(r"\b(?:HE|Hallituksen esitys)\s*\d{1,4}/20\d{2}\s*vp\b", header, re.I):
         match = _DATE_HEADER.search(header)
         if match is not None:
             parsed = parse_source_time(match.group(0))
