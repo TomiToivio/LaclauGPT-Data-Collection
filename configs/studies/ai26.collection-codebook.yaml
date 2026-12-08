@@ -2,10 +2,10 @@
 # Sampling taxonomy only. This guides source/query selection and provenance;
 # it does not perform discourse analysis or assign ideology to records/actors.
 
-version: ai26-collection-v4
+version: ai26-collection-v5
 study: ai26
 purpose: balanced_collection_discovery
-source_of_truth: https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md
+source_of_truth: https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md
 
 # Issue #666: AI26 is the only active study. Former FI27 is a Finnish sampling stream
 # inside it, not a second project (decision recorded in #614). The stream keeps its own
@@ -46,18 +46,41 @@ principles:
   - balance means discursive coverage, not equal quotas for artificially symmetric camps
   - browser targets are bounded sampling strata, not endorsement, opposition or ideological ground truth
 
+arena_contract:
+  version: ai26-arenas-v1
+  source: https://github.com/TomiToivio/LaclauGPT/blob/main/docs/AI26_ARENA_CONTRACT.md
+  topic: AI
+  assignment: contextual_sampling_provenance
+  overlap: permitted_with_evidence
+  unknown: retain_unattributed
+  role_evidence: required_for_public_identity
+  discovery: [official_group_feeds, public_hashtags, public_search, news, social_trends, digital_ethnography]
+  discovery_implies_relevance: false
+  discovery_implies_ideology: false
+  grassroots_privacy: restricted_pending_relevance_and_privacy_review
+  unknown_role_privacy: restricted_pending_role_review
+  public_identity: suppress_identifiers_and_identifying_quotes_unless_public_role_verified
+  operational_watchlists: private
+  source_identity: preserve_in_restricted_records
+
 arenas:
   elites:
+    definition: >-
+      Global AI ideological leaders and influential voices, including researchers, intellectuals, CEOs and their organizations and corporations in that capacity.
     focus: AI labs, researchers, entrepreneurs, intellectuals and adjacent ideological movements
     geography: global
     finnish_priority: high
     note: the identified elite is US-heavy by initial frame; Finnish discovery is active, not implied
   grassroots:
+    definition: >-
+      Ordinary citizens outside public roles, especially AI-focused protest participants and public debate; official group mobilization may be sampled independently of participants.
     focus: mobilisation around labour, creative work, surveillance, data extraction, environment, data centres and AI risk
     geography: global
     finnish_priority: high
     note: includes pro-AI, anti-AI, critical, ambivalent and alternative mobilisations
   parliamentary:
+    definition: >-
+      Public roles in parliamentary democracy and its wider political public sphere, including politicians, officials, researchers, journalists, media, parliaments, governments, parties and universities in those capacities.
     focus: parliamentary, electoral, governmental and regulatory discourse about AI
     geography: global
     finnish_priority: primary
