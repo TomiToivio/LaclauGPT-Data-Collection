@@ -46,7 +46,7 @@ STUDY_CONFIGS = {
         "LACLAUGPT_AI26_STUDY_CONFIG", PRIVATE_ROOT / "collection/ai26/ai26.private.yaml")),
 }
 BACKENDS = {"ai26": 8765}
-EXPECTED_PLATFORMS = {"ai26": ("x", "rss", "tiktok", "instagram", "eduskunta")}
+EXPECTED_PLATFORMS = {"ai26": ("x", "rss", "tiktok", "instagram", "web")}
 UNITS = ["ai26-capture.service", "ai26-eduskunta.timer"]
 RETIRED_UNITS = [
     "fi27-capture.service",
@@ -106,7 +106,7 @@ def arena_coverage(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     by_arena = {row["arena"]: row for row in result}
     for row in rows:
         key = row.get("_id") or {}
-        target = by_arena.get(key.get("arena"), by_arena["unattributed"])
+        target = by_arena.get(str(key.get("arena") or ""), by_arena["unattributed"])
         count, recent = row["records"], row["last_24h"]
         target["global_records"] += count
         target["global_last_24h"] += recent
@@ -131,12 +131,23 @@ def codebook_revision() -> dict[str, Any]:
 
 def measure_arena_coverage(coll: Any, capture: dict[str, Any], cutoff: datetime) -> dict[str, Any]:
     """Read-only aggregate counts, never emit source URLs or participant identifiers."""
-    arena = {"$ifNull": ["$arena", "$source.raw_metadata.arena",
-                         {"$arrayElemAt": ["$provenance.metadata.arena", -1]}, ""]}
+    # Match the existing scalar handoff precedence, including empty strings.
+    arena = {"$cond": [
+        {"$in": [{"$ifNull": ["$arena", ""]}, [""]]},
+        {"$cond": [
+            {"$in": [{"$ifNull": ["$source.raw_metadata.arena", ""]}, [""]]},
+            {"$ifNull": [{"$getField": {"field": "arena", "input": {
+                "$ifNull": [{"$arrayElemAt": ["$provenance.metadata", -1]}, {}]
+            }}}, ""]},
+            "$source.raw_metadata.arena",
+        ]},
+        "$arena",
+    ]}
     rows = list(coll.aggregate([
         {"$addFields": {"_captured": capture}},
         {"$group": {
-            "_id": {"arena": arena, "country": "$source.country"},
+            "_id": {"arena": arena, "country": "$source.country",
+                    "language": "$source.language", "source_type": "$source.source_type"},
             "records": {"$sum": 1},
             "last_24h": {"$sum": {"$cond": [{"$gte": ["$_captured", cutoff]}, 1, 0]}},
         }},
@@ -149,6 +160,16 @@ def measure_arena_coverage(coll: Any, capture: dict[str, Any], cutoff: datetime)
                     "extra_records": {"$sum": {"$subtract": ["$records", 1]}}}},
     ], allowDiskUse=True))
     return {"status": "measured", "arenas": arena_coverage(rows),
+            "source_yield": [
+                {"arena": row["_id"].get("arena") or "unattributed",
+                 "geography": ("Finland" if str(row["_id"].get("country") or "").casefold()
+                               in {"fi", "fin", "finland", "suomi"} else
+                               "unknown" if not row["_id"].get("country") else "other"),
+                 "language": row["_id"].get("language") or "unknown",
+                 "source_type": row["_id"].get("source_type") or "unknown",
+                 "records": row["records"], "last_24h": row["last_24h"]}
+                for row in rows
+            ],
             "duplicate_urls": duplicates[0]["duplicate_urls"] if duplicates else 0,
             "extra_records": duplicates[0]["extra_records"] if duplicates else 0,
             "limitations": [
