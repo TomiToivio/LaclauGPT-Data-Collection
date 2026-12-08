@@ -330,7 +330,7 @@ class CaptureServer(ThreadingHTTPServer):
             for url in urls:
                 rows.append({**account, "url": url})
         if not self.capture_media_inline and getattr(self, "collection_id", "") != "ai26_parliamentary_multimodal":
-            rows.extend(self.cfg.discovery_tour)
+            rows.extend(getattr(self.cfg, "discovery_tour", []))
         for name, row in self.publishers.items():
             rows.append({"platform": "publisher", "name": name, "url": row["homepage"]})
         return rows
@@ -653,7 +653,7 @@ class Handler(BaseHTTPRequestHandler):
                         self.server.stats["x_unattributed_dropped"] += dropped
                 records = kept
             discovery = discovery_match(
-                self.server.cfg.discovery_tour, platform, platform_url
+                getattr(self.server.cfg, "discovery_tour", []), platform, platform_url
             )
             if discovery:
                 # The query describes sampling intent, not geography, relevance or ideology.
