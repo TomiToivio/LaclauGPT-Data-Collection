@@ -398,3 +398,168 @@ def load_snapshot(
             ),
         },
     }
+
+
+# --------------------------------------------------------------------------- feed
+#
+# The feed is the cheap path and the snapshot is the authoritative one. The feed carries the 100 most recent
+# *reports*; the snapshot carries every incident, report and classification ever recorded. Collect the feed
+# first because it costs one request, is never origin-locked, and dates each report by its publication day;
+# take the snapshot when a corpus needs completeness rather than recency, and say which one a figure came from.
+
+#: The AIID's public RSS feed. No origin allowlist, no key, no pagination: one request, one hundred items.
+FEED_URL = "https://incidentdatabase.ai/rss.xml"
+
+#: A feed item's description ends with its citation, ``(https://incidentdatabase.ai/cite/<incident>#<report>)``.
+#: That link is the only place the numeric ids appear: the feed is report-level, and the item's guid is the
+#: report's UUID — a different identifier from either number.
+CITE_REFERENCE = re.compile(r"incidentdatabase\.ai/cite/(\d+)#(\d+)")
+
+
+def citation_ids(description: str) -> tuple[str, str]:
+    """``(incident_id, report_id)`` from a feed description, or two empty strings when it carries no citation."""
+    match = CITE_REFERENCE.search(description or "")
+    return (match.group(1), match.group(2)) if match else ("", "")
+
+
+def feed_item_record(
+    entry: Mapping[str, Any],
+    *,
+    feed_url: str = FEED_URL,
+    feed_last_build: str = "",
+    collected_at: str | None = None,
+) -> NormalizedRecord | None:
+    """One feed item as a report record whose text is the AIID **editor's note**, not the article.
+
+    Three different authors write the three prose fields of a feed item, and the record keeps them apart:
+
+    * the ``title`` is the publisher's headline;
+    * the ``link`` is the publisher's article, and it is the record's source identity;
+    * the ``description`` is the AIID editor's note about the report — sometimes empty, sometimes a safety
+      note explaining what was withheld — and it is stored as text with ``text_source: aiid_editor_note``.
+
+    An item with no guid, no link and no citation is not a record anybody could cite, so it is skipped
+    rather than given an invented identity.
+    """
+    guid = _text_or_empty(entry.get("id") or entry.get("guid"))
+    link = _text_or_empty(entry.get("link"))
+    title = _text_or_empty(entry.get("title"))
+    note = _text_or_empty(entry.get("summary") or entry.get("description"))
+    published = _text_or_empty(entry.get("published") or entry.get("updated"))
+    incident_id, report_id = citation_ids(note)
+    if not (guid or link or report_id):
+        return None
+
+    document_id = f"aiid-report-{guid}" if guid else f"aiid-report-{report_id}"
+    cite_url = (
+        f"https://incidentdatabase.ai/cite/{incident_id}#{report_id}"
+        if incident_id and report_id
+        else ""
+    )
+    stamp = collected_at or datetime.now(UTC).isoformat()
+
+    record = NormalizedRecord(
+        document_id=document_id,
+        source_url=link or cite_url,
+        platform="web",
+        text=note,
+        author="AI Incident Database editors" if note else "",
+        language="en",
+        timestamp=published,
+        collected_at=stamp,
+        raw_payload={"rss_item": _jsonable(dict(entry))},
+        raw_content_type="application/rss+xml",
+        collection_provenance=CollectionProvenance(
+            module="aiid-feed",
+            visited_url=feed_url,
+            api_url="",
+            transformations=["rss-2.0"],
+            metadata={
+                "aiid_feed_url": feed_url,
+                "aiid_feed_last_build": feed_last_build,
+                "aiid_incident_id": incident_id,
+                "aiid_report_id": report_id,
+            },
+        ),
+    )
+    record.source.source_type = "aiid_report_note"
+    record.source_native_ids["aiid_report_guid"] = guid
+    if report_id:
+        record.source_native_ids["aiid_report_id"] = report_id
+    if incident_id:
+        record.source_native_ids["aiid_incident_id"] = incident_id
+    record.source.raw_metadata.update(
+        {
+            "aiid_feed_url": feed_url,
+            "aiid_feed_last_build": feed_last_build,
+            "aiid_report_guid": guid,
+            "aiid_incident_id": incident_id,
+            "aiid_report_id": report_id,
+            "report_title": title,
+            "citation_url": cite_url,
+            # Whose words the stored text is: the editors' note about the report, never the article.
+            "text_source": "aiid_editor_note",
+            "text_completeness": "editor_note" if note else "none",
+        }
+    )
+    return record
+
+
+class AIIDFeedCollector:
+    """Collect the AIID's recent reports from its RSS feed.
+
+    The parse step is a method rather than a module-level call so a test can hand in a recorded feed without
+    touching the network; everything else is the same code path a scheduled run would take.
+    """
+
+    def __init__(self, feed_url: str = FEED_URL, *, max_items: int = 100) -> None:
+        self.feed_url = feed_url
+        self.max_items = max_items
+
+    def _parse(self, url: str) -> Any:
+        from .rss import parse_configured_feed
+
+        return parse_configured_feed(url)
+
+    def collect(self) -> Any:
+        """Fetch the feed, bound the window, and record what was seen even when nothing was."""
+
+        from .base import CollectionResult
+
+        try:
+            import feedparser  # noqa: F401  (parse_configured_feed imports it, this reports the extra)
+        except ImportError as exc:  # pragma: no cover - optional dependency
+            raise RuntimeError(
+                "Install laclaugpt-data-collection[feeds] for RSS/Atom support"
+            ) from exc
+
+        result = CollectionResult()
+        result.requests_seen += 1
+        try:
+            parsed = self._parse(self.feed_url)
+        except (OSError, ValueError) as exc:
+            result.warnings.append(f"AIID feed transport failure ({type(exc).__name__})")
+            return result
+
+        status = getattr(parsed, "status", None)
+        if isinstance(status, int) and status >= 400:
+            result.warnings.append(f"AIID feed HTTP failure ({status})")
+            return result
+
+        feed_meta = getattr(parsed, "feed", {}) or {}
+        last_build = _text_or_empty(feed_meta.get("updated") or feed_meta.get("published"))
+        entries = list(getattr(parsed, "entries", [])[: self.max_items])
+        if getattr(parsed, "bozo", False):
+            result.warnings.append(
+                f"AIID feed parsing warning ({type(getattr(parsed, 'bozo_exception', None)).__name__})"
+            )
+
+        result.bodies_seen += 1
+        result.raw_items_seen += len(entries)
+        for entry in entries:
+            record = feed_item_record(entry, feed_url=self.feed_url, feed_last_build=last_build)
+            if record is not None:
+                result.records.append(record)
+        if not result.records and not result.warnings:
+            result.warnings.append("AIID feed carried no citable items")
+        return result
