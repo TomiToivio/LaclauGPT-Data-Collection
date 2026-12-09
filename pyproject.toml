@@ -84,6 +84,8 @@ dev = [
   "pytest-cov>=5,<6",
   "jsonschema>=4.23,<5",
   "mongomock>=4.3,<5",
+  # tests/test_aiid_collector.py builds BSON fixtures; pymongo is the maintained source of `bson`
+  "pymongo>=4.9,<5",
   "ruff>=0.6,<1",
   "mypy>=1.11,<2",
   "rdflib>=7,<8",

@@ -116,6 +116,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
         "Local or distributed backends behind one interface; jobs are leased, not fired and forgotten.",
         [
             "store",
+            "queue_expiry",
             "factory",
             "distributed",
             "distributed_jobs",
