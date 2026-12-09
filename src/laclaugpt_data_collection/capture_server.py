@@ -390,6 +390,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, {"outcome": outcome})
             except (AttributeError, KeyError, TypeError, ValueError) as exc:
                 self._json(400, {"error": str(exc)[:200]})
+            except ImportError:
+                self._json(500, {"error": "capture_failed"})
             return
         raw = self.rfile.read(length) if length else b"{}"
 
