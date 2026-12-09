@@ -38,6 +38,7 @@ CATEGORIES: dict[str, str] = {
     "podcast": "Source adapter",
     "rss": "Source adapter",
     "telegram": "Source adapter",
+    "threads": "Source adapter",
     "x_apify": "Source adapter",
     "youtube": "Source adapter",
     "platforms/instagram": "Source adapter (capture parser)",

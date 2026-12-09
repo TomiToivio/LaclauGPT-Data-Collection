@@ -27,6 +27,8 @@ def test_arena_contract_matches_across_collection_configs() -> None:
     policy = example["arena_contract"]
     assert policy == codebook["arena_contract"]
     assert policy["version"] == "ai26-arenas-v1"
+    # The topic widened when the former FI27 scope became AI26's Finnish arena (#666/#691):
+    # Finnish politics is collected across topics, AI is the topic outside Finland.
     assert policy["topic"] == "Finland: all politics; outside Finland: AI only"
     assert policy["discovery_implies_relevance"] is False
     assert policy["discovery_implies_ideology"] is False

@@ -43,3 +43,30 @@ Test one bounded cycle per source with restricted storage, verify public
 organizational attribution, timestamp, canonical URL, source arena, no media
 references or media downloads and repeat-run deduplication. No live credentials
 or production verification were available for the implementation.
+
+## Protest discovery tools (protest inventory, #247)
+
+Two trackers are named by the research plan as **discovery** tools for grassroots and protest
+material. Neither is an ingestion source, and neither is a sampling frame.
+
+| Tool | What it gives | Status |
+|---|---|---|
+| [Carnegie Global Protest Tracker](https://carnegieendowment.org/features/global-protest-tracker) | Significant anti-government protests since 2017, curated | Reachable. Inclusion threshold misses smaller actions and protests aimed at firms — a silence here is not absence |
+| [Global Protest Tracker](https://globalprotesttracker.com/) | Further protest event leads | Reachable, but its homepage yields **no machine-readable documentation**. Verify publisher, upstream sources, overlap with Carnegie, access method and terms before any automated use |
+
+Rules that follow, and that the register at
+[LaclauGPT docs/COMPARATIVE_SOURCE_REGISTRY.md](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/COMPARATIVE_SOURCE_REGISTRY.md)
+records in full:
+
+- **A tracker supplies leads, not evidence.** An event found there still needs a source record with a
+  canonical URL, a timestamp and an arena assignment before it enters the corpus.
+- **Deduplicate across trackers while retaining each source's account** — two trackers describing the same
+  march are not two protests.
+- **Protest traces support claims about observed participants and discourse.** Estimating national sentiment
+  requires a separate sampling design; a tracker cannot license it.
+- **Identifiable participant testimony is not a dataset.** Keep it in separately governed storage.
+
+Neither tool is wired into collection, and this entry does not authorise adding them. The global collection
+rules remain target design until the Finnish parliamentary pilot is validated.
+
+LaclauGPT
