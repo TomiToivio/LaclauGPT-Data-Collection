@@ -7,6 +7,13 @@
  * the extension. With no backend reachable, navigation stays idle — passive
  * capture on pages the researcher visits still works.
  *
+ * ONE TAB, NEVER A SECOND WINDOW. Two rules learned on the live capture profiles:
+ *   * loading the add-on adds nothing: the tour waits one interval before its first
+ *     visit, so attaching the extension cannot open a tab by itself;
+ *   * the tour drives the tab that is already there (the active tab of the browser)
+ *     instead of creating one per visit, and never closes it — closing the last tab
+ *     would take the window with it, which is the churn that made platforms throttle us.
+ *
  * This replaces the legacy TikTok content-script auto-navigation
  * (search/hashtag/user jumps driven by a hard-coded in-extension target
  * list): target lists are sensitive configuration and now live only in the
@@ -23,7 +30,6 @@
   const SCROLLS_PER_VISIT = 10;
 
   let nextIndex = 0;
-  let currentTabId = null;
   let busy = false;
 
   async function fetchTour() {
@@ -40,9 +46,29 @@
     }
   }
 
-  async function closeCurrentTab(tabId) {
-    try { await browser.tabs.remove(tabId); } catch {}
-    if (currentTabId === tabId) currentTabId = null;
+  /** The tab the tour drives: the active one, so a visit never opens a tab. */
+  async function tourTab() {
+    const queries = [
+      { active: true, currentWindow: true },
+      { active: true, lastFocusedWindow: true },
+      { active: true },
+      {},
+    ];
+    for (const query of queries) {
+      try {
+        const tabs = await browser.tabs.query(query);
+        const usable = tabs.find(
+          (tab) =>
+            typeof tab.id === "number" &&
+            tab.incognito !== true &&
+            !String(tab.url || "").startsWith("about:"),
+        );
+        if (usable) return usable;
+      } catch (error) {
+        console.warn("[laclaugpt-collector] tab query failed", query, error);
+      }
+    }
+    return null;
   }
 
   async function visitNext() {
@@ -63,8 +89,19 @@
         try { await collectPublisher(item); } finally { busy = false; }
         return;
       }
-      const tab = await browser.tabs.create({ url, active: true });
-      currentTabId = tab.id;
+
+      const tab = await tourTab();
+      if (!tab) {
+        // No tab to drive and no permission to make one: the browser owns windows,
+        // the tour only borrows the tab that is already open.
+        console.warn("[laclaugpt-collector] no tab to drive; skipping this visit");
+        busy = false;
+        return;
+      }
+
+      if (tab.url !== url) {
+        await browser.tabs.update(tab.id, { url, active: true });
+      }
 
       let scrolls = 0;
       const timer = setInterval(async () => {
@@ -75,17 +112,16 @@
 
         if (scrolls >= SCROLLS_PER_VISIT) {
           clearInterval(timer);
-          await closeCurrentTab(tab.id);
           busy = false;
         }
       }, SCROLL_INTERVAL_MS);
     } catch (error) {
       console.warn("[laclaugpt-collector] navigation failed", item, error);
-      currentTabId = null;
       busy = false;
     }
   }
 
   setInterval(visitNext, VISIT_INTERVAL_MS);
-  visitNext();
+  // Deliberately no immediate visitNext(): loading the add-on must not open or
+  // navigate anything. The first visit happens one interval after load.
 })();
