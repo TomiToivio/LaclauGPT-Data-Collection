@@ -64,7 +64,7 @@ relevance:
 arena_contract:
   version: ai26-arenas-v1
   source: https://github.com/TomiToivio/LaclauGPT/blob/main/docs/AI26_ARENA_CONTRACT.md
-  topic: AI
+  topic: "Finland: all politics; outside Finland: AI only"
   assignment: contextual_sampling_provenance
   overlap: permitted_with_evidence
   unknown: retain_unattributed
