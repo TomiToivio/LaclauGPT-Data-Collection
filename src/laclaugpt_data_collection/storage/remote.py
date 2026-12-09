@@ -363,6 +363,54 @@ class MongoRecordStore:
             raise ValueError("AI26 record namespace required")
         return self._collection.find_one({"_id": document_id, "project_id": "ai26", "source.platform": "x"})
 
+    def ai26_handoff_published_candidates(self, *, limit: int = 2000) -> list[dict[str, Any]]:
+        """X records whose source time was repaired but whose handoff was never rebuilt.
+
+        The #680 backfill repaired ``source.created_at``/``source.raw_metadata.unix_timestamp``
+        but the stored ``handoff.published_at`` stayed null for the same rows, so they are
+        invisible to the time-ordered handoff index. These candidates are the rows where the
+        source time now exists but the derived handoff field does not (#706).
+        """
+        if self.project_id != "ai26" or self.collection != "ai26__records":
+            raise ValueError("AI26 record namespace required")
+        return list(self._collection.find({
+            "project_id": "ai26",
+            "source.platform": {"$in": ["x", "twitter"]},
+            "source.created_at": {"$nin": [None, ""]},
+            "handoff.published_at": {"$in": [None, ""]},
+        }).limit(limit))
+
+    def apply_ai26_handoff_published_at(
+        self,
+        document: dict[str, Any],
+        *,
+        published_at: str,
+        provenance: dict[str, Any],
+    ) -> bool:
+        """Guardedly re-derive ``handoff.published_at`` from the repaired source time.
+
+        Only the stated field is written, and only when the stored value is still null:
+        an existing published_at is never overwritten. The write goes through this store
+        (the canonical adapter) and is scoped to the AI26 record namespace (#706).
+        """
+        if self.project_id != "ai26" or self.collection != "ai26__records":
+            raise ValueError("AI26 record namespace required")
+        if not published_at:
+            raise ValueError("published_at must be a derived ISO timestamp")
+        result = self._collection.update_one(
+            {
+                "_id": document["_id"],
+                "project_id": "ai26",
+                "source.platform": {"$in": ["x", "twitter"]},
+                "handoff.published_at": {"$in": [None, ""]},
+            },
+            {
+                "$set": {"handoff.published_at": published_at},
+                "$push": {"provenance": provenance},
+            },
+        )
+        return bool(result.modified_count)
+
     def link_media_reference(
         self,
         *,
