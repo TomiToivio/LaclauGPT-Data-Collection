@@ -123,6 +123,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "distributed_capture",
             "distributed_sync",
             "media_state",
+            "queue_expiry",
             "redis_control",
             "realtime",
             "messaging",
@@ -164,6 +165,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
         "Domain support",
         "Source-family rules that are decisions about the research, not plumbing.",
         [
+            "collectors/aiid",
             "eduskunta",
             "collectors/eduskunta",
             "collectors/news_fi_sv",
