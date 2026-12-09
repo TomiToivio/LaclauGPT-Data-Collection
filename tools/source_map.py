@@ -99,6 +99,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
         [
             "models",
             "url_registry",
+            "promotion",
             "canonical",
             "normalize",
             "interchange",
