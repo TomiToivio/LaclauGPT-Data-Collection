@@ -88,6 +88,7 @@ dev = [
   "mypy>=1.11,<2",
   "rdflib>=7,<8",
   "pyshacl>=0.30,<1",
+  "pymongo>=4.9,<5",
 ]
 
 [project.scripts]
