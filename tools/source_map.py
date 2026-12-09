@@ -28,6 +28,7 @@ END = "<!-- source-map:end -->"
 #: ``collectors/platforms/`` must appear exactly once.
 CATEGORIES: dict[str, str] = {
     # One module per external source family.
+    "aiid": "Source adapter",
     "arxiv": "Source adapter",
     "bluesky": "Source adapter",
     "eduskunta": "Source adapter",
@@ -121,6 +122,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "distributed_capture",
             "distributed_sync",
             "media_state",
+            "queue_expiry",
             "redis_control",
             "realtime",
             "messaging",
@@ -162,6 +164,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
         "Domain support",
         "Source-family rules that are decisions about the research, not plumbing.",
         [
+            "collectors/aiid",
             "eduskunta",
             "collectors/eduskunta",
             "collectors/news_fi_sv",
