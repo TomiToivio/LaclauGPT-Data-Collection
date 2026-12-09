@@ -13,9 +13,9 @@ from pathlib import Path
 import pytest
 
 from laclaugpt_data_collection.background_knowledge import (
+    WIKIPEDIA_LICENSE,
     BackgroundFact,
     BackgroundSourceError,
-    WIKIPEDIA_LICENSE,
     collect,
     fact_id,
     vaalit_facts,
