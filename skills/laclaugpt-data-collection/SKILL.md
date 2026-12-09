@@ -9,6 +9,12 @@ description: AI26 digital ethnography, including former FI27 Finnish politics, c
 
 # LaclauGPT Data Collection agent skill
 
+**Repositories, handoff and the shared description (#244).** The inventory of roles and handoffs is
+[repository roles](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/REPOSITORY_ROLES.md), and the canonical wording of the project description is
+[the shared project description](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PROJECT_DESCRIPTION.md). It owns acquisition and the canonical record and hands canonical records to Data Analysis. The README carries that description between
+`shared-description` markers; `python ../LaclauGPT/scripts/sync_shared_description.py --check README.md`
+proves a copy has not drifted.
+
 > **Branch policy:** `main` is active development; use `issue-<n>` from `main` and reviewed PRs targeting `main`; reserve `stable` for a future approved validated release. Historical phase branches remain archival, not synchronized.
 
 Operate Collection through the same canonical APIs used by the CLI. Never create a separate agent-only collector path.
@@ -34,6 +40,20 @@ CSV/JSONL remains the manual handoff fallback.
 ## Privacy
 
 All operational source lists, cookies, browser state, credentials, private configs, logs, data, downloads and run state belong below ignored `data/` or external secret/configuration management. Never print or return credentials from an agent tool.
+
+## AI26 arena sampling (ai26-arenas-v1)
+
+Follow the [umbrella arena contract](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/AI26_ARENA_CONTRACT.md) and the Collection codebook `configs/studies/ai26.collection-codebook.yaml`. AI is the only topic; all three arenas are global, with Finnish/Swedish prioritization (especially parliamentary and grassroots) and active diversification of Finnish elites.
+
+- **elites:** AI ideological leaders and influential voices, including researchers, intellectuals, CEOs and their organizations in that role.
+- **parliamentary:** public roles in parliamentary democracy and its wider public sphere, including politicians, officials, researchers, media representatives and institutions in that capacity.
+- **grassroots:** ordinary citizens outside public roles, particularly AI protest and public discussion. Discover official protest-group feeds independently of ordinary participants through public hashtags, searches, news, trends and ethnography.
+
+Verify original public statements and official feeds; record date, attribution, selection rationale, access limits and contextual contribution evidence privately. A researcher may occupy different arenas in different contributions. Official group leadership may be elite, mobilization grassroots, or both when evidenced; membership or publisher identity never determines arena or ideology. Preserve existing scalar arena routing, record overlap and evidence in private provenance/fieldnotes rather than overwriting identity, and retain unknowns as unattributed. Record geography and language independently. Do not guess handles or monitor private spaces.
+
+Treat grassroots and unknown-role material as privacy-sensitive: retain canonical source identity only in restricted records and flag it for downstream relevance and privacy review using the existing arena marker (including empty/unattributed). A public role is not established by an account or arena label alone. Analysis owns the relevance gate: irrelevant material is excluded with reason; uncertain material stays pending; relevant material proceeds only with safeguards. Never infer relevance or ideology from tags, source groups or search terms. An official account does not authorize identification of ordinary people it quotes.
+
+In any public report or export, suppress ordinary/unknown-role names, handles, source URLs, native IDs, identifying quotes and identifying contextual combinations; summarize or suppress where necessary. Keep operational watchlists, attribution evidence and row-level reports private. No media downloads, Allas uploads, historical migrations, EP24 disclosure or additional jobs.
 
 ## Hermes operations
 
@@ -174,15 +194,14 @@ Inspect the diff and run the public-tree check before pushing. A passing local t
 
 NooPunk is the primary collection desktop and acts as administrator when Tomi is absent. Owner decision #614 (2026-12-08): AI26 is the only active project; former FI27 is a Finnish political communication sampling stream within it. Keep AI26 running 24/7 independently of daily agent runs. Preserve source identity and historical FI27 provenance; new collection uses AI26 after verified source-by-source cutover. AI26 remains text-only, including textual TikTok/Instagram metadata and existing transcripts; do not activate media downloading. The pre-cutover service names and historical report identifiers below describe prior deployment, not a second project to activate. Follow docs/AI26_COLLECTION_CUTOVER.md before changing production.
 
-Use **one skill, two independently scheduled jobs**. Both load this exact skill from the validated checkout at each invocation. Agents are social scientists and social data scientists: integrate theory, method, domain knowledge, philosophy, reproducible computation and critical reflection. Engage with real-world social problems and democratic debate responsibly; report evidence and uncertainty rather than inventing conclusions or impersonating participants. Research is not an excuse for unsolicited political outreach.
+Use **one skill, one daily scheduled job**. It loads this exact skill from the validated checkout at each invocation. Agents are social scientists and social data scientists: integrate theory, method, domain knowledge, philosophy, reproducible computation and critical reflection. Engage with real-world social problems and democratic debate responsibly; report evidence and uncertainty rather than inventing conclusions or impersonating participants. Research is not an excuse for unsolicited political outreach.
 
 ### Which machine collects what (owner, 2026-12-07)
 
 Collection is not "the collection host": each machine has a specific source duty, and a machine being up
 says nothing about whether its sources are being harvested.
 
-- **NooPunk** — Firefox capture for `ai26` and `fi27` (`ai26-capture.service`, `fi27-capture.service`), plus
-  the `fi27-noopunk-collect.timer` RSS/API path. This is the only host with an authenticated browser.
+- **NooPunk** — AI26 Firefox capture (`ai26-capture.service`) and the AI26 Eduskunta timer. This is the only host with an authenticated browser. Former FI27 units were reported retired; verify actual status without reactivating them.
 - **Laskin** — the hourly AI26 collection cron (`:10`, `run_ai26_laskin_collect.sh`) for the non-browser
   sources. It does **not** do browser capture, and it must not do AI26 media work: AI26 is text-only, so
   `media_analysis_enabled` must stay unset there. Video-bearing posts are routed away from Laskin.
@@ -213,18 +232,16 @@ ethnography, in that order.
   `begin` and has to be closed by an operator. Reserve the final tool calls for it: a run that
   spends its whole budget on research and records nothing durable is a failed run, not a thorough
   one, and `partial` with a stated shortfall is the honest outcome.
-- Keep the desktop browser and the continuous collectors (`ai26-capture`, `fi27-capture`,
-  `fi27-noopunk-collect.timer`) outside the job. It verifies them; it does not become them.
-- Delivery is Telegram. There is no email channel: the owner discontinued it on 2026-12-08. Do not
-  attempt SMTP or IMAP, do not read or request a mail credential, and do not report a missing mail
-  credential as a blocker. Say which channels actually delivered.
+- Keep the desktop browser and the continuous AI26 collectors outside the job. It verifies them; it does not become them.
+- Delivery is Telegram. Email has never been verified from NooPunk, so it is untested rather than
+  working — say which channels actually delivered.
 - Verify the registered next-run time with `hermes cron list` and one successful execution before
   claiming installation. If the scheduler is unavailable, file a redacted issue and defer to the
   host administrator.
 
 ### Mode: ethnography (social science)
 
-Survey social media trends (including TikTok, Instagram Reels, X), mainstream news and new scientific publications. Use independent discovery, existing retrieval, dated primary sources, publisher/DOI metadata and counterexamples; follow the current study questions and compare longitudinally. Apply the theory-guided method below to both study scopes, without conflating them. Submit original source URLs through canonical Collection for pipeline processing, not generated summaries as source content. Register verified feeds through approved interfaces; maintain private source lists and propose evidence-backed, versioned codebook updates for review. Respect TOMI-LOCKED content; never silently change accepted human labels or codebook definitions.
+Survey social media trends (including TikTok, Instagram Reels, X), mainstream news and new scientific publications. Use independent discovery, existing retrieval, dated primary sources, publisher/DOI metadata and counterexamples; follow the current study questions and compare longitudinally. Apply the theory-guided method below to AI26 including its former FI27 sampling stream. Submit original source URLs through canonical Collection for pipeline processing, not generated summaries as source content. Register verified feeds through approved interfaces; maintain private source lists and propose evidence-backed, versioned codebook updates for review. Respect TOMI-LOCKED content; never silently change accepted human labels or codebook definitions.
 
 Create a daily digital ethnography field report even on no-discovery days. Include report ID, Helsinki date, UTC observation interval, author type (agent/human), author reference, study IDs, schema and codebook revisions, research questions, methods/sampling, social-media trends, mainstream news, scientific publications, original links and evidence, analytical interpretations, counterevidence, uncertainty, limitations, ingestion outcomes, proposed source/codebook changes and follow-up. Field reports are interpretations, separate from source observations.
 
@@ -243,6 +260,14 @@ Two shape facts cost a run each if guessed: `delivery` is a **list** of `Deliver
 Target a shared MongoDB collection `laclaugpt_ai26_fi27_field_reports` and an optional `digital_ethnography` field on collection records (reference to report/structured observation, never overwrite source content). Coordinate schema and migrations with Analysis #749 and Visualization #424; use the same validated format for authenticated human and agent reports. Until the shared contract and FI27 endpoint are implemented, use only supported canonical operations for authorized studies, retain unsubmitted reports privately for retry, and label pending operations explicitly. Do not create a competing direct-write path or imply the endpoint already supports FI27.
 
 Deliver the approved, appropriately minimized daily report to the configured Telegram channel and archive it in the private repository. Do not send email: there is no mail channel any more (owner decision, 2026-12-08). Resolve destinations from private configuration; do not guess a channel or disclose raw captures, identifiers, private notes, settings or credentials to public destinations. Preserve delivery receipts and retry idempotently; if a destination is missing or unsafe, record the failure privately. No public-repository field reports or source lists.
+
+### Daily AI26 coverage ledger (issue #666)
+
+Use the existing `tools/collection_health.py --json` in the same daily run, not a second job. Treat AI26 as the only active study. FI27 units are retired: residual active/enabled status is a cutover warning, not a reason to restart them. Historic FI27 documents remain restricted and unchanged.
+
+Include the measured global and Finland counts for each of the three scalar arena routes and a separate unattributed row; global includes Finland. Review unknown geography and language separately (Finnish language is not Finnish location). Record the measurement window, source-type/language yields, zero cells, stored duplicate URL counts, actual attempted versus successful insertions and duplicate attempts from the authorized run ledger. Unknown/inaccessible sources, access limitations and missing denominators must be explicit, not zeros. The checkout codebook revision is not proof of deployed revision; record the latter only when verified.
+
+Use `FieldReport.revisions.codebook`, `methods`, `coverage_gaps`, `limitations` and `ingestion_outcomes` for the private report; no schema change and no public source-level data. A coverage gap guides the next bounded source-discovery task, not ideological inference. Prioritize Finnish parliamentary and grassroots coverage, then diversify Finnish elites beyond dominant institutions while continuing global sources. Document any proposed registrations with verified original statement/feed, date, contribution role, rationale and access limitations in the private watchlist.
 
 ### Mode: maintenance (social data science)
 

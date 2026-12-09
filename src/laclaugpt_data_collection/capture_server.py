@@ -390,6 +390,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, {"outcome": outcome})
             except (AttributeError, KeyError, TypeError, ValueError) as exc:
                 self._json(400, {"error": str(exc)[:200]})
+            except ImportError:
+                self._json(500, {"error": "capture_failed"})
             return
         raw = self.rfile.read(length) if length else b"{}"
 
@@ -497,13 +499,16 @@ class Handler(BaseHTTPRequestHandler):
             self._json(422, {"error": "partial or unsuccessful media response"})
             return
         url = str(metadata.get("url") or "")
+        # #178: the page the media request came from. TikTok's CDN answers from a URL the
+        # page state never carries, so this is the only stable path back to the record.
+        document_url = str(metadata.get("document_url") or "")[:2048]
         mime_type = str(metadata.get("mime_type") or "")
         host = (urlparse(url).hostname or "").casefold()
         if not is_tiktok_media_host(host) or not mime_type.casefold().startswith("video/"):
             self._json(400, {"error": "unsupported media origin or type"})
             return
         try:
-            result = self.server.media_handoff.capture(url, body, mime_type)
+            result = self.server.media_handoff.capture(url, body, mime_type, document_url)
         except Exception:  # noqa: BLE001 - never echo signed URLs or credentials
             with self.server.lock:
                 self.server.stats["media_rejected"] += 1
@@ -646,6 +651,13 @@ class Handler(BaseHTTPRequestHandler):
                     with self.server.lock:
                         self.server.stats["x_unattributed_dropped"] += dropped
                 records = kept
+            if getattr(self.server, "collection_id", "") == "ai26_parliamentary_multimodal":
+                # Refuse out-of-roster authors even when the profile tab was declared.
+                from .distributed_media_runner import parliamentary_record
+                roster = {(row["platform"], row["handle"].lstrip("@").casefold())
+                          for row in self.server.cfg.accounts()
+                          if row.get("arena") == "parliamentary"}
+                records = [record for record in records if parliamentary_record(record, roster)]
             for record in records:
                 # Reconcile a media byte capture that arrived before this API payload
                 # before writing the canonical row. Otherwise the row is persisted with

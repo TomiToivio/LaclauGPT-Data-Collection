@@ -192,3 +192,66 @@ def test_api_failure_is_a_partial_cycle_not_a_crash() -> None:
     assert summary["status"] == "partial"
     assert summary["records_written"] == 0
     assert summary["errors"] and "ConnectError" in summary["errors"][0]
+
+
+def test_a_capped_cycle_that_only_meets_old_records_is_not_a_failure() -> None:
+    """A capped search with nothing new is the collector's steady state, not a fault.
+
+    Measured on NooPunk (run fi27-eduskunta-20261208T175016Z): 96 records scanned, 83
+    outside the study window, 13 already stored, 0 written — and the unit failed every
+    six hours because `page_cap_reached` is true on almost every cycle (the wrapper runs
+    `--max-pages 3`). Coverage stays visible in `warnings`; the exit code no longer
+    reports it as breakage.
+    """
+    sink = FakeSink()
+    def fetch(payload: dict) -> dict:
+        return quick_search_response(
+            int(payload["startFromIndex"]), 20, 93221,
+            ["2026-09-01T09:00:00+00:00"],
+        )
+    summary = run_cycle(
+        settings=FakeSettings(), sink=sink, queries=["tekoäly"], collection_id="ai26",
+        max_pages=1, write_limit=10,
+        floor=datetime(2026, 12, 1, tzinfo=timezone.utc),
+        fetch=fetch, sleep=lambda _: None,
+    )
+    assert summary["records_written"] == 0
+    assert summary["page_cap_reached"] is True
+    assert summary["skipped_before_window"] == 1
+    assert summary["status"] == "ok"
+    assert any("coverage not exhaustive" in w for w in summary["warnings"])
+    assert summary["records_entered"] == 0
+
+
+def test_a_capped_cycle_that_returns_no_records_at_all_stays_degraded() -> None:
+    sink = FakeSink()
+    def fetch(payload: dict) -> dict:
+        return quick_search_response(int(payload["startFromIndex"]), 0, 93221, [])
+    summary = run_cycle(
+        settings=FakeSettings(), sink=sink, queries=["tekoäly"], collection_id="ai26",
+        max_pages=1, write_limit=10,
+        floor=datetime(2026, 12, 1, tzinfo=timezone.utc),
+        fetch=fetch, sleep=lambda _: None,
+    )
+    assert summary["records_scanned"] == 0
+    assert summary["status"] == "degraded"
+    assert any("retrieved no usable record" in w for w in summary["warnings"])
+
+
+def test_a_capped_cycle_where_every_record_is_rejected_stays_degraded() -> None:
+    sink = FakeSink()
+    def fetch(payload: dict) -> dict:
+        # A speech without a start time is rejected by the parser; with nothing stored
+        # and nothing inside the window, the cycle has no explanation for writing zero.
+        response = quick_search_response(int(payload["startFromIndex"]), 1, 1, ["2026-12-02T09:00:00+00:00"])
+        response["results"][0]["puheenvuoro"].pop("aloitushetki", None)
+        return response
+    summary = run_cycle(
+        settings=FakeSettings(), sink=sink, queries=["tekoäly"], collection_id="ai26",
+        max_pages=1, write_limit=10, floor=None,
+        fetch=fetch, sleep=lambda _: None,
+    )
+    assert summary["records_written"] == 0
+    assert summary["records_rejected"] >= 1
+    assert summary["status"] == "degraded"
+    assert any("coverage unverified" in w for w in summary["warnings"])

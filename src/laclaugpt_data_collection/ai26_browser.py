@@ -62,6 +62,43 @@ def _text_browser_settings() -> Settings:
     return settings
 
 
+def _pilot_local_media(settings: Settings) -> bool:
+    """True only when the bounded pilot was explicitly told to keep bytes on local disk.
+
+    Both halves are required: `#653`'s named flag and a filesystem object backend. Either
+    alone keeps the distributed Allas requirement, so a stray flag cannot move research
+    video off the approved store.
+    """
+    return settings.object_backend == "filesystem" and bool(
+        settings.ai26_tiktok_pilot_local_media
+    )
+
+
+def _media_backend(settings: Settings) -> Any | None:
+    """Choose where captured bytes are archived.
+
+    ``None`` means ``CaptureTimeMediaHandoff``'s own filesystem backend under the data
+    root — the localhost smoke test. The distributed pilot gets the existing Allas/S3
+    adapter. Before #178 wired this, the validated local-media flag never reached the
+    backend, so every capture-time upload was still attempted against a quota-blocked
+    bucket and answered 503 (inert escape hatch).
+    """
+    if not settings.ai26_tiktok_pilot or _pilot_local_media(settings):
+        return None
+    return S3MediaBackend(
+        S3ObjectStore(
+            bucket=settings.s3_bucket,
+            endpoint_url=settings.effective_s3_endpoint,
+            region_name=settings.s3_region,
+            access_key_id=settings.effective_s3_access_key,
+            secret_access_key=settings.effective_s3_secret_key,
+            prefix=f"{settings.s3_prefix_root}/{settings.project_id}",
+            signature_version=settings.s3_signature_version,
+            addressing_style=settings.s3_addressing_style,
+        )
+    )
+
+
 def _browser_settings() -> Settings:
     """Resolve the normal text-only profile or the explicit TikTok media pilot.
 
@@ -73,9 +110,10 @@ def _browser_settings() -> Settings:
     inline browser media capture.
     """
     settings = _ai26_settings()
-    if not settings.ai26_tiktok_pilot:
+    settings.validate_parliamentary_media()
+    if not settings.ai26_media_enabled:
         return _text_browser_settings()
-    local_media = settings.object_backend == "filesystem" and settings.ai26_tiktok_pilot_local_media
+    local_media = _pilot_local_media(settings)
     required: list[tuple[str, str]] = [("LACLAUGPT_MONGODB_URI", settings.mongodb_uri)]
     if not local_media:
         required += [
@@ -96,7 +134,9 @@ def _browser_settings() -> Settings:
             "test may instead set LACLAUGPT_AI26_TIKTOK_PILOT_LOCAL_MEDIA=true with "
             "LACLAUGPT_OBJECT_BACKEND=filesystem"
         )
-    settings.capture_media_inline = True
+    settings.capture_media_inline = settings.ai26_tiktok_pilot
+    if settings.ai26_parliamentary_media:
+        settings.capture_media_immediate = False
     return settings
 
 
@@ -329,22 +369,14 @@ def run_backend(
             "(set LACLAUGPT_BROWSER_ALLOW_BRIDGE=1 only to bridge a WSL2 guest to a Windows browser)"
         )
     study = _ensure_ai26_study(study_config)
-    media_backend = None
-    if settings.ai26_tiktok_pilot:
-        # #568: the video response is uploaded before the request returns.  This
-        # backend is the existing S3/Allas adapter, not a second storage stack.
-        media_backend = S3MediaBackend(
-            S3ObjectStore(
-                bucket=settings.s3_bucket,
-                endpoint_url=settings.effective_s3_endpoint,
-                region_name=settings.s3_region,
-                access_key_id=settings.effective_s3_access_key,
-                secret_access_key=settings.effective_s3_secret_key,
-                prefix=f"{settings.s3_prefix_root}/{settings.project_id}",
-                signature_version=settings.s3_signature_version,
-                addressing_style=settings.s3_addressing_style,
-            )
-        )
+    if settings.ai26_parliamentary_media:
+        from .distributed_media_runner import parliamentary_roster
+        parliamentary_roster(study_config)
+
+    # #568: the video response is uploaded before the request returns, through the existing
+    # S3/Allas adapter. #178's localhost hatch (#653) selects the handoff's own filesystem
+    # backend instead, so the bounded test needs no Allas write.
+    media_backend = _media_backend(settings)
     # #378: a host with no MongoDB/S3 credentials still has to be able to capture. Brazil26's
     # backend already degrades to local-only; AI26 used to construct the distributed sink
     # unconditionally and crashed at startup, which is why the Firefox path could not be
@@ -385,7 +417,7 @@ def run_backend(
         capture_media_max_bytes=getattr(settings, "capture_media_max_bytes", 64 * 1024 * 1024),
         allow_bridge=getattr(settings, "browser_allow_bridge", False),
         media_backend=media_backend,
-        collection_id=settings.ai26_collection_id if settings.ai26_tiktok_pilot else "",
+        collection_id=settings.ai26_collection_id if settings.ai26_media_enabled else "",
     )
     server.tiktok_pilot = bool(settings.ai26_tiktok_pilot)
     # The hook is installed only for the distributed pilot.  It records the
@@ -447,7 +479,7 @@ def _mirror_if_distributed(
         study_config=study_config,
         data_root=data_root,
         interval_seconds=interval_seconds,
-        collection_id=settings.ai26_collection_id if settings.ai26_tiktok_pilot else "",
+        collection_id=settings.ai26_collection_id if settings.ai26_media_enabled else "",
     )
 
 
@@ -484,13 +516,14 @@ def run_media(
 ) -> int:
     _ensure_ai26_study(study_config)
     settings = _ai26_settings()
+    settings.validate_parliamentary_media()
     result = run_distributed_media(
         settings,
         study_config=study_config,
         data_root=data_root,
         workers=workers,
         limit=limit,
-        collection_id=settings.ai26_collection_id if settings.ai26_tiktok_pilot else None,
+        collection_id=settings.ai26_collection_id if settings.ai26_media_enabled else None,
         use_lock=True,
     )
     result["study"] = PROJECT_ID

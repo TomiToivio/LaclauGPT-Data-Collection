@@ -33,20 +33,20 @@ def speech_record(item: dict[str, Any], query: str) -> NormalizedRecord:
     """Map the unmodified speech, never highlights or the chair's utterance."""
     speech = item.get("puheenvuoro")
     if item.get("type") != "Puheenvuoro" or not isinstance(speech, dict):
-        raise ValueError("not a speech")
+        raise ValueError("type/puheenvuoro: not a speech")
     identity = str(speech.get("id") or "").strip()
     body = speech.get("puheenvuoro")
     if not identity.startswith("PUH ") or not isinstance(body, str) or not body.strip():
-        raise ValueError("missing speech identity or text")
+        raise ValueError("puheenvuoro.id: invalid identity" if not identity.startswith("PUH ") else "puheenvuoro.puheenvuoro: missing speech text")
     outer_id = item.get("id")
     if outer_id and str(outer_id) != identity:
-        raise ValueError("outer/nested speech identity mismatch")
+        raise ValueError("id/puheenvuoro.id: identity mismatch")
     speaker = speech.get("puhuja") or {}
     person = str(speaker.get("henkilonro") or "")
     name = " ".join(str(speaker.get(key) or "").strip() for key in ("etunimi", "sukunimi")).strip()
     published = parse_source_time(speech.get("aloitushetki"))
     if published is None:
-        raise ValueError("missing or invalid speech start")
+        raise ValueError("puheenvuoro.aloitushetki: missing or invalid speech start")
     stamp = datetime.now(UTC).isoformat()
     # This is explicitly a semantic URI, not an invented official permalink.
     url = "urn:fi:eduskunta:speech:" + quote(identity, safe="")
@@ -122,6 +122,7 @@ def scan_speeches(
     if not query.strip() or not 1 <= page_size <= 20 or not 1 <= max_pages <= 500:
         raise ValueError("invalid bounded speech search")
     result = CollectionResult()
+    rejected = 0
     previous_total = None
     seen: set[str] = set()
     offset = 0
@@ -153,7 +154,16 @@ def scan_speeches(
             try:
                 record = speech_record(item, query)
             except (ValueError, TypeError, AttributeError) as exc:
-                result.warnings.append(f"eduskunta malformed speech: {type(exc).__name__}")
+                rejected += 1
+                identity = str(
+                    (item.get("puheenvuoro") or {}).get("id")
+                    if isinstance(item, dict) and isinstance(item.get("puheenvuoro"), dict)
+                    else (item.get("id") if isinstance(item, dict) else "<unavailable>")
+                )
+                result.warnings.append(
+                    f"eduskunta malformed speech id={identity[:100]!r} "
+                    f"field/error={str(exc)[:160]} ({type(exc).__name__})"
+                )
                 continue
             if record.source_url not in seen:
                 seen.add(record.source_url)
@@ -168,6 +178,8 @@ def scan_speeches(
         time.sleep(0.1)
     else:
         result.warnings.append("eduskunta page cap reached; scan may be incomplete")
+    if rejected:
+        result.warnings.append(f"eduskunta malformed_speeches_dropped={rejected}")
     if isinstance(previous_total, int) and len(seen) != previous_total:
         result.warnings.append(f"eduskunta unique={len(seen)} reported={previous_total}; coverage not exhaustive")
     return result

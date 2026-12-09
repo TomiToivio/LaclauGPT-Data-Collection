@@ -127,3 +127,15 @@ def test_the_source_keeps_the_documented_invariants():
     assert "content-range" in text.lower()
     assert "inlineMediaMaxBytes" in text, "the existing capture bound must stay in force"
     assert '"*://*.tiktokcdn-eu.com/*"' in text
+
+
+def test_the_media_handoff_carries_the_page_the_request_came_from():
+    # #178: the captured URL is *not* the URL any record holds (the CDN answers from a
+    # different path than the signed play address), so the handoff has to say which page
+    # the response belonged to. Without it the verified bytes can never reach the record.
+    text = CAPTURE.read_text(encoding="utf-8")
+    handoff = text[text.index("async function postMediaToBackend") :]
+    handoff = handoff[: handoff.index("function listener")]
+    assert "document_url" in handoff
+    assert "details.documentUrl" in handoff
+    assert "details.originUrl" in handoff

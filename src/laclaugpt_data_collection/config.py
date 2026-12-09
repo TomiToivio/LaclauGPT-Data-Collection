@@ -88,6 +88,7 @@ class Settings(BaseSettings):
     #: The normal AI26 profile stays text-only; this flag is the single opt-in that
     #: turns on inline media and the Allas/Mongo pilot path (#568).
     ai26_tiktok_pilot: bool = False
+    ai26_parliamentary_media: bool = False
     ai26_collection_id: str = "ai26_tiktok_multimodal_test"
     #: #178: keep verified video bytes on local disk for a localhost-only smoke test when the
     #: Allas project quota refuses writes (#396). Off by default and still requires
@@ -179,6 +180,25 @@ class Settings(BaseSettings):
         return os.environ.get("LACLAUGPT_AI26_SOURCE_INVENTORY", "data/config/ai26.sources.toml")
 
     @property
+    def ai26_media_enabled(self) -> bool:
+        return self.ai26_tiktok_pilot or self.ai26_parliamentary_media
+
+    def validate_parliamentary_media(self) -> None:
+        if not self.ai26_parliamentary_media:
+            return
+        if (
+            self.project_id != "ai26"
+            or self.ai26_tiktok_pilot
+            or self.ai26_collection_id != "ai26_parliamentary_multimodal"
+            or not self.mongodb_uri
+            or self.record_backend not in {"auto", "mongodb"}
+            or self.object_backend != "s3"
+            or not self.s3_bucket
+            or not self.effective_s3_endpoint
+        ):
+            raise ValueError("AI26 parliamentary media requires its dedicated collection, MongoDB and S3")
+
+    @property
     def ai26_text_only(self) -> bool:
         """AI26 object storage and media are disabled unless the TikTok pilot is explicit.
 
@@ -186,7 +206,7 @@ class Settings(BaseSettings):
         multimodal exception; it must be opted into, never inferred from a stray S3
         setting left in an operator's environment.
         """
-        return self.project_id.casefold() == "ai26" and not self.ai26_tiktok_pilot
+        return self.project_id.casefold() == "ai26" and not self.ai26_media_enabled
 
     @property
     def distributed_requested(self) -> bool:

@@ -16,7 +16,9 @@ from .extract import (
     AttachmentRef,
     attachments_for,
     bluesky_attachments,
+    instagram_attachments,
     mastodon_attachments,
+    tiktok_attachments,
     x_attachments,
 )
 
@@ -28,7 +30,9 @@ __all__ = [
     "BytesStoreAdapter",
     "attachments_for",
     "bluesky_attachments",
+    "instagram_attachments",
     "mastodon_attachments",
+    "tiktok_attachments",
     "safe_object_key",
     "sniff_mime",
     "x_attachments",

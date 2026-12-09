@@ -117,3 +117,15 @@ def test_outer_chair_and_identity_guard():
     assert record.source.raw_metadata["explicit_reply_target"] is None
     with pytest.raises(ValueError):
         speech_record(item("not-a-speech"), "tekoäly")
+
+
+def test_malformed_warning_identifies_speech_and_field_and_drop_count(monkeypatch):
+    monkeypatch.setattr("laclaugpt_data_collection.collectors.eduskunta.time.sleep", lambda _: None)
+    broken = item("PUH 1/2026/1/1/1")
+    broken["puheenvuoro"]["aloitushetki"] = ""
+    response = {"searchMetadata": {"actualResultCount": 2, "totalResultCount": 2, "startFromIndex": 0},
+                "results": [broken, item("PUH 2/2026/1/1/1")]}
+    result = scan_speeches(lambda _: response, max_pages=1)
+    assert len(result.records) == 1
+    assert any("PUH 1/2026/1/1/1" in w and "aloitushetki" in w for w in result.warnings)
+    assert "eduskunta malformed_speeches_dropped=1" in result.warnings

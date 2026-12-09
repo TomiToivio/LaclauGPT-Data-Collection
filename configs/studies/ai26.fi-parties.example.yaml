@@ -1,0 +1,78 @@
+# Finnish party, movement and elite accounts for AI26 — public-safe example (2026-12-08).
+#
+# This is the *shape* of the account plan, with handles that are public by definition (an
+# organisation's own account). Operational target lists, candidate-level verification state and any
+# private notes live in the local operational config, never in Git.
+#
+# ARENA RULE (owner decision 2026-12-08): the parliamentary arena covers parties, MPs, ministers,
+# officials, journalists and researchers speaking in a public role. Anyone commenting on politics
+# without such a role belongs to the grassroots arena and is anonymised. Arena is sampling provenance,
+# never an ideological classification.
+study: ai26
+timezone: UTC
+window:
+  start: '2026-01-01'
+  end: '2030-12-31'
+platforms:
+  x: {enabled: false}
+  instagram: {enabled: true}
+  tiktok: {enabled: true}
+media:
+  download: true
+  storage: s3
+  verify_checksums: true
+groups:
+  - id: ai26-fi-parties
+    name: Parliamentary parties — first-party accounts
+    arena: parliamentary
+    formation_seed: null
+    notes: >
+      First-party partisan communication, not ground truth. Handles read from the organisations' own
+      sites on 2026-12-08. A party's account is a situated claim in its own voice; nothing about a
+      party's position is inferred from its identity.
+    accounts:
+      x: [kokoomus, persut, keskusta, KDpuolue, ir_rkp, Halla_aho, SariEssayah]
+      instagram: [kokoomus, sosialidemokraatit, perussuomalaiset.rp, suomenkeskusta, vihreat,
+                  vasemmisto, sfprkp, kristillisdemokraatit, liikenyt]
+      tiktok: [sosialidemokraatit, suomenkeskustarp, vasemmistoliitto, sfprkp,
+               perussuomalaiset.rp, vihreat.fi]
+
+  - id: ai26-fi-grassroots-orgs
+    name: Movement, youth and civil-society organisations
+    arena: grassroots
+    formation_seed: null
+    notes: >
+      Mobilisation layer. Organisations are sampled as organisations; their members are ordinary
+      participants and are anonymised unless they hold a public role. A registered party without
+      parliamentary seats sits here, because arena records representation, not sympathy.
+    accounts:
+      x: [SinimustaLiike, duunarit, JHLry, luonnonsuojelu, AmnestyFinland]
+      instagram: [vasemmistonuoret, Elokapina, sakliitot, jhlry, akavary, amnestyfinland,
+                  luonnonsuojeluliitto]
+      tiktok: [vasemmistonuoretofficial, sinimusta.liike, sakliitot, ammattiliitto.jhl]
+
+discovery:
+  # Discovery, not evidence. A hit says a post is about the theme; it never says the post is populist
+  # or the account holds a position.
+  hashtags:
+    ai: [tekoäly, tekoaly, datakeskus, laskentakapasiteetti, algoritmi]
+    politics: [eduskuntavaalit2027, vaalit2027, suomenpolitiikka, hallitus, oppositio]
+    movements: [elokapina, ilmastokriisi, maahanmuutto, kansallismielisyys]
+  queries:
+    ai_and_politics: ["tekoäly hallitus", "tekoäly eduskunta", "datakeskus kunta", "tekoäly valvonta"]
+    grievance: ["sähkön hinta", "leikkaukset", "ostovoima", "maahanmuutto kustannukset"]
+  rules:
+    - "A query result enters the corpus with method = public_search; its arena follows the account's public role, not the query."
+    - "No query may target a private group or a non-public profile."
+
+party_pages:
+  # Re-check these for candidate galleries and programme updates; nominations for 2027 open later.
+  perussuomalaiset: {site: https://www.perussuomalaiset.fi/, candidates: pending, programme: pending}
+  sdp: {site: https://www.sdp.fi/, candidates: pending, programme: pending}
+  kokoomus: {site: https://www.kokoomus.fi/, candidates: pending, programme: pending}
+  keskusta: {site: https://www.keskusta.fi/, candidates: pending, programme: pending}
+  vihreat: {site: https://www.vihreat.fi/, candidates: pending, programme: pending}
+  vasemmisto: {site: https://vasemmisto.fi/, candidates: https://vasemmisto.fi/vaalit-2027/ehdokasgalleria/, programme: https://vasemmisto.fi/tavoiteohjelma/}
+  rkp: {site: https://www.rkp.fi/, candidates: pending, programme: pending}
+  kd: {site: https://www.kd.fi/, candidates: pending, programme: pending}
+  liikenyt: {site: https://liikenyt.fi/, candidates: pending, programme: pending}

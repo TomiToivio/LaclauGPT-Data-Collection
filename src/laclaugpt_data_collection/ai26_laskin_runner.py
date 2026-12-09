@@ -20,6 +20,8 @@ from typing import Any
 
 import yaml
 
+from .codebook_scope import load_scope, partition_rows
+from .codebook_scope import summary as scope_summary
 from .collectors.arxiv import ArxivCollector
 from .collectors.base import CollectionResult
 from .collectors.bluesky import BlueskyCollector
@@ -27,7 +29,7 @@ from .collectors.mastodon import MastodonCollectionError, MastodonCollector
 from .collectors.openalex import OpenAlexCollector
 from .collectors.podcast import PodcastTranscriptCollector
 from .collectors.rss import RSSCollector
-from .collectors.youtube import YouTubeCollector
+from .collectors.youtube import TRANSCRIPT_LANGUAGES, YouTubeCollector, discover_channel_videos
 from .config import Settings
 from .distributed_capture import DistributedCaptureSink, HollowRecordError
 from .distributed_jobs import (
@@ -78,6 +80,8 @@ _NON_BROWSER_TABLES = (
     "bluesky_account",
     "mastodon_account",
     "youtube_source",
+    "threads_account",
+    "telegram_channel",
     "scholarly_query",
 )
 
@@ -85,7 +89,8 @@ _NON_BROWSER_TABLES = (
 # pyproject.toml's phase1-non-browser aggregate extra. Kinds absent here use core deps.
 _OPTIONAL_DEPENDENCY_CONTRACT: dict[str, tuple[str, tuple[str, ...]]] = {
     "mastodon_account": ("mastodon", ("mastodon",)),
-    "youtube_source": ("youtube", ("yt_dlp",)),
+    "telegram_channel": ("telegram", ("telethon",)),
+    "youtube_source": ("youtube", ("yt_dlp", "youtube_transcript_api")),
     "scholarly_query": ("documents", ("arxiv",)),
 }
 
@@ -362,11 +367,36 @@ def _records_for_job(
         )
         return stamped_result(result)
 
+    if kind == "telegram_channel":
+        from .collectors.telegram import TelegramCollector, collect_public_channel
+
+        result = collect_public_channel(TelegramCollector(
+            str(row.get("channel_url") or ""), limit=min(per_source_limit, 50),
+            api_id=int(os.environ.get("LACLAUGPT_TELEGRAM_API_ID", "0")) or None,
+            api_hash=os.environ.get("LACLAUGPT_TELEGRAM_API_HASH"),
+            session=os.environ.get("LACLAUGPT_TELEGRAM_SESSION"),
+        ))
+        return stamped_result(result)
+
+    if kind == "threads_account":
+        from .collectors.threads import ThreadsCollector
+
+        result = ThreadsCollector(
+            str(row.get("handle") or ""), token=os.environ.get("LACLAUGPT_THREADS_ACCESS_TOKEN", ""),
+            query=str(row.get("query") or ""), limit=min(per_source_limit, 50)
+        ).collect()
+        return stamped_result(result)
+
     if kind == "youtube_source":
         urls = row.get("video_urls") or ([] if not row.get("video_url") else [row["video_url"]])
+        if not urls and row.get("channel_url"):
+            urls = discover_channel_videos(str(row["channel_url"]), limit=min(per_source_limit, 100))
         if not urls:
             raise SourceJobError("missing_video_urls")
-        result = YouTubeCollector([str(v) for v in urls], page_size=per_source_limit).collect()
+        result = YouTubeCollector(
+            [str(v) for v in urls], page_size=per_source_limit, transcript_only=True,
+            caption_languages=tuple(row.get("caption_languages") or TRANSCRIPT_LANGUAGES)
+        ).collect()
         return stamped_result(result)
 
     if kind == "web_source":
@@ -575,6 +605,7 @@ def run_phase1_laskin(
     dispatch: Any | None = None,
     dispatch_lease_seconds: int = 1800,
     capabilities: Any = None,
+    codebook: str | Path | None = None,
 ) -> dict[str, Any]:
     routed = collection_id or settings.project_id
     if routed != settings.project_id:
@@ -582,7 +613,12 @@ def run_phase1_laskin(
     if rotation is None:
         rotation = int(time.time() // 3600)
 
+    scope = load_scope(codebook) if codebook else None
     all_jobs = load_non_browser_jobs(source_manifest)
+    if scope is not None:
+        all_jobs, paused_jobs = partition_rows(all_jobs, scope)
+    else:
+        paused_jobs = []
     setup_errors = preflight_optional_dependencies(all_jobs)
     if setup_errors:
         return {
@@ -630,6 +666,7 @@ def run_phase1_laskin(
         per_feed_limit=rss_feed_depth,
         limit=rss_limit,
         rotation=rotation * rss_feeds,
+        codebook_scope=scope,
     )
     remaining = max(limit - int(rss.get("records_synced", 0)), 0)
     created = int(rss.get("records_new", 0))
@@ -907,6 +944,7 @@ def run_phase1_laskin(
     }
     return {
         "status": "partial" if errors or any(o.get("access_constrained") for o in source_outcomes) else "ok",
+        "codebook_scope": scope_summary(scope, active=len(all_jobs), paused=len(paused_jobs)),
         "project_id": settings.project_id,
         "collection_id": routed,
         "worker_id": worker_id,
@@ -1050,6 +1088,12 @@ def main(argv: list[str] | None = None) -> int:
         default=1800,
         help="lease length for claimed jobs; must exceed one collection cycle",
     )
+    parser.add_argument(
+        "--codebook",
+        default=os.environ.get("LACLAUGPT_CODEBOOK"),
+        help=("shared codebook YAML (#222). Its scope.arenas decides which sources run; "
+              "out-of-scope sources are paused, never deleted"),
+    )
     args = parser.parse_args(argv)
 
     settings = Settings()
@@ -1093,6 +1137,7 @@ def main(argv: list[str] | None = None) -> int:
                 LOCALHOST_CAPABILITIES if args.capabilities in {"localhost", "all"}
                 else LASKIN_CAPABILITIES
             ),
+            codebook=args.codebook,
         )
     except STORE_UNAVAILABLE_ERRORS as exc:
         # A store outage should degrade the pipeline and say so, not vanish into a
@@ -1125,3 +1170,4 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
