@@ -98,7 +98,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
         "The canonical record is the only thing Analysis sees; everything here protects that contract.",
         [
             "models",
-            "queue_expiry",
+            "url_registry",
             "canonical",
             "normalize",
             "interchange",
