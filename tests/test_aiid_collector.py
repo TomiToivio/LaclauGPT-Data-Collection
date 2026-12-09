@@ -219,8 +219,110 @@ def test_mongo_object_ids_are_stringified_recursively(tmp_path: Path) -> None:
     doc = _incident(editors=[ObjectId(), ObjectId()], created_at=ObjectId())
     out = load_snapshot(_snapshot(tmp_path, [doc], []), snapshot_id="s1", kinds=("incident",))
     record = out["records"][0]
-    payload = record.raw_capture.payload if hasattr(record.raw_capture, "payload") else record.raw_capture
+    payload = (
+        record.raw_capture.payload if hasattr(record.raw_capture, "payload") else record.raw_capture
+    )
     text = str(payload)
     assert "ObjectId" not in text
     # and the record serialises as JSON, which is the point
     record.model_dump_json()
+
+
+# --------------------------------------------------------------------------- feed
+#
+# The feed is the cheap path: one request, the 100 most recent reports, and the numeric ids only inside the
+# citation link. These tests pin the mapping so a change in the feed's shape fails here rather than silently
+# producing records without an incident.
+
+_FEED_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<rss xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0">
+  <channel>
+    <title>AI Incident Database RSS Feed</title>
+    <link>https://incidentdatabase.ai</link>
+    <lastBuildDate>Wed, 09 Dec 2026 19:00:12 GMT</lastBuildDate>
+    <item>
+      <title>Invoice fraud campaign adds prompt injection</title>
+      <description>AIID editor's note: safety note. (https://incidentdatabase.ai/cite/1883#8565)</description>
+      <link>https://example.org/invoice-fraud</link>
+      <guid isPermaLink="false">4430c269-c222-5b9b-a798-c0a98cb33b73</guid>
+      <pubDate>Tue, 08 Dec 2026 00:00:00 GMT</pubDate>
+    </item>
+    <item>
+      <title>A model without a citation</title>
+      <description>AIID editor's note: no link here.</description>
+      <link>https://example.org/no-citation</link>
+      <guid isPermaLink="false">6ba7891a-fb3b-519e-a82d-600e30505566</guid>
+      <pubDate>Mon, 07 Dec 2026 00:00:00 GMT</pubDate>
+    </item>
+  </channel>
+</rss>
+"""
+
+
+def test_citation_ids_reads_the_incident_and_report_numbers():
+    from laclaugpt_data_collection.collectors.aiid import citation_ids
+
+    note = "AIID editor's note: safety note. (https://incidentdatabase.ai/cite/1883#8565)"
+    assert citation_ids(note) == ("1883", "8565")
+    assert citation_ids("AIID editor's note: no citation.") == ("", "")
+
+
+def test_feed_item_record_keeps_report_identity_and_the_editors_note_separate():
+    feedparser = pytest.importorskip("feedparser")
+    from laclaugpt_data_collection.collectors.aiid import feed_item_record
+
+    parsed = feedparser.parse(_FEED_XML)
+    record = feed_item_record(parsed.entries[0], feed_last_build="2026-12-09T19:00:12+00:00")
+
+    assert record is not None
+    # Identity is the publisher's article, not the AIID page: the link is what a reader can check.
+    assert record.source_url == "https://example.org/invoice-fraud"
+    assert record.document_id == "aiid-report-4430c269-c222-5b9b-a798-c0a98cb33b73"
+    assert record.source_native_ids["aiid_report_guid"].startswith("4430c269")
+    assert record.source_native_ids["aiid_incident_id"] == "1883"
+    assert record.source_native_ids["aiid_report_id"] == "8565"
+    # The stored text is the editor's note about the report, never the publisher's article.
+    assert record.text.startswith("AIID editor's note")
+    assert record.source.raw_metadata["text_source"] == "aiid_editor_note"
+    assert record.source.raw_metadata["report_title"].startswith("Invoice fraud")
+    assert (
+        record.source.raw_metadata["citation_url"] == "https://incidentdatabase.ai/cite/1883#8565"
+    )
+    assert (
+        record.collection_provenance.metadata["aiid_feed_last_build"] == "2026-12-09T19:00:12+00:00"
+    )
+
+
+def test_feed_item_without_a_citation_still_has_an_identity():
+    feedparser = pytest.importorskip("feedparser")
+    from laclaugpt_data_collection.collectors.aiid import feed_item_record
+
+    record = feed_item_record(feedparser.parse(_FEED_XML).entries[1])
+    assert record is not None
+    assert record.source_url == "https://example.org/no-citation"
+    assert record.source_native_ids["aiid_report_guid"].startswith("6ba7891a")
+    assert "aiid_incident_id" not in record.source_native_ids
+    assert record.source.raw_metadata["citation_url"] == ""
+
+
+def test_feed_collector_bounds_the_window_and_reports_transport_failure():
+    feedparser = pytest.importorskip("feedparser")
+    from laclaugpt_data_collection.collectors.aiid import AIIDFeedCollector
+
+    class _Stub(AIIDFeedCollector):
+        def __init__(self, payload, **kwargs):
+            super().__init__(**kwargs)
+            self.payload = payload
+
+        def _parse(self, url):
+            if isinstance(self.payload, Exception):
+                raise self.payload
+            return feedparser.parse(self.payload)
+
+    bounded = _Stub(_FEED_XML, max_items=1).collect()
+    assert len(bounded.records) == 1
+    assert bounded.raw_items_seen == 1
+
+    failed = _Stub(OSError("no route")).collect()
+    assert failed.records == []
+    assert failed.warnings and "transport failure" in failed.warnings[0]
