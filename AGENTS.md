@@ -59,6 +59,23 @@ Full policy: [docs/RESEARCH_PRACTICE_AND_ATTRIBUTION.md](https://github.com/Tomi
 
 LaclauGPT
 
+## Where this repository sits (issue #244)
+
+Read the [shared project description](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PROJECT_DESCRIPTION.md)
+before describing this project in a README, an issue or a message, and
+[repository roles and handoff](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/REPOSITORY_ROLES.md) before
+deciding where a change belongs. The methodology and data-stewardship guide is the hub's
+[`docs/ACDT_RESEARCH_STEWARDSHIP.md`](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/ACDT_RESEARCH_STEWARDSHIP.md).
+
+This repository owns **acquisition**: it collects material under the project protocol, records source, time,
+selection context and provenance, normalises it, and **hands records to Analysis under the shared canonical data
+contract**. It does not interpret, and it does not present research views or the public demo. A collector that
+starts classifying or a pipeline that starts presenting has crossed a module boundary, not extended one. The same
+description appears in this repository's README between the `shared-description` markers;
+`python ../LaclauGPT/scripts/sync_shared_description.py --check README.md` proves the copy has not drifted.
+
+LaclauGPT
+
 ## Repository skill and daily job (issue #171)
 
 Before interactive or scheduled work in this repository, read `AGENTS.md` and load [`skills/laclaugpt-data-collection/SKILL.md`](skills/laclaugpt-data-collection/SKILL.md) in full, together with its `REFERENCES.md` reading guide. That is the canonical Collection skill; the single daily job (`noopunk-daily-collection`, 07:40 EET on the NooPunk host) loads the same skill. `skills/cyborg-anthropologist/SKILL.md` is only a compatibility alias — do not schedule a separate job for it.
