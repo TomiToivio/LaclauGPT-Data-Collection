@@ -38,6 +38,9 @@ DEFAULT_COLLECTION = "laclaugpt_ai26_fi27_field_reports"
 AuthorType = Literal["human", "agent"]
 Study = Literal["ai26", "fi27"]
 Finding = Literal["detected", "not_detected", "abstain"]
+#: ``email`` is retained for historical documents only (the 2026-12-07 report records a failed mail
+#: leg). The owner discontinued the mail channel on 2026-12-08: new reports do not carry it, nothing
+#: attempts SMTP/IMAP, and a missing mail credential is not a blocker.
 Channel = Literal["telegram", "email", "repository", "mongodb"]
 DeliveryStatus = Literal["delivered", "failed", "skipped", "pending"]
 ProcessingStatus = Literal["pending", "claimed", "done", "failed"]

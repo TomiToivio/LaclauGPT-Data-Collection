@@ -245,11 +245,21 @@ Survey social media trends (including TikTok, Instagram Reels, X), mainstream ne
 
 Create a daily digital ethnography field report even on no-discovery days. Include report ID, Helsinki date, UTC observation interval, author type (agent/human), author reference, study IDs, schema and codebook revisions, research questions, methods/sampling, social-media trends, mainstream news, scientific publications, original links and evidence, analytical interpretations, counterevidence, uncertainty, limitations, ingestion outcomes, proposed source/codebook changes and follow-up. Field reports are interpretations, separate from source observations.
 
-**Persisting one (as of 2026-12-07 there is no CLI for this).** Use `laclaugpt_data_collection.field_reports` from the repository venv: derive the id with `compute_report_id(task_id, report_date, author_type, studies)`, build a `FieldReport`, write it with `save_field_report(collection, report)` into `laclaugpt_ai26_fi27_field_reports`, then read it back and re-validate with `validate_document`. Two shape facts cost a run each if guessed: `delivery` is a **list** of `DeliveryOutcome` (`{"channel","status","at"}`), and `author` is `{"type","reference"}`. `save_field_report` returns `inserted` then `updated` on a retry, so identity is stable; original speech lives in `attributed_passages`, never in `interpretation`.
+**Persisting one.** Use the one write path, `laclaugpt-field-report` (issue #629): write the report
+body as JSON (everything except `report_id`), then, from the repository venv with the deployment env
+sourced, `.venv/bin/python -m laclaugpt_data_collection.field_report_cli --input <file> --dry-run` to
+validate, and the same command without `--dry-run` to store. The tool derives the id with
+`compute_report_id(task_id, report_date, author_type, studies)` and refuses a payload claiming a
+different one, upserts into `laclaugpt_ai26_fi27_field_reports`, then re-validates the stored document
+and prints its `report_id` plus `inserted`/`updated`. Exit 2 = refused input or configuration, exit 3 =
+the stored document failed its read-back; both are reported, never retried into a second write path.
+Two shape facts cost a run each if guessed: `delivery` is a **list** of `DeliveryOutcome`
+(`{"channel","status","at"}`), and `author` is `{"type","reference"}`. Original speech lives in
+`attributed_passages`, never in `interpretation`.
 
 Target a shared MongoDB collection `laclaugpt_ai26_fi27_field_reports` and an optional `digital_ethnography` field on collection records (reference to report/structured observation, never overwrite source content). Coordinate schema and migrations with Analysis #749 and Visualization #424; use the same validated format for authenticated human and agent reports. Until the shared contract and FI27 endpoint are implemented, use only supported canonical operations for authorized studies, retain unsubmitted reports privately for retry, and label pending operations explicitly. Do not create a competing direct-write path or imply the endpoint already supports FI27.
 
-Deliver the approved, appropriately minimized daily report to Tomi's configured email and configured Telegram channel and archive it in the private repository. Resolve destinations from private configuration; do not guess a channel or disclose raw captures, identifiers, private notes, settings or credentials to public destinations. Preserve delivery receipts and retry idempotently; if a destination is missing or unsafe, record the failure privately. No public-repository field reports or source lists.
+Deliver the approved, appropriately minimized daily report to the configured Telegram channel and archive it in the private repository. Do not send email: there is no mail channel any more (owner decision, 2026-12-08). Resolve destinations from private configuration; do not guess a channel or disclose raw captures, identifiers, private notes, settings or credentials to public destinations. Preserve delivery receipts and retry idempotently; if a destination is missing or unsafe, record the failure privately. No public-repository field reports or source lists.
 
 ### Daily AI26 coverage ledger (issue #666)
 
