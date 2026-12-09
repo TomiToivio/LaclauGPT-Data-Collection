@@ -9,6 +9,12 @@ description: AI26 digital ethnography, including former FI27 Finnish politics, c
 
 # LaclauGPT Data Collection agent skill
 
+**Repositories, handoff and the shared description (#244).** The inventory of roles and handoffs is
+[repository roles](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/REPOSITORY_ROLES.md), and the canonical wording of the project description is
+[the shared project description](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PROJECT_DESCRIPTION.md). It owns acquisition and the canonical record and hands canonical records to Data Analysis. The README carries that description between
+`shared-description` markers; `python ../LaclauGPT/scripts/sync_shared_description.py --check README.md`
+proves a copy has not drifted.
+
 > **Branch policy:** `main` is active development; use `issue-<n>` from `main` and reviewed PRs targeting `main`; reserve `stable` for a future approved validated release. Historical phase branches remain archival, not synchronized.
 
 Operate Collection through the same canonical APIs used by the CLI. Never create a separate agent-only collector path.

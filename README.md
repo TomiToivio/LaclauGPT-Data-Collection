@@ -15,6 +15,25 @@ LaclauGPT releases are archived in Zenodo.
 
 Acquire, extract and normalize public digital research material into canonical records with source identity and provenance. Collection does not perform discourse analysis.
 
+<!-- shared-description:start -->
+**LaclauGPT** is an open-source AC/DT (Anarcho-Computational/Discourse-Theoretical) pipeline for collecting,
+analysing and visualising research data. [Tomi Toivio](https://orcid.org/0000-0002-1335-0478) created it in
+[HEPP at the University of Helsinki](https://www.helsinki.fi/en/conferences/emotions-populism-and-polarised-politics-media-and-culture)
+for the 2024 European Parliament election study (EP24). It brings social science and social data science
+together through multimodality, Laclau and Mouffe's discourse theory, and large language models.
+
+Credit the collective research design separately from software authorship. [Palonen et al.](https://doi.org/10.20901/an.23.06)
+describe AC/DT as an interpretive practice. Drawing on Feyerabend, researchers choose and revise methods as the
+material and research question demand. In EP24, researchers observed what curated feeds showed during a
+common collection period, kept field notes and used computational annotation to revisit the videos. A feed
+observation, an LLM annotation and a researcher's interpretation each have a different evidential status.
+Preserve those distinctions when documenting how a political claim was inferred from speech, images or sound.
+The paper credits researchers from [CO3](https://www.co3socialcontract.eu/), [PLEDGE](https://www.pledgeproject.eu/),
+[MORES](https://mores-horizon.eu/about) and [ENDURE](https://www.endure-project.org/project/index.html). See
+[Palonen et al., pp. 168–171](https://hrcak.srce.hr/file/508014) and the
+[Helka record](https://helka.helsinki.fi/permalink/358UOH_INST/1ict7no/cdi_crossref_primary_10_20901_an_23_06).
+<!-- shared-description:end -->
+
 ## Research projects
 
 | Project | Status | Focus |
