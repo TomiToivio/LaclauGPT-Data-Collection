@@ -27,7 +27,7 @@ def test_arena_contract_matches_across_collection_configs() -> None:
     policy = example["arena_contract"]
     assert policy == codebook["arena_contract"]
     assert policy["version"] == "ai26-arenas-v1"
-    assert policy["topic"] == "AI"
+    assert policy["topic"] == "Finland: all politics; outside Finland: AI only"
     assert policy["discovery_implies_relevance"] is False
     assert policy["discovery_implies_ideology"] is False
     assert policy["unknown"] == "retain_unattributed"
