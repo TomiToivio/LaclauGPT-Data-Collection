@@ -381,7 +381,11 @@ class Handler(BaseHTTPRequestHandler):
                 with self.server.lock:
                     if outcome == "article":
                         record = publisher_record(row, data, self.server.machine)
-                        inserted = self.server.store.upsert_post(record.model_dump(mode="json"), "")
+                        payload = record.model_dump(mode="json")
+                        from .language import stamp_language_status
+
+                        stamp_language_status(payload)
+                        inserted = self.server.store.upsert_post(payload, "")
                         self.server.stats["posts"] += int(inserted)
                         outcome = "stored" if inserted else "already_stored"
                     elif outcome not in {"access_constrained", "no_dated_article"}:
@@ -669,6 +673,13 @@ class Handler(BaseHTTPRequestHandler):
                 # The upsert comes after the inline handoff: a media byte capture that arrived
                 # before this payload is reconciled first, so the canonical row is written with
                 # its object_ref rather than being repaired by a later media cycle.
+                # #705: this path stores dicts, and nothing here stamped the language decision, so
+                # browser-captured tiktok/instagram rows reached the sink with neither
+                # language_status nor a reason. Stamp before the write: a record whose language is
+                # unknown must say so, otherwise "no tag" and "never asked" are indistinguishable.
+                from .language import stamp_language_status
+
+                stamp_language_status(record)
                 inserted = self.server.store.upsert_post(record, raw_ref)
                 if getattr(self.server, "capture_media_inline", False):
                     queue = getattr(self.server, "immediate_media", None)
@@ -713,7 +724,10 @@ class Handler(BaseHTTPRequestHandler):
                     if self.server.cfg.link_fetch_failure_blocks_parent:
                         raise RuntimeError(f"WEB child fetch failed for {url}: {outcome.error}")
                     continue
+                from .language import stamp_language_status
+
                 child = outcome.record.model_dump(mode="json")
+                stamp_language_status(child)
                 with self.server.lock:
                     if self.server.store.upsert_post(child, ""):
                         self.server.stats["web_children"] += 1
