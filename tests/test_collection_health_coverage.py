@@ -12,7 +12,9 @@ def test_ai26_missing_browser_strata_visible():
         "tiktok": "no_persisted_records", "instagram": "no_persisted_records",
         "x": "no_persisted_records", "rss": "fresh", "web": "no_persisted_records",
     }
-    assert len(warnings) == 4
+    # A fresh source with zero analysis-ready records is a coverage gap, not volume (#706).
+    assert any("0 analysis-ready" in w for w in warnings)
+    assert len(warnings) == 5
 
 
 def test_retired_fi27_has_no_expected_platforms():

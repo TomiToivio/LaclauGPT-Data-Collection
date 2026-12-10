@@ -76,7 +76,13 @@ def read_env(path: Path) -> dict[str, str]:
 
 
 def platform_coverage(project: str, rows: list[dict[str, Any]], warnings: list[str]) -> list[dict[str, Any]]:
-    """Expose silent strata without equating a missing capture with an outage."""
+    """Expose silent strata without equating a missing capture with an outage.
+
+    ``handoff_ready_24h`` is carried through so the ledger can distinguish
+    ``fresh`` (bytes arrived) from ``analysis_ready`` (records the handoff
+    index can serve): a source that captures volume but emits zero analysis
+    candidates is a coverage gap, not a healthy stratum (#706).
+    """
     by_platform = {str(row["platform"]).lower(): row for row in rows}
     coverage = []
     for platform in EXPECTED_PLATFORMS.get(project, ()):
@@ -87,12 +93,21 @@ def platform_coverage(project: str, rows: list[dict[str, Any]], warnings: list[s
             state = "no_capture_in_24h"
         else:
             state = "fresh"
+        ready_24h = int(row.get("handoff_ready_24h") or 0) if row else 0
+        safe = row or {}
         coverage.append({"platform": platform, "state": state,
-                         "records": row["records"] if row else 0,
-                         "last_24h": row["last_24h"] if row else 0,
-                         "newest_capture": row["newest_capture"] if row else None})
+                         "records": safe.get("records", 0),
+                         "last_24h": safe.get("last_24h", 0),
+                         "newly_24h": int(safe.get("newly_24h") or 0),
+                         "restamped_24h": int(safe.get("restamped_24h") or 0),
+                         "handoff_ready_24h": ready_24h,
+                         "newest_capture": safe.get("newest_capture")})
         if state != "fresh":
             warnings.append(f"{project}/{platform}: {state}; inspect source and browser coverage")
+        elif safe.get("last_24h") and not ready_24h:
+            warnings.append(
+                f"{project}/{platform}: {safe['last_24h']} captured in 24h but 0 analysis-ready; "
+                "recorded as systematically non-analysis-ready in the coverage ledger (#706)")
     return coverage
 
 
@@ -209,13 +224,29 @@ def mongo_section(warnings: list[str]) -> dict[str, Any]:
             "input": {"$ifNull": ["$provenance.captured_at", []]},
             "as": "t", "in": {"$toDate": "$$t"},
         }}}
+        first_capture = {"$min": {"$map": {
+            "input": {"$ifNull": ["$provenance.captured_at", []]},
+            "as": "t", "in": {"$toDate": "$$t"},
+        }}}
         pipeline = [
-            {"$addFields": {"_captured": capture}},
+            {"$addFields": {"_captured": capture, "_first_captured": first_capture}},
             {"$group": {
                 "_id": {"platform": "$source.platform"},
                 "records": {"$sum": 1},
                 "newest_capture": {"$max": "$_captured"},
                 "last_24h": {"$sum": {"$cond": [{"$gte": ["$_captured", cutoff]}, 1, 0]}},
+                # #706: a record whose latest provenance stamp is inside the
+                # window may have been merely re-stamped by a backfill; only a
+                # first capture inside the window is newly collected.
+                "newly_24h": {"$sum": {"$cond": [{"$gte": ["$_first_captured", cutoff]}, 1, 0]}},
+                "handoff_ready_24h": {"$sum": {
+                    "$cond": [
+                        {"$and": [
+                            {"$gte": ["$_captured", cutoff]},
+                            {"$eq": ["$handoff.status", "ready"]},
+                        ]},
+                        1, 0,
+                    ]}},
             }},
             {"$sort": {"records": -1}},
         ]
@@ -226,8 +257,30 @@ def mongo_section(warnings: list[str]) -> dict[str, Any]:
                 "platform": (row["_id"] or {}).get("platform") or "",
                 "records": row["records"],
                 "last_24h": row["last_24h"],
+                "newly_24h": row["newly_24h"],
+                "restamped_24h": row["last_24h"] - row["newly_24h"],
+                "handoff_ready_24h": row["handoff_ready_24h"],
                 "newest_capture": newest.isoformat(timespec="seconds") if isinstance(newest, datetime) else None,
             })
+        handoff_gaps: list[dict[str, Any]] = []
+        try:
+            gap_pipeline = [
+                {"$match": {"handoff.status": {"$ne": "ready"}}},
+                {"$addFields": {"_captured": capture}},
+                {"$match": {"_captured": {"$gte": cutoff}}},
+                {"$group": {
+                    "_id": {"platform": "$source.platform", "reason": "$handoff.reason"},
+                    "records": {"$sum": 1},
+                }},
+                {"$sort": {"records": -1}},
+            ]
+            for gap in coll.aggregate(gap_pipeline, allowDiskUse=True):
+                platform = str((gap["_id"] or {}).get("platform") or "")
+                reason = str((gap["_id"] or {}).get("reason") or "unknown")
+                handoff_gaps.append({"platform": platform, "reason": reason,
+                                    "records": gap["records"]})
+        except Exception as exc:
+            warnings.append(f"{project} handoff-gap analysis unavailable: {type(exc).__name__}")
         newest_all = max((r["newest_capture"] or "" for r in rows), default="")
         age_hours = None
         if newest_all:
@@ -244,6 +297,10 @@ def mongo_section(warnings: list[str]) -> dict[str, Any]:
             "present": True,
             "total": sum(r["records"] for r in rows),
             "last_24h": sum(r["last_24h"] for r in rows),
+            "newly_captured_24h": sum(r["newly_24h"] for r in rows),
+            "restamped_24h": sum(r["restamped_24h"] for r in rows),
+            "handoff_ready_24h": sum(r["handoff_ready_24h"] for r in rows),
+            "handoff_gaps_24h": handoff_gaps,
             "newest_capture": newest_all or None,
             "newest_age_hours": age_hours,
             "platforms": rows,
@@ -400,23 +457,36 @@ def render_markdown(report: dict[str, Any]) -> str:
     lines = [f"## Collection health (measured {report['generated_at']}, {report['host']})", ""]
     corpus = report["corpus"]
     if corpus:
-        lines += ["| project | records | last 24h | newest capture | age (h) |", "| --- | --- | --- | --- | --- |"]
+        lines += ["| project | records | last 24h | newly | re-stamped | handoff ready | newest capture | age (h) |",
+                  "| --- | --- | --- | --- | --- | --- | --- | --- |"]
         for project in STUDY_CONFIGS:
             row = corpus.get(project) or {}
             if not row.get("present"):
-                lines.append(f"| {project} | _no collection_ | – | – | – |")
+                lines.append(f"| {project} | _no collection_ | – | – | – | – | – | – |")
                 continue
             lines.append(f"| {project} | {row['total']} | {row['last_24h']} | "
+                         f"{row.get('newly_captured_24h', row['last_24h'])} | "
+                         f"{row.get('restamped_24h', 0)} | {row.get('handoff_ready_24h', 0)} | "
                          f"{row['newest_capture'] or '–'} | {row['newest_age_hours']} |")
         for project in STUDY_CONFIGS:
             platform_rows = (corpus.get(project) or {}).get("platforms") or []
             if platform_rows:
-                detail = ", ".join(f"{r['platform'] or '?'}={r['records']}" for r in platform_rows)
+                detail = ", ".join(
+                    f"{r['platform'] or '?'}={r['records']} "
+                    f"(new {r.get('newly_24h', 0)}/ready {r.get('handoff_ready_24h', 0)})"
+                    for r in platform_rows)
                 lines.append(f"\n- **{project}** by platform: {detail}")
             coverage = (corpus.get(project) or {}).get("expected_platform_coverage") or []
             for row in coverage:
                 lines.append(f"  - {row['platform']}: {row['state']} · "
-                             f"{row['last_24h']} in 24h · newest {row['newest_capture'] or '–'}")
+                             f"{row['last_24h']} in 24h (new {row['newly_24h']}, "
+                             f"re-stamped {row['restamped_24h']}, handoff-ready {row['handoff_ready_24h']})"
+                             f" · newest {row['newest_capture'] or '–'}")
+            gaps = (corpus.get(project) or {}).get("handoff_gaps_24h") or []
+            if gaps:
+                gap_detail = ", ".join(
+                    f"{g['platform'] or '?'}: {g['reason']}={g['records']}" for g in gaps)
+                lines.append(f"  - handoff gaps in 24h: {gap_detail}")
     revisions = report.get("codebook_revisions", {})
     lines += ["", f"Codebook revisions: {json.dumps(revisions)}"]
     arena = (corpus.get("ai26") or {}).get("arena_coverage") or {}
