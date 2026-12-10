@@ -131,15 +131,13 @@ last_verified = "2026-09-11"
 
 [[feed]]
 name = "data_society"
-feed_url = "https://datasociety.net/feed/"
+feed_url = "https://datasociety.net/research-library/feed/"
 homepage = "https://datasociety.net/"
 arena = "elites"
 source_family = "Critical AI / labour / surveillance / social impacts"
-sampling_rationale = "Data-power research on AI in lived institutions: sociotechnical orderings, labour, surveillance, infrastructure critique and civic life. NOTE: feed verified live 2026-09-11 but served 0 items (channel alive, no content). Kept active pending publisher fix; remove if still empty at next verification."
+sampling_rationale = "Data-power research on AI in lived institutions: sociotechnical orderings, labour, surveillance, infrastructure critique and civic life. Endpoint: the site's default /feed/ still serves a valid channel with zero items (re-checked 2026-12-10); the research-library feed serves the live publications (12 items, 2026-12-10). Items carry summaries, not full article bodies, so full text needs article extraction downstream."
 priority = "P1"
-enabled = false
-inactive_reason = "Publisher feed responded with zero items on 2026-10-12; retain sampling intention without polling until a working endpoint is verified (#265, #202)."
-last_verified = "2026-09-11"
+last_verified = "2026-12-10"
 
 [[feed]]
 name = "green_web_foundation"
