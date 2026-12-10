@@ -123,7 +123,6 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "distributed_capture",
             "distributed_sync",
             "media_state",
-            "queue_expiry",
             "redis_control",
             "realtime",
             "messaging",
