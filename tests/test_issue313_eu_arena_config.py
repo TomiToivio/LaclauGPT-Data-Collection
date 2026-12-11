@@ -92,3 +92,24 @@ def test_block_declares_scope_not_coverage() -> None:
         "eu_parliamentary_arena"
     ]["note"].casefold()
     assert "not evidence" in note or "not coverage" in note or "declares" in note
+
+
+def test_brazil26_declares_its_own_frame_without_relabelling() -> None:
+    """#313: the mechanism travels, the vocabulary does not. Brazil26 keeps its own arenas."""
+    codebook = _yaml("brazil26.collection-codebook.yaml")
+    frame = codebook["reprocessing_frame"]
+    assert frame["languages"] == ["pt", "en"]
+    assert set(codebook["language_priority"]) >= {"pt", "en"}
+    # Its arenas are its own; the AI26 three-arena set must not be imported.
+    assert set(codebook["arenas"]) == {"candidate", "party", "institutional", "media"}
+    assert "eu_parliamentary_arena" not in codebook["arenas"].get("candidate", {})
+    # The theme set is a research decision, not copied from EP24.
+    assert frame["theme_set_status"] == "pending_research_decision"
+    assert frame["translation"] == "stage0_decision_per_case"
+
+
+def test_fi27_stream_keeps_its_language_frame() -> None:
+    """FI27 is a sampling stream inside AI26; its declared languages are fi/sv/en, not EP24's."""
+    fi27 = _yaml("fi27.collection-codebook.yaml")
+    assert set(fi27["languages"]) == {"fi", "sv", "en"}
+    assert "eu_parliamentary_arena" not in str(fi27)
