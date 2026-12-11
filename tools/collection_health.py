@@ -50,6 +50,10 @@ EXPECTED_PLATFORMS = {"ai26": ("x", "rss", "tiktok", "instagram", "web")}
 UNITS = ["ai26-capture.service", "ai26-eduskunta.timer"]
 RETIRED_UNITS = [
     "fi27-capture.service",
+    # The browser unit is separate from the capture backend and outlived it by 28 h against a dead
+    # port: a live Firefox posting captures into nothing, with the failure inside the page rather than
+    # in a service log (#740).
+    "fi27-browser.service",
     "fi27-noopunk-collect.timer",
     "fi27-eduskunta.timer",
     "fi27-browser-sync.timer",
