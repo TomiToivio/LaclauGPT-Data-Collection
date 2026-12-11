@@ -117,6 +117,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "attribution",
             "source_identity",
             "field_reports",
+            "ethnography_session",
         ],
     ),
     (
