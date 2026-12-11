@@ -42,8 +42,11 @@ PRIVATE_ROOT = Path(
     os.environ.get("LACLAUGPT_PRIVATE_ROOT") or Path.home() / "repos" / "LaclauGPT-Private"
 )
 STUDY_CONFIGS = {
-    "ai26": Path(os.environ.get(
-        "LACLAUGPT_AI26_STUDY_CONFIG", PRIVATE_ROOT / "collection/ai26/ai26.private.yaml")),
+    "ai26": Path(
+        os.environ.get(
+            "LACLAUGPT_AI26_STUDY_CONFIG", PRIVATE_ROOT / "collection/ai26/ai26.private.yaml"
+        )
+    ),
 }
 BACKENDS = {"ai26": 8765}
 EXPECTED_PLATFORMS = {"ai26": ("x", "rss", "tiktok", "instagram", "web")}
@@ -67,7 +70,8 @@ SWEDISH_LANGUAGE_CODES = frozenset({"sv", "sve", "swe", "swedish", "svenska"})
 #: instead of showing a zero that reads as "nothing Finnish was collected" (#738).
 COUNTRY_COVERAGE_THRESHOLD_PCT = 50.0
 LASKIN_WORKSPACE = os.environ.get(
-    "LACLAUGPT_LASKIN_WORKSPACE", "/mnt/workspace/LaclauGPT-Data-Collection")
+    "LACLAUGPT_LASKIN_WORKSPACE", "/mnt/workspace/LaclauGPT-Data-Collection"
+)
 LASKIN_LOG = f"{LASKIN_WORKSPACE}/data/logs/ai26-laskin-collect.log"
 LASKIN_HEALTH = f"{LASKIN_WORKSPACE}/data/status/ai26-laskin-collect.health.json"
 
@@ -86,7 +90,9 @@ def read_env(path: Path) -> dict[str, str]:
     return env
 
 
-def platform_coverage(project: str, rows: list[dict[str, Any]], warnings: list[str]) -> list[dict[str, Any]]:
+def platform_coverage(
+    project: str, rows: list[dict[str, Any]], warnings: list[str]
+) -> list[dict[str, Any]]:
     """Expose silent strata without equating a missing capture with an outage.
 
     ``handoff_ready_24h`` is carried through so the ledger can distinguish
@@ -106,19 +112,25 @@ def platform_coverage(project: str, rows: list[dict[str, Any]], warnings: list[s
             state = "fresh"
         ready_24h = int(row.get("handoff_ready_24h") or 0) if row else 0
         safe = row or {}
-        coverage.append({"platform": platform, "state": state,
-                         "records": safe.get("records", 0),
-                         "last_24h": safe.get("last_24h", 0),
-                         "newly_24h": int(safe.get("newly_24h") or 0),
-                         "restamped_24h": int(safe.get("restamped_24h") or 0),
-                         "handoff_ready_24h": ready_24h,
-                         "newest_capture": safe.get("newest_capture")})
+        coverage.append(
+            {
+                "platform": platform,
+                "state": state,
+                "records": safe.get("records", 0),
+                "last_24h": safe.get("last_24h", 0),
+                "newly_24h": int(safe.get("newly_24h") or 0),
+                "restamped_24h": int(safe.get("restamped_24h") or 0),
+                "handoff_ready_24h": ready_24h,
+                "newest_capture": safe.get("newest_capture"),
+            }
+        )
         if state != "fresh":
             warnings.append(f"{project}/{platform}: {state}; inspect source and browser coverage")
         elif safe.get("last_24h") and not ready_24h:
             warnings.append(
                 f"{project}/{platform}: {safe['last_24h']} captured in 24h but 0 analysis-ready; "
-                "recorded as systematically non-analysis-ready in the coverage ledger (#706)")
+                "recorded as systematically non-analysis-ready in the coverage ledger (#706)"
+            )
     return coverage
 
 
@@ -133,10 +145,19 @@ def arena_coverage(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     measuring its own sparsity rather than Finnish coverage.
     """
     result = [
-        {"arena": arena, "global_records": 0, "global_last_24h": 0,
-         "finland_records": 0, "finland_last_24h": 0, "unknown_country_records": 0,
-         "known_country_records": 0, "fi_language_records": 0, "fi_language_last_24h": 0,
-         "sv_language_records": 0, "sv_language_last_24h": 0}
+        {
+            "arena": arena,
+            "global_records": 0,
+            "global_last_24h": 0,
+            "finland_records": 0,
+            "finland_last_24h": 0,
+            "unknown_country_records": 0,
+            "known_country_records": 0,
+            "fi_language_records": 0,
+            "fi_language_last_24h": 0,
+            "sv_language_records": 0,
+            "sv_language_last_24h": 0,
+        }
         for arena in ARENAS
     ]
     by_arena = {row["arena"]: row for row in result}
@@ -165,9 +186,27 @@ def arena_coverage(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     for row in result:
         recorded = row["global_records"]
         row["country_coverage_pct"] = (
-            round(100 * row["known_country_records"] / recorded, 1) if recorded else 0.0)
+            round(100 * row["known_country_records"] / recorded, 1) if recorded else 0.0
+        )
         row["finland_verified"] = row["country_coverage_pct"] >= COUNTRY_COVERAGE_THRESHOLD_PCT
     return result
+
+
+def out_of_contract_arenas(rows: list[dict[str, Any]]) -> dict[str, int]:
+    """Arena values the contract does not define, with their counts (#707).
+
+    `ai26-arenas-v1` names `elites`, `grassroots` and `parliamentary`; anything else falls into the
+    `unattributed` row, so "we do not know this actor's arena" and "this source was labelled with a
+    fourth arena nobody approved" were the same number. The values are reported by name here rather
+    than folded away: a contract that is being violated silently is not a contract.
+    """
+    counts: dict[str, int] = {}
+    for row in rows:
+        value = str((row.get("_id") or {}).get("arena") or "")
+        if value in ARENAS:
+            continue
+        counts[value] = counts.get(value, 0) + int(row["records"])
+    return dict(sorted(counts.items(), key=lambda item: -item[1]))
 
 
 def codebook_revision() -> dict[str, Any]:
@@ -176,57 +215,110 @@ def codebook_revision() -> dict[str, Any]:
 
     path = REPO / "configs" / "studies" / "ai26.collection-codebook.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    return {"collection": data["version"], "arena_contract": data["arena_contract"]["version"],
-            "scope": "repository_checkout"}
+    return {
+        "collection": data["version"],
+        "arena_contract": data["arena_contract"]["version"],
+        "scope": "repository_checkout",
+    }
 
 
 def measure_arena_coverage(coll: Any, capture: dict[str, Any], cutoff: datetime) -> dict[str, Any]:
     """Read-only aggregate counts, never emit source URLs or participant identifiers."""
     # Match the existing scalar handoff precedence, including empty strings.
-    arena = {"$cond": [
-        {"$in": [{"$ifNull": ["$arena", ""]}, [""]]},
-        {"$cond": [
-            {"$in": [{"$ifNull": ["$source.raw_metadata.arena", ""]}, [""]]},
-            {"$ifNull": [{"$getField": {"field": "arena", "input": {
-                "$ifNull": [{"$arrayElemAt": ["$provenance.metadata", -1]}, {}]
-            }}}, ""]},
-            "$source.raw_metadata.arena",
-        ]},
-        "$arena",
-    ]}
-    rows = list(coll.aggregate([
-        {"$addFields": {"_captured": capture}},
-        {"$group": {
-            "_id": {"arena": arena, "country": "$source.country",
-                    "language": "$source.language", "source_type": "$source.source_type"},
-            "records": {"$sum": 1},
-            "last_24h": {"$sum": {"$cond": [{"$gte": ["$_captured", cutoff]}, 1, 0]}},
-        }},
-    ], allowDiskUse=True))
-    duplicates = list(coll.aggregate([
-        {"$match": {"source_url": {"$type": "string", "$ne": ""}}},
-        {"$group": {"_id": "$source_url", "records": {"$sum": 1}}},
-        {"$match": {"records": {"$gt": 1}}},
-        {"$group": {"_id": None, "duplicate_urls": {"$sum": 1},
-                    "extra_records": {"$sum": {"$subtract": ["$records", 1]}}}},
-    ], allowDiskUse=True))
-    return {"status": "measured", "arenas": arena_coverage(rows),
-            "source_yield": [
-                {"arena": row["_id"].get("arena") or "unattributed",
-                 "geography": ("Finland" if str(row["_id"].get("country") or "").casefold()
-                               in {"fi", "fin", "finland", "suomi"} else
-                               "unknown" if not row["_id"].get("country") else "other"),
-                 "language": row["_id"].get("language") or "unknown",
-                 "source_type": row["_id"].get("source_type") or "unknown",
-                 "records": row["records"], "last_24h": row["last_24h"]}
-                for row in rows
+    arena = {
+        "$cond": [
+            {"$in": [{"$ifNull": ["$arena", ""]}, [""]]},
+            {
+                "$cond": [
+                    {"$in": [{"$ifNull": ["$source.raw_metadata.arena", ""]}, [""]]},
+                    {
+                        "$ifNull": [
+                            {
+                                "$getField": {
+                                    "field": "arena",
+                                    "input": {
+                                        "$ifNull": [
+                                            {"$arrayElemAt": ["$provenance.metadata", -1]},
+                                            {},
+                                        ]
+                                    },
+                                }
+                            },
+                            "",
+                        ]
+                    },
+                    "$source.raw_metadata.arena",
+                ]
+            },
+            "$arena",
+        ]
+    }
+    rows = list(
+        coll.aggregate(
+            [
+                {"$addFields": {"_captured": capture}},
+                {
+                    "$group": {
+                        "_id": {
+                            "arena": arena,
+                            "country": "$source.country",
+                            "language": "$source.language",
+                            "source_type": "$source.source_type",
+                        },
+                        "records": {"$sum": 1},
+                        "last_24h": {"$sum": {"$cond": [{"$gte": ["$_captured", cutoff]}, 1, 0]}},
+                    }
+                },
             ],
-            "duplicate_urls": duplicates[0]["duplicate_urls"] if duplicates else 0,
-            "extra_records": duplicates[0]["extra_records"] if duplicates else 0,
-            "limitations": [
-                "Global includes Finland and unknown geography; scalar arena is sampling provenance.",
-                "Stored URL equality only; inaccessible sources and duplicate capture attempts require source logs.",
-            ]}
+            allowDiskUse=True,
+        )
+    )
+    duplicates = list(
+        coll.aggregate(
+            [
+                {"$match": {"source_url": {"$type": "string", "$ne": ""}}},
+                {"$group": {"_id": "$source_url", "records": {"$sum": 1}}},
+                {"$match": {"records": {"$gt": 1}}},
+                {
+                    "$group": {
+                        "_id": None,
+                        "duplicate_urls": {"$sum": 1},
+                        "extra_records": {"$sum": {"$subtract": ["$records", 1]}},
+                    }
+                },
+            ],
+            allowDiskUse=True,
+        )
+    )
+    return {
+        "status": "measured",
+        "arenas": arena_coverage(rows),
+        "out_of_contract_arenas": out_of_contract_arenas(rows),
+        "source_yield": [
+            {
+                "arena": row["_id"].get("arena") or "unattributed",
+                "geography": (
+                    "Finland"
+                    if str(row["_id"].get("country") or "").casefold()
+                    in {"fi", "fin", "finland", "suomi"}
+                    else "unknown"
+                    if not row["_id"].get("country")
+                    else "other"
+                ),
+                "language": row["_id"].get("language") or "unknown",
+                "source_type": row["_id"].get("source_type") or "unknown",
+                "records": row["records"],
+                "last_24h": row["last_24h"],
+            }
+            for row in rows
+        ],
+        "duplicate_urls": duplicates[0]["duplicate_urls"] if duplicates else 0,
+        "extra_records": duplicates[0]["extra_records"] if duplicates else 0,
+        "limitations": [
+            "Global includes Finland and unknown geography; scalar arena is sampling provenance.",
+            "Stored URL equality only; inaccessible sources and duplicate capture attempts require source logs.",
+        ],
+    }
 
 
 def mongo_section(warnings: list[str]) -> dict[str, Any]:
@@ -246,8 +338,10 @@ def mongo_section(warnings: list[str]) -> dict[str, Any]:
         warnings.append(f"shared MongoDB unreachable: {type(exc).__name__}")
         return {}
 
-    out: dict[str, Any] = {"database": database, "collections": sorted(
-        n for n in names if n.endswith("__records"))}
+    out: dict[str, Any] = {
+        "database": database,
+        "collections": sorted(n for n in names if n.endswith("__records")),
+    }
     cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
     for project in STUDY_CONFIGS:
         name = f"{project}__records"
@@ -256,65 +350,92 @@ def mongo_section(warnings: list[str]) -> dict[str, Any]:
             warnings.append(f"{name} does not exist in the shared database yet")
             continue
         coll = db[name]
-        capture = {"$max": {"$map": {
-            "input": {"$ifNull": ["$provenance.captured_at", []]},
-            "as": "t", "in": {"$toDate": "$$t"},
-        }}}
-        first_capture = {"$min": {"$map": {
-            "input": {"$ifNull": ["$provenance.captured_at", []]},
-            "as": "t", "in": {"$toDate": "$$t"},
-        }}}
+        capture = {
+            "$max": {
+                "$map": {
+                    "input": {"$ifNull": ["$provenance.captured_at", []]},
+                    "as": "t",
+                    "in": {"$toDate": "$$t"},
+                }
+            }
+        }
+        first_capture = {
+            "$min": {
+                "$map": {
+                    "input": {"$ifNull": ["$provenance.captured_at", []]},
+                    "as": "t",
+                    "in": {"$toDate": "$$t"},
+                }
+            }
+        }
         pipeline = [
             {"$addFields": {"_captured": capture, "_first_captured": first_capture}},
-            {"$group": {
-                "_id": {"platform": "$source.platform"},
-                "records": {"$sum": 1},
-                "newest_capture": {"$max": "$_captured"},
-                "last_24h": {"$sum": {"$cond": [{"$gte": ["$_captured", cutoff]}, 1, 0]}},
-                # #706: a record whose latest provenance stamp is inside the
-                # window may have been merely re-stamped by a backfill; only a
-                # first capture inside the window is newly collected.
-                "newly_24h": {"$sum": {"$cond": [{"$gte": ["$_first_captured", cutoff]}, 1, 0]}},
-                "handoff_ready_24h": {"$sum": {
-                    "$cond": [
-                        {"$and": [
-                            {"$gte": ["$_captured", cutoff]},
-                            {"$eq": ["$handoff.status", "ready"]},
-                        ]},
-                        1, 0,
-                    ]}},
-            }},
+            {
+                "$group": {
+                    "_id": {"platform": "$source.platform"},
+                    "records": {"$sum": 1},
+                    "newest_capture": {"$max": "$_captured"},
+                    "last_24h": {"$sum": {"$cond": [{"$gte": ["$_captured", cutoff]}, 1, 0]}},
+                    # #706: a record whose latest provenance stamp is inside the
+                    # window may have been merely re-stamped by a backfill; only a
+                    # first capture inside the window is newly collected.
+                    "newly_24h": {
+                        "$sum": {"$cond": [{"$gte": ["$_first_captured", cutoff]}, 1, 0]}
+                    },
+                    "handoff_ready_24h": {
+                        "$sum": {
+                            "$cond": [
+                                {
+                                    "$and": [
+                                        {"$gte": ["$_captured", cutoff]},
+                                        {"$eq": ["$handoff.status", "ready"]},
+                                    ]
+                                },
+                                1,
+                                0,
+                            ]
+                        }
+                    },
+                }
+            },
             {"$sort": {"records": -1}},
         ]
         rows = []
         for row in coll.aggregate(pipeline, allowDiskUse=True):
             newest = row.get("newest_capture")
-            rows.append({
-                "platform": (row["_id"] or {}).get("platform") or "",
-                "records": row["records"],
-                "last_24h": row["last_24h"],
-                "newly_24h": row["newly_24h"],
-                "restamped_24h": row["last_24h"] - row["newly_24h"],
-                "handoff_ready_24h": row["handoff_ready_24h"],
-                "newest_capture": newest.isoformat(timespec="seconds") if isinstance(newest, datetime) else None,
-            })
+            rows.append(
+                {
+                    "platform": (row["_id"] or {}).get("platform") or "",
+                    "records": row["records"],
+                    "last_24h": row["last_24h"],
+                    "newly_24h": row["newly_24h"],
+                    "restamped_24h": row["last_24h"] - row["newly_24h"],
+                    "handoff_ready_24h": row["handoff_ready_24h"],
+                    "newest_capture": newest.isoformat(timespec="seconds")
+                    if isinstance(newest, datetime)
+                    else None,
+                }
+            )
         handoff_gaps: list[dict[str, Any]] = []
         try:
             gap_pipeline = [
                 {"$match": {"handoff.status": {"$ne": "ready"}}},
                 {"$addFields": {"_captured": capture}},
                 {"$match": {"_captured": {"$gte": cutoff}}},
-                {"$group": {
-                    "_id": {"platform": "$source.platform", "reason": "$handoff.reason"},
-                    "records": {"$sum": 1},
-                }},
+                {
+                    "$group": {
+                        "_id": {"platform": "$source.platform", "reason": "$handoff.reason"},
+                        "records": {"$sum": 1},
+                    }
+                },
                 {"$sort": {"records": -1}},
             ]
             for gap in coll.aggregate(gap_pipeline, allowDiskUse=True):
                 platform = str((gap["_id"] or {}).get("platform") or "")
                 reason = str((gap["_id"] or {}).get("reason") or "unknown")
-                handoff_gaps.append({"platform": platform, "reason": reason,
-                                    "records": gap["records"]})
+                handoff_gaps.append(
+                    {"platform": platform, "reason": reason, "records": gap["records"]}
+                )
         except Exception as exc:
             warnings.append(f"{project} handoff-gap analysis unavailable: {type(exc).__name__}")
         newest_all = max((r["newest_capture"] or "" for r in rows), default="")
@@ -326,7 +447,8 @@ def mongo_section(warnings: list[str]) -> dict[str, Any]:
                     # MongoDB returns naive UTC datetimes; compare in UTC, never local time.
                     newest_dt = newest_dt.replace(tzinfo=timezone.utc)
                 age_hours = round(
-                    (datetime.now(timezone.utc) - newest_dt).total_seconds() / 3600, 1)
+                    (datetime.now(timezone.utc) - newest_dt).total_seconds() / 3600, 1
+                )
             except ValueError:
                 pass
         out[project] = {
@@ -384,10 +506,18 @@ def unit_section(warnings: list[str]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for unit in UNITS + RETIRED_UNITS:
         try:
-            state = subprocess.run(["systemctl", "--user", "is-active", unit],
-                                   capture_output=True, text=True, timeout=10).stdout.strip()
-            enabled = subprocess.run(["systemctl", "--user", "is-enabled", unit],
-                                     capture_output=True, text=True, timeout=10).stdout.strip()
+            state = subprocess.run(
+                ["systemctl", "--user", "is-active", unit],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            ).stdout.strip()
+            enabled = subprocess.run(
+                ["systemctl", "--user", "is-enabled", unit],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            ).stdout.strip()
             out[unit] = {"active": state, "enabled": enabled}
             if unit in RETIRED_UNITS:
                 if state == "active" or enabled == "enabled":
@@ -420,7 +550,8 @@ def window_section(warnings: list[str]) -> dict[str, Any]:
             if (end_date - date.today()).days < 60:
                 warnings.append(
                     f"{project} collection window ends {end_date} "
-                    f"({(end_date - date.today()).days} days) — continuous collection needs an open-ended window")
+                    f"({(end_date - date.today()).days} days) — continuous collection needs an open-ended window"
+                )
         except Exception as exc:
             out[project] = {"error": f"{type(exc).__name__}: {exc}"}
     return out
@@ -428,12 +559,34 @@ def window_section(warnings: list[str]) -> dict[str, Any]:
 
 def laskin_section(warnings: list[str]) -> dict[str, Any]:
     try:
-        tail = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "Laskin",
-                               f"tail -c 4000 {LASKIN_LOG}"],
-                              capture_output=True, text=True, timeout=40)
-        health = subprocess.run(["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10", "Laskin",
-                                 f"cat {LASKIN_HEALTH}"],
-                                capture_output=True, text=True, timeout=40)
+        tail = subprocess.run(
+            [
+                "ssh",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "ConnectTimeout=10",
+                "Laskin",
+                f"tail -c 4000 {LASKIN_LOG}",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=40,
+        )
+        health = subprocess.run(
+            [
+                "ssh",
+                "-o",
+                "BatchMode=yes",
+                "-o",
+                "ConnectTimeout=10",
+                "Laskin",
+                f"cat {LASKIN_HEALTH}",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=40,
+        )
     except (OSError, subprocess.SubprocessError) as exc:
         warnings.append(f"Laskin log unreadable: {type(exc).__name__}")
         return {}
@@ -454,8 +607,14 @@ def laskin_section(warnings: list[str]) -> dict[str, Any]:
     out: dict[str, Any] = {"last_start": last_start, "last_end": last_end}
     if summary:
         out["last_cycle"] = {
-            key: summary.get(key) for key in
-            ("status", "records_new", "records_synced", "non_browser_records_collected", "errors")
+            key: summary.get(key)
+            for key in (
+                "status",
+                "records_new",
+                "records_synced",
+                "non_browser_records_collected",
+                "errors",
+            )
         }
     if last_end and "runner_status=" in last_end:
         warnings.append(f"Laskin tick ended non-zero: {last_end.split('runner_status=')[-1][:40]}")
@@ -493,90 +652,129 @@ def render_markdown(report: dict[str, Any]) -> str:
     lines = [f"## Collection health (measured {report['generated_at']}, {report['host']})", ""]
     corpus = report["corpus"]
     if corpus:
-        lines += ["| project | records | last 24h | newly | re-stamped | handoff ready | newest capture | age (h) |",
-                  "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+        lines += [
+            "| project | records | last 24h | newly | re-stamped | handoff ready | newest capture | age (h) |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
         for project in STUDY_CONFIGS:
             row = corpus.get(project) or {}
             if not row.get("present"):
                 lines.append(f"| {project} | _no collection_ | – | – | – | – | – | – |")
                 continue
-            lines.append(f"| {project} | {row['total']} | {row['last_24h']} | "
-                         f"{row.get('newly_captured_24h', row['last_24h'])} | "
-                         f"{row.get('restamped_24h', 0)} | {row.get('handoff_ready_24h', 0)} | "
-                         f"{row['newest_capture'] or '–'} | {row['newest_age_hours']} |")
+            lines.append(
+                f"| {project} | {row['total']} | {row['last_24h']} | "
+                f"{row.get('newly_captured_24h', row['last_24h'])} | "
+                f"{row.get('restamped_24h', 0)} | {row.get('handoff_ready_24h', 0)} | "
+                f"{row['newest_capture'] or '–'} | {row['newest_age_hours']} |"
+            )
         for project in STUDY_CONFIGS:
             platform_rows = (corpus.get(project) or {}).get("platforms") or []
             if platform_rows:
                 detail = ", ".join(
                     f"{r['platform'] or '?'}={r['records']} "
                     f"(new {r.get('newly_24h', 0)}/ready {r.get('handoff_ready_24h', 0)})"
-                    for r in platform_rows)
+                    for r in platform_rows
+                )
                 lines.append(f"\n- **{project}** by platform: {detail}")
             coverage = (corpus.get(project) or {}).get("expected_platform_coverage") or []
             for row in coverage:
-                lines.append(f"  - {row['platform']}: {row['state']} · "
-                             f"{row['last_24h']} in 24h (new {row['newly_24h']}, "
-                             f"re-stamped {row['restamped_24h']}, handoff-ready {row['handoff_ready_24h']})"
-                             f" · newest {row['newest_capture'] or '–'}")
+                lines.append(
+                    f"  - {row['platform']}: {row['state']} · "
+                    f"{row['last_24h']} in 24h (new {row['newly_24h']}, "
+                    f"re-stamped {row['restamped_24h']}, handoff-ready {row['handoff_ready_24h']})"
+                    f" · newest {row['newest_capture'] or '–'}"
+                )
             gaps = (corpus.get(project) or {}).get("handoff_gaps_24h") or []
             if gaps:
                 gap_detail = ", ".join(
-                    f"{g['platform'] or '?'}: {g['reason']}={g['records']}" for g in gaps)
+                    f"{g['platform'] or '?'}: {g['reason']}={g['records']}" for g in gaps
+                )
                 lines.append(f"  - handoff gaps in 24h: {gap_detail}")
     revisions = report.get("codebook_revisions", {})
     lines += ["", f"Codebook revisions: {json.dumps(revisions)}"]
     arena = (corpus.get("ai26") or {}).get("arena_coverage") or {}
     if arena.get("status") == "measured":
-        lines += ["", "| arena | global | Finland | unknown country | fi lang | sv lang | global 24h "
-                       "| Finland 24h | fi 24h |",
-                  "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+        lines += [
+            "",
+            "| arena | global | Finland | unknown country | fi lang | sv lang | global 24h "
+            "| Finland 24h | fi 24h |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
         for row in arena["arenas"]:
             finland = row["finland_records"]
             if row["global_records"] and not row["finland_verified"]:
                 finland = f"{finland} (unverified)"
-            lines.append(f"| {row['arena']} | {row['global_records']} | {finland} | "
-                         f"{row['unknown_country_records']} | {row['fi_language_records']} | "
-                         f"{row['sv_language_records']} | {row['global_last_24h']} | "
-                         f"{row['finland_last_24h']} | {row['fi_language_last_24h']} |")
+            lines.append(
+                f"| {row['arena']} | {row['global_records']} | {finland} | "
+                f"{row['unknown_country_records']} | {row['fi_language_records']} | "
+                f"{row['sv_language_records']} | {row['global_last_24h']} | "
+                f"{row['finland_last_24h']} | {row['fi_language_last_24h']} |"
+            )
         # An arena with no records is absent, not misleading: only an arena that has something to count
         # can be marked unverified (#738).
-        unverified = [row for row in arena["arenas"]
-                      if row["global_records"] and not row["finland_verified"]]
+        unverified = [
+            row for row in arena["arenas"] if row["global_records"] and not row["finland_verified"]
+        ]
         if unverified:
             coverage = ", ".join(
-                f"{row['arena']} {row['country_coverage_pct']}%" for row in unverified)
+                f"{row['arena']} {row['country_coverage_pct']}%" for row in unverified
+            )
             lines.append(
                 f"Geography is **unverified** for: {coverage} of records carry `source.country` "
                 f"(threshold {COUNTRY_COVERAGE_THRESHOLD_PCT:.0f}%). The Finland column counts only "
                 "rows stamped with a country and must not be read as Finnish coverage; the `fi lang` "
-                "column is language, not location (#738).")
+                "column is language, not location (#738)."
+            )
         else:
             lines.append(
                 "Geography: `source.country` coverage above the reporting threshold in every arena "
-                "(#738).")
-        lines.append(f"Duplicate stored URLs: {arena['duplicate_urls']}; extra rows: {arena['extra_records']}.")
+                "(#738)."
+            )
+        outside = arena.get("out_of_contract_arenas") or {}
+        if outside:
+            shown = ", ".join(f"`{value or '<empty>'}`={count}" for value, count in outside.items())
+            lines.append(
+                f"Out-of-contract arena values, counted under `unattributed` and not folded away: "
+                f"{shown} — these are not in `ai26-arenas-v1` (#707)."
+            )
+        lines.append(
+            f"Duplicate stored URLs: {arena['duplicate_urls']}; extra rows: {arena['extra_records']}."
+        )
         lines.extend(arena["limitations"])
     else:
         lines.append("AI26 arena coverage: unverified.")
     lines += ["", "| unit | active | enabled |", "| --- | --- | --- |"]
     for unit, state in report["units"].items():
         lines.append(f"| {unit} | {state.get('active', '?')} | {state.get('enabled', '?')} |")
-    lines += ["", "| backend | port | study | active | captures |", "| --- | --- | --- | --- | --- |"]
+    lines += [
+        "",
+        "| backend | port | study | active | captures |",
+        "| --- | --- | --- | --- | --- |",
+    ]
     for project, state in report["backends"].items():
-        lines.append(f"| {project} | {state.get('port')} | {state.get('study', 'error')} | "
-                     f"{state.get('active', '?')} | {state.get('captures', '?')} |")
+        lines.append(
+            f"| {project} | {state.get('port')} | {state.get('study', 'error')} | "
+            f"{state.get('active', '?')} | {state.get('captures', '?')} |"
+        )
     windows = report["windows"]
     if windows:
         lines += ["", "| study window | start | end | days left |", "| --- | --- | --- | --- |"]
         for project, window in windows.items():
-            lines.append(f"| {project} | {window.get('start', '?')} | {window.get('end', '?')} | "
-                         f"{window.get('days_remaining', '?')} |")
+            lines.append(
+                f"| {project} | {window.get('start', '?')} | {window.get('end', '?')} | "
+                f"{window.get('days_remaining', '?')} |"
+            )
     laskin = report["laskin"]
     if laskin:
-        lines += ["", f"- Laskin last start: `{laskin.get('last_start')}`",
-                  f"- Laskin last end: `{laskin.get('last_end')}`"]
+        lines += [
+            "",
+            f"- Laskin last start: `{laskin.get('last_start')}`",
+            f"- Laskin last end: `{laskin.get('last_end')}`",
+        ]
         if laskin.get("last_cycle"):
-            lines.append(f"- Laskin last cycle: `{json.dumps(laskin['last_cycle'], ensure_ascii=False)}`")
+            lines.append(
+                f"- Laskin last cycle: `{json.dumps(laskin['last_cycle'], ensure_ascii=False)}`"
+            )
     if report["warnings"]:
         lines += ["", "### Warnings", ""] + [f"- {w}" for w in report["warnings"]]
     else:
@@ -589,7 +787,9 @@ def main() -> int:
     parser.add_argument("--json", action="store_true", help="emit JSON instead of markdown")
     args = parser.parse_args()
     report = build_report()
-    print(json.dumps(report, indent=2, ensure_ascii=False) if args.json else render_markdown(report))
+    print(
+        json.dumps(report, indent=2, ensure_ascii=False) if args.json else render_markdown(report)
+    )
     return 0
 
 
