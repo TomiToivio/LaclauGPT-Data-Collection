@@ -20,10 +20,13 @@ The comparison is deliberately **identity-based**, not line-based. A source is
 Identity is a kind-scoped natural key, because the same URL can legitimately
 appear as both a `[[feed]]` and a `[[web_source]]` (they route differently).
 """
+
 from __future__ import annotations
 
 import json
+import subprocess
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -111,9 +114,7 @@ def load_manifest_rows(path: str | Path) -> dict[str, list[dict[str, Any]]]:
     return out
 
 
-def compare_manifests(
-    deployed: str | Path, tracked: str | Path
-) -> dict[str, Any]:
+def compare_manifests(deployed: str | Path, tracked: str | Path) -> dict[str, Any]:
     """Compare a deployed manifest against the tracked plan.
 
     Returns a JSON-serialisable report:
@@ -135,6 +136,7 @@ def compare_manifests(
     drift_kinds: list[str] = []
 
     for kind in SOURCE_TABLES:
+
         def identities(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
             out: dict[str, dict[str, Any]] = {}
             for row in rows:
@@ -173,7 +175,6 @@ def compare_manifests(
     }
 
 
-
 def _x_handle(value: str) -> str:
     """Normalize X account identity for plan comparison, not actor classification."""
     handle = value.strip().lstrip("@").casefold()
@@ -198,10 +199,15 @@ def compare_bridge_targets(
     bridge = {_x_handle(item) for item in targets}
     if len(bridge) != len(targets):
         raise ValueError("bridge target file contains duplicated X handles")
+
     def declared(manifest: str | Path) -> set[str]:
         rows = load_manifest_rows(manifest)["x_account"]
-        return {_x_handle(row["handle"]) for row in rows if isinstance(row.get("handle"), str)
-                and row["handle"].strip()}
+        return {
+            _x_handle(row["handle"])
+            for row in rows
+            if isinstance(row.get("handle"), str) and row["handle"].strip()
+        }
+
     deployed_handles = declared(deployed)
     tracked_handles = declared(tracked)
     undeclared = sorted(bridge - tracked_handles)
@@ -238,6 +244,68 @@ def drift_summary(report: dict[str, Any]) -> str:
     )
 
 
+def baseline_provenance(
+    tracked: str | Path,
+    *,
+    run: "Callable[[list[str]], tuple[int, str]] | None" = None,
+) -> dict[str, Any]:
+    """Where the tracked baseline came from, and whether it can be believed as current (#699).
+
+    The drift comparison is only as good as its baseline. Measured on 2026-12-10, the running checker
+    compared the deployed manifest against a working-tree copy in a checkout 196 commits behind
+    `origin/main`, so the "removed" feeds were audited long ago and the "added" source had been merged
+    since — the report described the checkout, not the plan. Worse, current `main` does not track
+    `data/config/ai26.sources.toml` at all, so a baseline can exist only in somebody's working tree.
+
+    This function does not fix that by guessing a better path; it records which baseline was used and
+    whether it is current, so a drift report that is an artefact of a stale checkout says so.
+    """
+    path = Path(tracked).resolve()
+
+    def git(args: list[str]) -> tuple[int, str]:
+        if run is not None:
+            return run(["git", "-C", str(path.parent), *args])
+        completed = subprocess.run(
+            ["git", "-C", str(path.parent), *args], capture_output=True, text=True, check=False
+        )
+        return completed.returncode, completed.stdout.strip()
+
+    code, root = git(["rev-parse", "--show-toplevel"])
+    if code != 0:
+        return {
+            "tracked_path": str(path),
+            "status": "outside_git",
+            "repository": None,
+            "behind_origin_main": None,
+            "tracked_on_origin_main": None,
+        }
+    repository = Path(root).name
+    code, head = git(["rev-parse", "--short", "HEAD"])
+    behind: int | None = None
+    code_b, count = git(["rev-list", "--count", "HEAD..origin/main"])
+    if code_b == 0 and count.isdigit():
+        behind = int(count)
+    relative = path.relative_to(root).as_posix()
+    code_m, _ = git(["cat-file", "-e", f"origin/main:{relative}"])
+    tracked_on_main = code_m == 0
+    if behind is None:
+        status = "origin_main_unavailable"
+    elif behind > 0:
+        status = "stale_checkout"
+    elif not tracked_on_main:
+        status = "untracked_on_origin_main"
+    else:
+        status = "current"
+    return {
+        "tracked_path": str(path),
+        "status": status,
+        "repository": repository,
+        "head": head if code == 0 else None,
+        "behind_origin_main": behind,
+        "tracked_on_origin_main": tracked_on_main,
+    }
+
+
 def main(argv: list[str] | None = None) -> int:
     import argparse
 
@@ -252,12 +320,17 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="exit 1 when the manifests differ (for a CI/cron gate)",
     )
-    parser.add_argument("--bridge-targets", help="private JSON array of X handles used by an external bridge")
+    parser.add_argument(
+        "--bridge-targets", help="private JSON array of X handles used by an external bridge"
+    )
     args = parser.parse_args(argv)
 
     report = compare_manifests(args.deployed, args.tracked)
+    report["baseline"] = baseline_provenance(args.tracked)
     if args.bridge_targets:
-        report["x_bridge"] = compare_bridge_targets(args.deployed, args.tracked, args.bridge_targets)
+        report["x_bridge"] = compare_bridge_targets(
+            args.deployed, args.tracked, args.bridge_targets
+        )
         report["in_sync"] = report["in_sync"] and report["x_bridge"]["in_sync"]
     print(json.dumps(report, indent=2, sort_keys=True))
     print(drift_summary(report), file=__import__("sys").stderr)
