@@ -55,6 +55,13 @@ RETIRED_UNITS = [
     "fi27-browser-sync.timer",
 ]
 ARENAS = ("elites", "grassroots", "parliamentary", "unattributed")
+#: Codes that mean "Finnish" / "Swedish" in a language field. Language is reported beside geography and
+#: never converted into it: Finnish-language material is not necessarily Finnish-located (#738).
+FINNISH_LANGUAGE_CODES = frozenset({"fi", "fin", "finnish", "suomi"})
+SWEDISH_LANGUAGE_CODES = frozenset({"sv", "sve", "swe", "swedish", "svenska"})
+#: Below this share of records carrying ``source.country``, the Finland column is marked unverified
+#: instead of showing a zero that reads as "nothing Finnish was collected" (#738).
+COUNTRY_COVERAGE_THRESHOLD_PCT = 50.0
 LASKIN_WORKSPACE = os.environ.get(
     "LACLAUGPT_LASKIN_WORKSPACE", "/mnt/workspace/LaclauGPT-Data-Collection")
 LASKIN_LOG = f"{LASKIN_WORKSPACE}/data/logs/ai26-laskin-collect.log"
@@ -112,10 +119,20 @@ def platform_coverage(project: str, rows: list[dict[str, Any]], warnings: list[s
 
 
 def arena_coverage(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Aggregate observed sampling routes; never infer country from language or arena."""
+    """Aggregate observed sampling routes; never infer country from language or arena.
+
+    ``source.country`` is stamped by very few sources, so a Finland count built from it can only be
+    non-zero for the handful of rows that carry a country at all (#738). The language counts below are
+    reported *beside* geography, not as a substitute for it: Finnish-language material is not
+    Finnish-located, and Swedish-language Finnish material exists, so one must never be derived from
+    the other. ``country_coverage_pct`` is what lets a reader see when the geography column is
+    measuring its own sparsity rather than Finnish coverage.
+    """
     result = [
         {"arena": arena, "global_records": 0, "global_last_24h": 0,
-         "finland_records": 0, "finland_last_24h": 0, "unknown_country_records": 0}
+         "finland_records": 0, "finland_last_24h": 0, "unknown_country_records": 0,
+         "known_country_records": 0, "fi_language_records": 0, "fi_language_last_24h": 0,
+         "sv_language_records": 0, "sv_language_last_24h": 0}
         for arena in ARENAS
     ]
     by_arena = {row["arena"]: row for row in result}
@@ -129,8 +146,23 @@ def arena_coverage(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if country in {"fi", "fin", "finland", "suomi"}:
             target["finland_records"] += count
             target["finland_last_24h"] += recent
+            target["known_country_records"] += count
         elif country in {"", "unknown", "unattributed"}:
             target["unknown_country_records"] += count
+        else:
+            target["known_country_records"] += count
+        language = str(key.get("language") or "").strip().casefold()
+        if language in FINNISH_LANGUAGE_CODES:
+            target["fi_language_records"] += count
+            target["fi_language_last_24h"] += recent
+        elif language in SWEDISH_LANGUAGE_CODES:
+            target["sv_language_records"] += count
+            target["sv_language_last_24h"] += recent
+    for row in result:
+        recorded = row["global_records"]
+        row["country_coverage_pct"] = (
+            round(100 * row["known_country_records"] / recorded, 1) if recorded else 0.0)
+        row["finland_verified"] = row["country_coverage_pct"] >= COUNTRY_COVERAGE_THRESHOLD_PCT
     return result
 
 
@@ -491,12 +523,33 @@ def render_markdown(report: dict[str, Any]) -> str:
     lines += ["", f"Codebook revisions: {json.dumps(revisions)}"]
     arena = (corpus.get("ai26") or {}).get("arena_coverage") or {}
     if arena.get("status") == "measured":
-        lines += ["", "| arena | global | Finland | unknown country | global 24h | Finland 24h |",
-                  "| --- | --- | --- | --- | --- | --- |"]
+        lines += ["", "| arena | global | Finland | unknown country | fi lang | sv lang | global 24h "
+                       "| Finland 24h | fi 24h |",
+                  "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
         for row in arena["arenas"]:
-            lines.append(f"| {row['arena']} | {row['global_records']} | {row['finland_records']} | "
-                         f"{row['unknown_country_records']} | {row['global_last_24h']} | "
-                         f"{row['finland_last_24h']} |")
+            finland = row["finland_records"]
+            if row["global_records"] and not row["finland_verified"]:
+                finland = f"{finland} (unverified)"
+            lines.append(f"| {row['arena']} | {row['global_records']} | {finland} | "
+                         f"{row['unknown_country_records']} | {row['fi_language_records']} | "
+                         f"{row['sv_language_records']} | {row['global_last_24h']} | "
+                         f"{row['finland_last_24h']} | {row['fi_language_last_24h']} |")
+        # An arena with no records is absent, not misleading: only an arena that has something to count
+        # can be marked unverified (#738).
+        unverified = [row for row in arena["arenas"]
+                      if row["global_records"] and not row["finland_verified"]]
+        if unverified:
+            coverage = ", ".join(
+                f"{row['arena']} {row['country_coverage_pct']}%" for row in unverified)
+            lines.append(
+                f"Geography is **unverified** for: {coverage} of records carry `source.country` "
+                f"(threshold {COUNTRY_COVERAGE_THRESHOLD_PCT:.0f}%). The Finland column counts only "
+                "rows stamped with a country and must not be read as Finnish coverage; the `fi lang` "
+                "column is language, not location (#738).")
+        else:
+            lines.append(
+                "Geography: `source.country` coverage above the reporting threshold in every arena "
+                "(#738).")
         lines.append(f"Duplicate stored URLs: {arena['duplicate_urls']}; extra rows: {arena['extra_records']}.")
         lines.extend(arena["limitations"])
     else:
