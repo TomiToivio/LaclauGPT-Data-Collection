@@ -95,6 +95,13 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
         ],
     ),
     (
+        "Access control for remote capture",
+        "A remote browser is authenticated on every request: scoped, short-lived, revocable tokens plus a membership check, never a shared key in the add-on.",
+        [
+            "de_access",
+        ],
+    ),
+    (
         "Records, normalization and the analysis handoff",
         "The canonical record is the only thing Analysis sees; everything here protects that contract.",
         [
