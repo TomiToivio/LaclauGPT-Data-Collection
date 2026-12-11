@@ -4,6 +4,7 @@ The worker consumes the shared study/source manifest, never starts browser/X
 collection, and writes every collected record through the canonical distributed
 MongoDB/Redis/S3 plane. Machine identity is provenance only.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -319,6 +320,7 @@ def _records_for_job(
     retry_policy: RetryPolicy | None = None,
 ) -> tuple[list[CanonicalRecord], list[str]]:
     """Run one configured source and attach the same sampling metadata to its records."""
+
     def stamped_result(result: CollectionResult) -> tuple[list[CanonicalRecord], list[str]]:
         records = [
             _stamp(record, row, collection_id=collection_id, worker_id=worker_id)
@@ -370,32 +372,41 @@ def _records_for_job(
     if kind == "telegram_channel":
         from .collectors.telegram import TelegramCollector, collect_public_channel
 
-        result = collect_public_channel(TelegramCollector(
-            str(row.get("channel_url") or ""), limit=min(per_source_limit, 50),
-            api_id=int(os.environ.get("LACLAUGPT_TELEGRAM_API_ID", "0")) or None,
-            api_hash=os.environ.get("LACLAUGPT_TELEGRAM_API_HASH"),
-            session=os.environ.get("LACLAUGPT_TELEGRAM_SESSION"),
-        ))
+        result = collect_public_channel(
+            TelegramCollector(
+                str(row.get("channel_url") or ""),
+                limit=min(per_source_limit, 50),
+                api_id=int(os.environ.get("LACLAUGPT_TELEGRAM_API_ID", "0")) or None,
+                api_hash=os.environ.get("LACLAUGPT_TELEGRAM_API_HASH"),
+                session=os.environ.get("LACLAUGPT_TELEGRAM_SESSION"),
+            )
+        )
         return stamped_result(result)
 
     if kind == "threads_account":
         from .collectors.threads import ThreadsCollector
 
         result = ThreadsCollector(
-            str(row.get("handle") or ""), token=os.environ.get("LACLAUGPT_THREADS_ACCESS_TOKEN", ""),
-            query=str(row.get("query") or ""), limit=min(per_source_limit, 50)
+            str(row.get("handle") or ""),
+            token=os.environ.get("LACLAUGPT_THREADS_ACCESS_TOKEN", ""),
+            query=str(row.get("query") or ""),
+            limit=min(per_source_limit, 50),
         ).collect()
         return stamped_result(result)
 
     if kind == "youtube_source":
         urls = row.get("video_urls") or ([] if not row.get("video_url") else [row["video_url"]])
         if not urls and row.get("channel_url"):
-            urls = discover_channel_videos(str(row["channel_url"]), limit=min(per_source_limit, 100))
+            urls = discover_channel_videos(
+                str(row["channel_url"]), limit=min(per_source_limit, 100)
+            )
         if not urls:
             raise SourceJobError("missing_video_urls")
         result = YouTubeCollector(
-            [str(v) for v in urls], page_size=per_source_limit, transcript_only=True,
-            caption_languages=tuple(row.get("caption_languages") or TRANSCRIPT_LANGUAGES)
+            [str(v) for v in urls],
+            page_size=per_source_limit,
+            transcript_only=True,
+            caption_languages=tuple(row.get("caption_languages") or TRANSCRIPT_LANGUAGES),
         ).collect()
         return stamped_result(result)
 
@@ -431,9 +442,7 @@ def _records_for_job(
             return stamped_result(result)
         fallback_feed = _WEB_SOURCE_FEED_FALLBACKS.get(url.rstrip("/"))
         if fallback_feed:
-            result = RSSCollector(
-                [fallback_feed], max_items_per_feed=per_source_limit
-            ).collect()
+            result = RSSCollector([fallback_feed], max_items_per_feed=per_source_limit).collect()
             return stamped_result(result)
         parent = NormalizedRecord(
             document_id=url,
@@ -460,21 +469,15 @@ def _records_for_job(
             final_url, html = page
             feed_urls = discover_feed_urls(html, final_url)[:3]
             if feed_urls:
-                result = RSSCollector(
-                    feed_urls, max_items_per_feed=per_source_limit
-                ).collect()
-                dated = [
-                    r for r in result.records if getattr(r.source, "created_at", None)
-                ]
+                result = RSSCollector(feed_urls, max_items_per_feed=per_source_limit).collect()
+                dated = [r for r in result.records if getattr(r.source, "created_at", None)]
                 if dated:
                     return [
                         _stamp(r, row, collection_id=collection_id, worker_id=worker_id)
                         for r in dated
                     ], list(result.warnings)
             children: list[CanonicalRecord] = []
-            for candidate in discover_article_urls(
-                html, final_url, limit=per_source_limit
-            ):
+            for candidate in discover_article_urls(html, final_url, limit=per_source_limit):
                 child = fetch_web_child(
                     candidate,
                     parent,
@@ -547,9 +550,7 @@ def _declared_budgets_bind(study_config: str | Path) -> bool:
     return budgets.get("enforce") is True
 
 
-def _rss_window(
-    max_feeds: int, rss_limit: int, declared_depth: int = 5
-) -> tuple[int, int]:
+def _rss_window(max_feeds: int, rss_limit: int, declared_depth: int = 5) -> tuple[int, int]:
     """How many feeds to poll and how deep, so the window fits the allocation (#293).
 
     The RSS stage fetched a window it could not store: with 8 feeds at 5 candidates against a
@@ -768,10 +769,15 @@ def run_phase1_laskin(
             continue
         try:
             if row.get("collector") == "eduskunta":
-                row = {**row, "_already_collected": lambda record: sink.records.eduskunta_revision_collected(
-                    record, collection_id=routed),
-                       "_pending_translations": sink.records.pending_eduskunta_translations(
-                           collection_id=routed, limit=max(1, per_source_limit // 2))}
+                row = {
+                    **row,
+                    "_already_collected": lambda record: sink.records.eduskunta_revision_collected(
+                        record, collection_id=routed
+                    ),
+                    "_pending_translations": sink.records.pending_eduskunta_translations(
+                        collection_id=routed, limit=max(1, per_source_limit // 2)
+                    ),
+                }
             records, source_warnings = _records_for_job(
                 row,
                 collection_id=routed,
@@ -798,7 +804,11 @@ def run_phase1_laskin(
             )
             for record in records:
                 published = parse_source_time(record.source.created_at)
-                if policy.publication_date_floor and published and published < policy.publication_date_floor:
+                if (
+                    policy.publication_date_floor
+                    and published
+                    and published < policy.publication_date_floor
+                ):
                     skipped_before_floor += 1
                     outcome["skipped_before_publication_floor"] += 1
                     continue
@@ -827,17 +837,23 @@ def run_phase1_laskin(
                     created += 1
         except SourceJobError as exc:
             access_constrained = row.get("kind") == "web_source" and exc.reason in {
-                "http_401", "http_403", "tls_self_signed", "tls_certificate_invalid", "browser_refused",
+                "http_401",
+                "http_403",
+                "tls_self_signed",
+                "tls_certificate_invalid",
+                "browser_refused",
             }
             outcome.update(
-                status="blocked" if access_constrained or exc.status_code in (401, 403) else "error",
+                status="blocked"
+                if access_constrained or exc.status_code in (401, 403)
+                else "error",
                 reason=exc.reason,
                 http_status=exc.status_code,
             )
             if access_constrained:
                 outcome["access_constrained"] = True
             else:
-                errors.append(f"{row.get('kind')}:{row.get('name','unnamed')}: {exc.reason}")
+                errors.append(f"{row.get('kind')}:{row.get('name', 'unnamed')}: {exc.reason}")
         except HollowRecordError as exc:
             # #322: the sink refused a capture that would have carried no text, no raw
             # payload/ref and no media. Report the refusal against the configured source
@@ -845,7 +861,7 @@ def run_phase1_laskin(
             # skip -- and rather than a success it cannot back up.
             outcome.update(status="error", reason=exc.reason)
             errors.append(
-                f"{row.get('kind')}:{row.get('name','unnamed')}: {exc.reason}: {exc.source_url}"
+                f"{row.get('kind')}:{row.get('name', 'unnamed')}: {exc.reason}: {exc.source_url}"
             )
         except Exception as exc:  # noqa: BLE001
             # A full object store or an unreachable database is an outage, not a bad
@@ -854,17 +870,24 @@ def run_phase1_laskin(
             message = str(exc)
             infra = any(
                 marker in message
-                for marker in ("QuotaExceeded", "ObjectStoreError", "ServerSelectionTimeoutError",
-                               "AutoReconnect", "connection refused", "Connection refused")
+                for marker in (
+                    "QuotaExceeded",
+                    "ObjectStoreError",
+                    "ServerSelectionTimeoutError",
+                    "AutoReconnect",
+                    "connection refused",
+                    "Connection refused",
+                )
             )
             outcome.update(
                 status="error",
-                reason="object_store_or_database_unavailable" if infra
+                reason="object_store_or_database_unavailable"
+                if infra
                 else "collection_or_ingest_failed",
             )
             if infra:
                 outcome["infrastructure"] = True
-            errors.append(f"{row.get('kind')}:{row.get('name','unnamed')}: {message[:180]}")
+            errors.append(f"{row.get('kind')}:{row.get('name', 'unnamed')}: {message[:180]}")
         dispatch_finish(dispatch, row, outcome, worker_id=worker_id)
 
     # Issue #206: make source-manifest drift visible every cycle. The deployed
@@ -875,11 +898,19 @@ def run_phase1_laskin(
     manifest_drift: dict[str, Any] | None = None
     if tracked_plan is not None:
         try:
-            from .manifest_drift import compare_bridge_targets, compare_manifests, drift_summary
+            from .manifest_drift import (
+                baseline_provenance,
+                compare_bridge_targets,
+                compare_manifests,
+                drift_summary,
+            )
 
             drift_report = compare_manifests(source_manifest, tracked_plan)
+            baseline = baseline_provenance(tracked_plan)
             if bridge_targets is not None:
-                bridge_report = compare_bridge_targets(source_manifest, tracked_plan, bridge_targets)
+                bridge_report = compare_bridge_targets(
+                    source_manifest, tracked_plan, bridge_targets
+                )
                 drift_report["x_bridge"] = bridge_report
                 drift_report["in_sync"] = drift_report["in_sync"] and bridge_report["in_sync"]
             manifest_drift = {
@@ -889,6 +920,10 @@ def run_phase1_laskin(
                 "removed": drift_report["removed"],
                 "deployed_total": drift_report["deployed_total"],
                 "tracked_total": drift_report["tracked_total"],
+                # A drift report is only as good as the baseline it compared against; when that
+                # baseline comes from a stale or untracked checkout the drift describes the checkout,
+                # not the audited plan (#699).
+                "baseline": baseline,
                 "x_bridge": drift_report.get("x_bridge", {"checked": False}),
             }
         except Exception as exc:  # noqa: BLE001 - a report must not fail the cycle
@@ -919,9 +954,9 @@ def run_phase1_laskin(
         "claimable_jobs_after_claim": claimable_not_claimed,
         # The dispatcher owns lease scheduling; its claimable count is not a
         # deterministic round-robin position and cannot yield an honest ETA.
-        "next_claim_eta_cycles": None if dispatch is not None else (
-            (len(all_jobs) + max_jobs - 1) // max_jobs if all_jobs else 0
-        ),
+        "next_claim_eta_cycles": None
+        if dispatch is not None
+        else ((len(all_jobs) + max_jobs - 1) // max_jobs if all_jobs else 0),
         "rotation": rotation,
         # #293: what the RSS window actually was and which feeds it polled. The
         # rotation is a position in the priority-ordered manifest; the window is
@@ -935,15 +970,15 @@ def run_phase1_laskin(
             "polled": list(rss.get("feeds_polled_names") or []),
             "feeds_in_manifest": int(rss.get("feeds_in_manifest", 0) or 0),
             "cycles_per_pass": (
-                -(-int(rss.get("feeds_in_manifest", 0) or 0) // rss_feeds)
-                if rss_feeds
-                else 0
+                -(-int(rss.get("feeds_in_manifest", 0) or 0) // rss_feeds) if rss_feeds else 0
             ),
         },
         "source_budget_deferrals_are_separate": True,
     }
     return {
-        "status": "partial" if errors or any(o.get("access_constrained") for o in source_outcomes) else "ok",
+        "status": "partial"
+        if errors or any(o.get("access_constrained") for o in source_outcomes)
+        else "ok",
         "codebook_scope": scope_summary(scope, active=len(all_jobs), paused=len(paused_jobs)),
         "project_id": settings.project_id,
         "collection_id": routed,
@@ -966,7 +1001,8 @@ def run_phase1_laskin(
         "records_synced": int(rss.get("records_synced", 0)) + synced,
         "records_new": created,
         "records_updated": (int(rss.get("records_synced", 0)) + synced) - created,
-        "skipped_before_publication_floor": int(rss.get("skipped_before_publication_floor", 0)) + skipped_before_floor,
+        "skipped_before_publication_floor": int(rss.get("skipped_before_publication_floor", 0))
+        + skipped_before_floor,
         "warnings": warnings,
         "errors": errors,
         "source_outcomes": source_outcomes,
@@ -978,8 +1014,10 @@ def run_phase1_laskin(
         # #457: parsed defensively -- a malformed verdict must not cost the cycle its summary.
         "runtime_drift": runtime_drift_verdict(),
         "capture_freshness": runtime_drift_verdict(key="LACLAUGPT_AI26_CAPTURE_FRESHNESS_JSON"),
-        "language_undetermined_stored": int(rss.get("language_undetermined_stored", 0)) + undetermined_non_browser,
-        "notification_errors": list(rss.get("notification_errors") or []) + list(sink.notification_errors),
+        "language_undetermined_stored": int(rss.get("language_undetermined_stored", 0))
+        + undetermined_non_browser,
+        "notification_errors": list(rss.get("notification_errors") or [])
+        + list(sink.notification_errors),
     }
 
 
@@ -994,9 +1032,7 @@ def runtime_drift_verdict(
     missing evidence. Unparseable input is recorded as exactly that, and an absent verdict
     stays `None` rather than being dressed up as "in sync".
     """
-    raw = (environment if environment is not None else os.environ).get(
-        key, ""
-    )
+    raw = (environment if environment is not None else os.environ).get(key, "")
     if not str(raw).strip():
         return None
     try:
@@ -1019,7 +1055,8 @@ def per_source_limit_default(environment: dict[str, str] | None = None) -> int:
     (and much more expensive) collection decision.
     """
     raw = (environment if environment is not None else os.environ).get(
-        "LACLAUGPT_AI26_PER_SOURCE_LIMIT", "")
+        "LACLAUGPT_AI26_PER_SOURCE_LIMIT", ""
+    )
     try:
         value = int(raw) if str(raw).strip() else 25
     except ValueError:
@@ -1078,9 +1115,11 @@ def main(argv: list[str] | None = None) -> int:
         "--capabilities",
         default=os.environ.get("LACLAUGPT_WORKER_CAPABILITIES", "laskin"),
         choices=("laskin", "non_browser", "localhost", "all"),
-        help=("declare this worker's capabilities for the shared queue (#378): 'laskin'/'non_browser' "
-              "never see browser kinds; 'localhost'/'all' declare a browser-capable host. The runner "
-              "still claims only kinds it can execute, so a browser kind is never parked on a lease."),
+        help=(
+            "declare this worker's capabilities for the shared queue (#378): 'laskin'/'non_browser' "
+            "never see browser kinds; 'localhost'/'all' declare a browser-capable host. The runner "
+            "still claims only kinds it can execute, so a browser kind is never parked on a lease."
+        ),
     )
     parser.add_argument(
         "--dispatch-lease-seconds",
@@ -1091,8 +1130,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--codebook",
         default=os.environ.get("LACLAUGPT_CODEBOOK"),
-        help=("shared codebook YAML (#222). Its scope.arenas decides which sources run; "
-              "out-of-scope sources are paused, never deleted"),
+        help=(
+            "shared codebook YAML (#222). Its scope.arenas decides which sources run; "
+            "out-of-scope sources are paused, never deleted"
+        ),
     )
     args = parser.parse_args(argv)
 
@@ -1134,7 +1175,8 @@ def main(argv: list[str] | None = None) -> int:
             dispatch=dispatch,
             dispatch_lease_seconds=args.dispatch_lease_seconds,
             capabilities=(
-                LOCALHOST_CAPABILITIES if args.capabilities in {"localhost", "all"}
+                LOCALHOST_CAPABILITIES
+                if args.capabilities in {"localhost", "all"}
                 else LASKIN_CAPABILITIES
             ),
             codebook=args.codebook,
@@ -1170,4 +1212,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
