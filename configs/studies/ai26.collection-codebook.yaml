@@ -25,6 +25,17 @@ language_priority:
   fi: primary
   sv: primary_for_finland
   en: global
+  # Issue #313: the EU parliamentary arena follows the EP24 election corpus, whose languages are
+  # declared here so the arena may carry them. A declaration is eligibility, not a claim of
+  # coverage, and language is still recorded per record.
+  fr: eu_parliamentary_arena
+  de: eu_parliamentary_arena
+  es: eu_parliamentary_arena
+  pl: eu_parliamentary_arena
+  pt: eu_parliamentary_arena
+  hu: eu_parliamentary_arena
+  bg: eu_parliamentary_arena
+  hr: eu_parliamentary_arena
 media_policy: text_only
 
 # Issue #651: the sampling merge that absorbed the former FI27 scope. #666 then fixed what
@@ -98,12 +109,46 @@ arenas:
     # Issue #651: the former FI27 sampling scope, absorbed into this arena rather than kept
     # as a second codebook. Terms, categories and platforms are preserved verbatim.
     merged_from: fi27
-    languages: [fi, sv, en]
+    languages: [fi, sv, en, fr, de, es, pl, pt, hu, bg, hr]
     scope: >
       Finland: all public parliamentary, electoral, governmental and regulatory political topics.
       Outside Finland: public-role contributions on AI by actors demonstrably active in AI policy or debate. The 2027 election date is a context, not
       a collection stop date; a term match is a retrieval cue, and every item still passes the
       same relevance assessment as any other arena's items.
+    # Issue #313 (owner decision 2026-12-11): the EU parliamentary arena. It carries the EP24
+    # election corpus — ten countries, eleven languages — and follows a WIDER theme set than the
+    # rest of AI26, permanently rather than per election cycle. AI26 is AI-only outside Finland;
+    # this arena is European election politics, so its relevance gate is broader by design. The
+    # theme list is a retrieval vocabulary, never a classification of an actor.
+    eu_parliamentary_arena:
+      basis: ep24_european_parliament_election_2024
+      wider_focus_than_ai26: true
+      permanence: followed_permanently_not_per_cycle
+      countries: [FI, SE, FR, DE, ES, PL, PT, HU, BG, HR]
+      languages: [en, fi, sv, fr, de, es, pl, pt, hu, bg, hr]
+      theme_set_ref: config/stage0/ep24.eu-parliamentary.example.yaml
+      theme_set:
+        - campaign and campaigning
+        - economy and finance
+        - far-right parties
+        - voters and voting
+        - politicians
+        - climate, sustainability and environmentalism
+        - grievance politics
+        - migration
+        - security
+        - democracy
+        - EU institutions
+        - European Parliament
+        - euroscepticism
+        - EU integration
+        - elections
+      translation: stage0_offline_glossary
+      note: >
+        Declares eligibility and theme scope, not coverage. A country or language in this block is
+        not evidence that the corpus contains it; corpus counts are reported separately. The
+        EP24-derived ontology normalization stays private and is not reproduced in this public
+        codebook.
     sampling_scope:
       finland: all_public_political_topics
       outside_finland: ai_related_public_role_contributions_only

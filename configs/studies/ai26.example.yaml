@@ -158,8 +158,36 @@ arenas:
     definition: >-
       Public roles in parliamentary democracy and its wider political public sphere, including politicians, officials, researchers, journalists, media, parliaments, governments, parties and universities in those capacities.
     title: Parliamentary and electoral politics
-    languages: [en, fi, sv]
+    languages: [en, fi, sv, fr, de, es, pl, pt, hu, bg, hr]
     regions: [FI, EU, US, GLOBAL]
+    # Issue #313 (owner decision 2026-12-11): the EU parliamentary arena. It carries the EP24
+    # election corpus — ten countries, eleven languages — and follows a WIDER theme set than the
+    # rest of AI26, permanently. AI26 is AI-only outside Finland; this arena is European election
+    # politics, so its relevance gate is broader by design. Declares scope, not coverage.
+    eu_parliamentary_arena:
+      basis: ep24_european_parliament_election_2024
+      wider_focus_than_ai26: true
+      permanence: followed_permanently_not_per_cycle
+      countries: [FI, SE, FR, DE, ES, PL, PT, HU, BG, HR]
+      languages: [en, fi, sv, fr, de, es, pl, pt, hu, bg, hr]
+      theme_set_ref: config/stage0/ep24.eu-parliamentary.example.yaml
+      theme_set:
+        - campaign and campaigning
+        - economy and finance
+        - far-right parties
+        - voters and voting
+        - politicians
+        - climate, sustainability and environmentalism
+        - grievance politics
+        - migration
+        - security
+        - democracy
+        - EU institutions
+        - European Parliament
+        - euroscepticism
+        - EU integration
+        - elections
+      translation: stage0_offline_glossary
     # Issue #249: `youtube` (all five [[youtube_source]] rows are `active =
     # false`) and `mastodon` (both [[mastodon_account]] rows are configured for
     # the elites arena only) are excluded: no ACTIVE source can feed this arena
