@@ -25,11 +25,18 @@ def test_all_feed_rows_have_a_declared_arena():
 def test_inactive_feeds_explain_why_they_are_not_polled():
     manifest, _ = _load()
     for name in ("marc_andreessen", "yudkowsky_net", "kaifulee_medium",
-                 "public_ai_network", "ada_lovelace",
-                 "data_society"):
+                 "public_ai_network", "ada_lovelace"):
         row = next(row for row in manifest["feed"] if row["name"] == name)
         assert row.get("enabled") is False, name
         assert row.get("inactive_reason"), name
+
+
+def test_data_society_polls_the_research_library_feed():
+    """#202: /feed/ served a live channel with zero items; the library feed is the one that works."""
+    manifest, _ = _load()
+    row = next(row for row in manifest["feed"] if row["name"] == "data_society")
+    assert row.get("enabled", True) is not False
+    assert row["feed_url"] == "https://datasociety.net/research-library/feed/"
 
 
 def test_declared_bluesky_handles_are_collectable_in_their_arena():

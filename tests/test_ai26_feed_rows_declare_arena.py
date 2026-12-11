@@ -125,7 +125,7 @@ def test_known_stale_feeds_are_actually_disabled() -> None:
     """Prevent source publication-floor exclusions from being polled forever."""
     by_name = {row["name"]: row for row in feed_rows()}
     for name in ("marc_andreessen", "yudkowsky_net", "kaifulee_medium",
-                 "public_ai_network", "ada_lovelace", "data_society"):
+                 "public_ai_network", "ada_lovelace"):
         assert by_name[name].get("enabled") is False, name
         assert by_name[name].get("inactive_reason"), name
 
