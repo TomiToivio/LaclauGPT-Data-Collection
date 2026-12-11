@@ -261,12 +261,13 @@ The original LaclauGPT pipeline was used in the **2024 European Parliament elect
 
 <!-- project-background:end -->
 
-## Stable main and development workflow (2026-12-01)
+## Branch model: main is the development branch until a stable version (2026-12-11)
 
-- `main` is the stable production and scientific release branch, not a routine development target. Use tested releases or pinned commits for reproducible research.
-- `develop` is the shared integration branch. Start each issue on a short-lived `feature/issue-<n>-<slug>` or `fix/issue-<n>-<slug>` branch from current `develop`. Open PRs against `develop`, not `main`.
+- **`main` is the up-to-date development and integration branch.** There is no separate integration branch: reviewed pull requests land on `main`, and `main` is the state every agent reads before starting work.
+- **`main` becomes stable only when Tomi declares a stable version.** Until then `main` is development; production and reproducible research use a pinned, validated commit or release, and `main` is never deployed automatically.
+- **Development branches are named after the issue: `issue-<n>`** (for example `issue-743`), cut from current `main` with one reviewed pull request against `main`. Do not open a second branch for an issue that already has one; work that needs its own branch needs its own issue.
+- **All agents working an issue collaborate in that same `issue-<n>` branch.** Fetch it before your first commit, continue on it instead of creating a parallel branch, and push early; check the issue comments before starting and before pushing, state which files you are touching, and pull before you push. Two branches for one issue are two half-answers the reviewer has to join by hand.
+- **`develop` and `development` are retired.** Their history is preserved; they are not advanced, synchronized, branched from or merged into, and no pull request targets them.
+- **`stable` is reserved** for a version Tomi explicitly declares after validation.
 - Agents must not commit directly to `main`, merge their own PRs without human review, or force-push shared branches. Run the existing quality gates and relevant integration tests before requesting review.
-- Promote a validated `develop` snapshot to `main` through a reviewed release PR only with Tomi's approval. Verify cross-module compatibility, data migrations, and end-to-end operation; record the release tag or commit.
-- An urgent production hotfix may branch from `main` only with Tomi's explicit approval; review and test it, merge through a PR, and incorporate the fix back into `develop`.
-- Production Laskin, Roihu and Jeeves deployments use stable `main` or a pinned validated release. Test development builds in isolated checkouts and test datasets; never disrupt active jobs or silently change production.
-- Historical branches are archival, not development or synchronization targets. The current manuscript ownership and all privacy, provenance and TOMI-LOCKED rules remain unchanged.
+- Historical `phase-*`, `feature/*` and legacy branches are archival: read them for history, never develop on them. Manuscript ownership and all privacy, provenance and TOMI-LOCKED rules remain unchanged.
