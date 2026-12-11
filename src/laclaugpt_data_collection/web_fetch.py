@@ -30,7 +30,7 @@ from .models import (
     SourceSection,
     canonicalize_source_url,
 )
-from .realtime import extract_external_urls
+from .realtime import extract_external_urls, parse_source_time
 
 _TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.I | re.S)
 _TAG_RE = re.compile(r"<[^>]+>")
@@ -43,6 +43,16 @@ _PUBLISHED_PATTERNS = (
     re.compile(r"(?:article:published_time|datePublished)[^>]+content=[\"']([^\"']+)", re.I),
     re.compile(r"\"datePublished\"\s*:\s*\"([^\"]+)\"", re.I),
     re.compile(r"<time[^>]+datetime=[\"']([^\"']+)[\"']", re.I),
+)
+#: A CMS that embeds its page objects in a JavaScript literal exposes the publication time there and
+#: nowhere else (#714). The pattern must be scoped to the page's *own* object: the Eduskunta announcement
+#: page carries ~40 `startPublish` values (navigation pages, tag pages, content blocks), and the first
+#: one on the page belongs to the site's front page, dated 2025. Matching the first, or the largest,
+#: would silently mis-date the record. `routeSegment` is the object's own identity and precedes its
+#: `startPublish`, so the pair is what makes the match evidence rather than a guess.
+_ROUTE_SCOPED_PUBLISH = re.compile(
+    r"routeSegment:\s*['\"](?P<slug>[^'\"]+)['\"][^}]{0,600}?startPublish:\s*['\"](?P<date>[^'\"]+)['\"]",
+    re.I,
 )
 _ALLOWED_TYPES = (
     "text/html",
@@ -191,12 +201,88 @@ def _title(value: str) -> str | None:
     return _html_text(match.group(1))[:500] if match else None
 
 
-def _published(value: str) -> str | None:
+_PARLIAMENTARY_DOMAINS = frozenset(
+    {"finlex.fi", "www.finlex.fi", "eduskunta.fi", "www.eduskunta.fi"}
+)
+_DATE_HEADER = re.compile(
+    r"(?<![\d.])(?P<day>[0-3]?\d)\.(?P<month>[01]?\d)\.(?P<year>20\d{2})(?![\d.])"
+)
+
+
+def _legislative_document_date(html: str, url: str) -> str | None:
+    """Extract a clearly labelled document date, never an arbitrary date in a debate.
+
+    Only the official Finnish legislative domains get this fallback. A header such as
+    '22.10.2026' can be a publication date, whereas a date buried in a parliamentary
+    consideration history is not sufficient evidence for publication time.
+    """
+    if (urlsplit(url).hostname or "").casefold() not in _PARLIAMENTARY_DOMAINS:
+        return None
+    visible = _html_text(html)
+    for match in re.finditer(
+        r"(?:Julkaistu|Julkaisupäivä|Antopäivä|Annettu|Päiväys|"
+        r"Published|Publication date)\s*:?\s*"
+        r"(?P<stamp>[0-3]?\d\.[01]?\d\.20\d{2})",
+        visible[:12000],
+        re.I,
+    ):
+        stamp = match.group("stamp")
+        parsed = parse_source_time(stamp)
+        if parsed is None:
+            # A labelled Finnish header may carry the date without a time ("Julkaistu:
+            # 22.10.2026"). Parsed here rather than in the shared formats, so an unlabelled
+            # date in a consideration history stays undated.
+            try:
+                parsed = datetime.strptime(stamp, "%d.%m.%Y").replace(tzinfo=UTC)
+            except ValueError:
+                parsed = None
+        if parsed is not None:
+            return parsed.date().isoformat()
+    # Finlex/Eduskunta document headers can put the date directly after the
+    # document number; do not grab a random date from the whole document.
+    header = visible[:500]
+    if re.search(r"\b(?:HE|Hallituksen esitys)\s*\d{1,4}/20\d{2}\s*vp\b", header, re.I):
+        match = _DATE_HEADER.search(header)
+        if match is not None:
+            parsed = parse_source_time(match.group(0))
+            if parsed is not None:
+                return parsed.date().isoformat()
+    return None
+
+
+def _page_slug(url: str) -> str:
+    """The last non-empty path segment, which is the CMS's `routeSegment` for that page."""
+    path = urlsplit(url).path if url else ""
+    segments = [segment for segment in path.split("/") if segment]
+    return segments[-1] if segments else ""
+
+
+def _route_scoped_publish(value: str, url: str) -> str | None:
+    """The publication time of *this* page's own embedded object, or None.
+
+    Only a match whose `routeSegment` equals the URL's last path segment is accepted. A page whose slug
+    appears in its own object but not in the markup returns None rather than borrowing a neighbouring
+    page's date: an undated record is excluded by the handoff, which is visible; a wrongly dated one is
+    not.
+    """
+    slug = _page_slug(url)
+    if not slug:
+        return None
+    for match in _ROUTE_SCOPED_PUBLISH.finditer(value):
+        if match.group("slug").strip().lower() == slug.lower():
+            return match.group("date").strip()
+    return None
+
+
+def _published(value: str, *, url: str = "") -> str | None:
     for pattern in _PUBLISHED_PATTERNS:
         match = pattern.search(value)
         if match:
             return match.group(1).strip()
-    return None
+    scoped = _route_scoped_publish(value, url)
+    if scoped:
+        return scoped
+    return _legislative_document_date(value, url)
 
 
 HTTPX_TRANSPORT = "httpx"
@@ -242,18 +328,35 @@ def fetch_with_curl(
         if remaining <= 0:
             return None
         parsed = urlsplit(current)
-        if (parsed.scheme not in {"http", "https"} or parsed.username or parsed.password
-                or current in seen or not host_validator(current)):
+        if (
+            parsed.scheme not in {"http", "https"}
+            or parsed.username
+            or parsed.password
+            or current in seen
+            or not host_validator(current)
+        ):
             return None
         seen.add(current)
         # Never allow curl to follow an unchecked redirect or read local curlrc.
         command = [
-            "curl", "--disable", "--silent", "--show-error", "--proto", "=http,https",
-            "--max-filesize", str(max_bytes), "--max-time", str(remaining),
-            "--user-agent", user_agent,
-            "--header", "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "--write-out", "\n__LACLAUGPT_META__%{http_code}|%{content_type}|%{url_effective}|%{redirect_url}",
-            "--", current,
+            "curl",
+            "--disable",
+            "--silent",
+            "--show-error",
+            "--proto",
+            "=http,https",
+            "--max-filesize",
+            str(max_bytes),
+            "--max-time",
+            str(remaining),
+            "--user-agent",
+            user_agent,
+            "--header",
+            "Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "--write-out",
+            "\n__LACLAUGPT_META__%{http_code}|%{content_type}|%{url_effective}|%{redirect_url}",
+            "--",
+            current,
         ]
         try:
             raw = run(command, max_bytes)
@@ -263,7 +366,9 @@ def fetch_with_curl(
             return None
         body, meta = bytes(raw).rsplit(_CURL_MARKER, 1)
         try:
-            status_text, content_type, final_url, *redirect = meta.decode("utf-8", "strict").split("|", 3)
+            status_text, content_type, final_url, *redirect = meta.decode("utf-8", "strict").split(
+                "|", 3
+            )
             status = int(status_text)
         except (ValueError, UnicodeError):
             return None
@@ -280,8 +385,11 @@ def fetch_with_curl(
         decoded, _details = _decode_text_body(body, "utf-8", max_bytes=max_bytes)
         if decoded is None:
             return None
-        if re.search(r"just a moment|access denied|verify you are human|attention required",
-                     _title(decoded) or "", re.I):
+        if re.search(
+            r"just a moment|access denied|verify you are human|attention required",
+            _title(decoded) or "",
+            re.I,
+        ):
             return None
         return canonicalize_source_url(final_url), decoded
     return None
@@ -300,10 +408,15 @@ def fetch_html_page_with_transport(
     page = fetch_html_page(url, **kwargs)  # type: ignore[arg-type]
     if page is not None:
         return page[0], page[1], HTTPX_TRANSPORT
-    fetched = fetch_with_curl(url, runner=curl_runner, **{
-        key: value for key, value in kwargs.items()
-        if key in {"host_validator", "max_bytes", "timeout_seconds"}
-    })  # type: ignore[arg-type]
+    fetched = fetch_with_curl(
+        url,
+        runner=curl_runner,
+        **{
+            key: value
+            for key, value in kwargs.items()
+            if key in {"host_validator", "max_bytes", "timeout_seconds"}
+        },
+    )  # type: ignore[arg-type]
     if fetched is None:
         return None
     return fetched[0], fetched[1], CURL_TRANSPORT
@@ -332,8 +445,13 @@ def fetch_html_page(
         return None
     if fetch_profile == "browser":
         # #528: some publishers refuse any plain HTTP client; the browser profile is declared per source.
-        verdict, page = _browser_page(current, timeout_seconds=timeout_seconds, max_bytes=max_bytes,
-                                      host_validator=host_validator, browser_fetch=browser_fetch)
+        verdict, page = _browser_page(
+            current,
+            timeout_seconds=timeout_seconds,
+            max_bytes=max_bytes,
+            host_validator=host_validator,
+            browser_fetch=browser_fetch,
+        )
         if verdict == "ok":
             return page
         if verdict == "refused":
@@ -362,8 +480,13 @@ def fetch_html_page(
                     continue
                 if response.status_code == 403 and fetch_profile == "curl":
                     response.close()
-                    return fetch_with_curl(current, max_bytes=max_bytes, timeout_seconds=timeout_seconds,
-                                           host_validator=host_validator, runner=curl_runner)
+                    return fetch_with_curl(
+                        current,
+                        max_bytes=max_bytes,
+                        timeout_seconds=timeout_seconds,
+                        host_validator=host_validator,
+                        runner=curl_runner,
+                    )
                 if response.status_code >= 400:
                     return None
                 content_type = response.headers.get("content-type", "").split(";", 1)[0].lower()
@@ -448,9 +571,7 @@ def _build_child(
     published_at = None
     author = ""
     media: list[MediaReference] = []
-    diagnostics = diagnostics or {
-            "byte_length": len(body), "replacement_count": 0
-        }
+    diagnostics = diagnostics or {"byte_length": len(body), "replacement_count": 0}
     if content_type == "application/pdf":
         media.append(MediaReference(kind="pdf", url=current, media_index=0))
     else:
@@ -460,12 +581,16 @@ def _build_child(
             return WebFetchOutcome(current, None, "binary_body_rejected", diagnostics=diagnostics)
         if "html" in content_type:
             title = _title(decoded)
-            published_at = _published(decoded)
+            published_at = _published(decoded, url=current)
             if text_only:
                 from .extraction.html import extract_visible_text
 
                 text = extract_visible_text(decoded).text[:200_000]
-                match = re.search(r'<meta[^>]+(?:name|property)=["\'](?:author|article:author)["\'][^>]+content=["\']([^"\']+)', decoded, re.I)
+                match = re.search(
+                    r'<meta[^>]+(?:name|property)=["\'](?:author|article:author)["\'][^>]+content=["\']([^"\']+)',
+                    decoded,
+                    re.I,
+                )
                 if match:
                     author = unescape(match.group(1)).strip()[:500]
             else:
@@ -543,8 +668,13 @@ def fetch_web_child(
         return WebFetchOutcome(current, None, "unsupported_scheme")
 
     if fetch_profile == "browser":
-        verdict, page = _browser_page(current, timeout_seconds=timeout_seconds, max_bytes=max_bytes,
-                                      host_validator=host_validator, browser_fetch=browser_fetch)
+        verdict, page = _browser_page(
+            current,
+            timeout_seconds=timeout_seconds,
+            max_bytes=max_bytes,
+            host_validator=host_validator,
+            browser_fetch=browser_fetch,
+        )
         if verdict == "ok" and page is not None:
             final_url, html = page
             return _build_child(
@@ -629,15 +759,27 @@ def fetch_web_child(
                 return WebFetchOutcome(current, None, "response_too_large")
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code == 403 and fetch_profile == "curl":
-            page = fetch_with_curl(current, max_bytes=max_bytes, timeout_seconds=timeout_seconds,
-                                   host_validator=host_validator, runner=curl_runner)
+            page = fetch_with_curl(
+                current,
+                max_bytes=max_bytes,
+                timeout_seconds=timeout_seconds,
+                host_validator=host_validator,
+                runner=curl_runner,
+            )
             if page is not None:
                 final_url, html = page
                 return _build_child(
-                    current=final_url, original=original, parent=parent,
-                    body=html.encode("utf-8"), content_type="text/html", encoding="utf-8",
-                    collection_id=collection_id, arena=arena, text_only=text_only,
-                    max_bytes=max_bytes, collection_method=CURL_TRANSPORT,
+                    current=final_url,
+                    original=original,
+                    parent=parent,
+                    body=html.encode("utf-8"),
+                    content_type="text/html",
+                    encoding="utf-8",
+                    collection_id=collection_id,
+                    arena=arena,
+                    text_only=text_only,
+                    max_bytes=max_bytes,
+                    collection_method=CURL_TRANSPORT,
                 )
         return WebFetchOutcome(current, None, "http_error", exc.response.status_code)
     except httpx.DecodingError:

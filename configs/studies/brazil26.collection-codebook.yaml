@@ -15,6 +15,25 @@ principles:
   - do not activate a private overlay while its declared sampling-frame mismatch is unresolved
   - credentials, cookies, private endpoints and raw study data never belong in this repository
 
+# Issue #313: the reprocessing frame, declared here rather than copied from AI26. Brazil26
+# keeps its OWN arena vocabulary (candidate / party / institutional / media) — it is not the
+# AI26 three-arena set and must not be relabelled into it. What it shares with the EP24 frame
+# is the mechanism: languages are declared before an arena may use them, the theme set is
+# stated with a permanence rule, and translation is a Stage 0 decision for the case, not a
+# global default. The Brazilian theme list is a research decision and is deliberately left
+# open here rather than invented.
+language_priority:
+  pt: primary
+  en: global
+reprocessing_frame:
+  languages: [pt, en]
+  theme_set_status: pending_research_decision
+  translation: stage0_decision_per_case  # no translation step is configured for brazil26
+  note: >
+    Declares the case's language frame and the mechanism for its theme set. The theme list and
+    its permanence are the study owner's decision and are not copied from EP24 — a Brazilian
+    election corpus and a European one share a pipeline, not a vocabulary.
+
 arenas:
   candidate:
     focus: public campaign communication captured from researcher-approved browser targets

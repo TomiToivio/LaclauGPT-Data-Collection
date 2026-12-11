@@ -2,10 +2,50 @@
 # Sampling taxonomy only. This guides source/query selection and provenance;
 # it does not perform discourse analysis or assign ideology to records/actors.
 
-version: ai26-collection-v3
+version: ai26-collection-v8
 study: ai26
 purpose: balanced_collection_discovery
-source_of_truth: https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md
+source_of_truth: https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md
+
+# Issue #666: AI26 is the only active study. Former FI27 is a Finnish sampling stream
+# inside it, not a second project (decision recorded in #614). The stream keeps its own
+# discovery terms and its history; no stored record is relabelled.
+status: active
+geography: global
+legacy_project_aliases: [fi27]
+sampling_streams:
+  - id: fi27
+    status: legacy_sampling_stream
+    scope: Finnish political communication (fi/sv/en), before and after the 2027 election
+    codebook: configs/studies/fi27.collection-codebook.yaml
+    note: >
+      New sources enter AI26 through the same canonical collection path; records collected
+      under project_id fi27 keep their identity and provenance.
+language_priority:
+  fi: primary
+  sv: primary_for_finland
+  en: global
+  # Issue #313: the EU parliamentary arena follows the EP24 election corpus, whose languages are
+  # declared here so the arena may carry them. A declaration is eligibility, not a claim of
+  # coverage, and language is still recorded per record.
+  fr: eu_parliamentary_arena
+  de: eu_parliamentary_arena
+  es: eu_parliamentary_arena
+  pl: eu_parliamentary_arena
+  pt: eu_parliamentary_arena
+  hu: eu_parliamentary_arena
+  bg: eu_parliamentary_arena
+  hr: eu_parliamentary_arena
+media_policy: text_only
+
+# Issue #651: the sampling merge that absorbed the former FI27 scope. #666 then fixed what
+# the merge left open — that this is a stream of one study, not a second study.
+study_lineage:
+  - study: fi27
+    issue: 651
+    merged: "2026-12-08"
+    arenas_absorbed: [parliamentary]
+    codebook: fi27-collection-v1
 
 principles:
   - formations are provisional sensitising concepts, not fixed actor identities
@@ -17,64 +57,119 @@ principles:
   - balance means discursive coverage, not equal quotas for artificially symmetric camps
   - browser targets are bounded sampling strata, not endorsement, opposition or ideological ground truth
 
-# Arena = sampling provenance, not ideology and not a property of a text. Assigned to the
-# source/actor at collection time; a person or organisation may legitimately appear in more
-# than one arena. Full owner definitions: docs/AI26_ARENA_DEFINITIONS.md (2026-12-08).
+arena_contract:
+  version: ai26-arenas-v1
+  source: https://github.com/TomiToivio/LaclauGPT/blob/main/docs/AI26_ARENA_CONTRACT.md
+  topic: "Finland: all politics; outside Finland: AI only"
+  assignment: contextual_sampling_provenance
+  overlap: permitted_with_evidence
+  unknown: retain_unattributed
+  role_evidence: required_for_public_identity
+  discovery: [official_group_feeds, public_hashtags, public_search, news, social_trends, digital_ethnography]
+  discovery_implies_relevance: false
+  discovery_implies_ideology: false
+  grassroots_privacy: restricted_pending_relevance_and_privacy_review
+  unknown_role_privacy: restricted_pending_role_review
+  public_identity: suppress_identifiers_and_identifying_quotes_unless_public_role_verified
+  operational_watchlists: private
+  source_identity: preserve_in_restricted_records
+
 arenas:
   elites:
     definition: >-
-      Global ideological leaders related to AI ideologies — researchers, intellectuals, CEOs and
-      comparable figures who set or contest the terms of the debate — together with their
-      organisations and corporations.
-    includes:
-      - individual ideological leaders and public intellectuals
-      - their labs, companies, institutes and foundations
-    examples:
-      actors: [Timnit Gebru, Elon Musk, Marc Andreessen, Eliezer Yudkowsky]
-      organisations: [OpenAI, MIRI, DAIR Institute]
-    topic_scope: AI only for now; other paradigm shifts only when they actually occur
-    inclusion_test: Does this actor, or the organisation through which it speaks, produce or contest AI ideology at global scale?
+      Global AI ideological leaders and influential voices, including researchers, intellectuals, CEOs and their organizations and corporations in that capacity.
     focus: AI labs, researchers, entrepreneurs, intellectuals and adjacent ideological movements
-
-  parliamentary:
-    definition: >-
-      People in public roles of parliamentary democracy — politicians, but also government
-      officials, researchers and media representatives — and the organisations themselves.
-    includes:
-      - elected politicians and candidates
-      - government officials and ministries
-      - universities and publicly funded research
-      - media outlets and editorial journalism
-      - parliament, government and their official channels
-    inclusion_test: Is the speaker acting from a public role or institution of parliamentary democracy, rather than as a private individual or a movement?
-    focus: parliamentary, electoral, governmental, regulatory, university and media discourse about AI
-
+    geography: global
+    finnish_priority: high
+    note: the identified elite is US-heavy by initial frame; Finnish discovery is active, not implied
   grassroots:
     definition: >-
-      Ordinary citizens who are not in a public role. Collection focuses on global AI protest
-      groups and mobilisation around AI.
-    includes:
-      - participants in AI protest groups and campaigns
-      - ordinary posters found through hashtags and searches
-      - mobilisation around safety, labour, creative work, data centres, surveillance and democratic control
-    discovery: hashtags and searches, official accounts and feeds of AI protest groups, news and social-media trend monitoring
-    handling:
-      anonymise: required_not_yet_implemented   # no hashing/redaction exists in the collectors
-      relevance_filter_before_processing: required_not_yet_implemented  # today a human/agent step
-      note: >-
-        Author names, handles and profile URLs of non-public persons are hashed or omitted;
-        re-identifying material stays in the private store. Hashtag/search material is filtered
-        for AI relevance before enrichment or analysis.
-    provisional_rule: >-
-      An AI protest group's official account speaks as an organised public actor and is treated
-      as elite; individual members and ordinary posters are grassroots and anonymised. Pending
-      owner confirmation.
-    focus: mobilisation around labour, creative work, surveillance, data extraction, environment, data centres and AI risk
+      Ordinary citizens outside public roles, especially AI-focused protest participants and public debate; official group mobilization may be sampled independently of participants.
+    focus: Finnish protest politics across topics; prioritize environmental and anticapitalist movements; global AI mobilization only
+    platforms: [web, rss, x, bluesky, mastodon, instagram, tiktok, telegram, threads, youtube]
+    sampling_scope:
+      finland: all_public_political_protest_topics
+      outside_finland: ai_related_public_mobilization_only
+      priority_topics: [environment, climate, anticapitalism]
+      source_unit: official_public_organizational_statements
+      youtube: published_transcripts_only
+      threads: pending_supported_public_access
+      telegram: public_organization_channel_only
+      privacy: no_membership_lists_or_individual_participant_tracking
+    geography: global
+    finnish_priority: high
+    note: includes pro-AI, anti-AI, critical, ambivalent and alternative mobilisations
+  parliamentary:
+    definition: >-
+      Public roles in parliamentary democracy and its wider political public sphere, including politicians, officials, researchers, journalists, media, parliaments, governments, parties and universities in those capacities.
+    focus: Finnish parliamentary politics across topics; international parliamentary discourse about AI only
+    geography: global
+    finnish_priority: primary
+    note: Eduskunta and party material is the deepest Finnish stratum; Swedish Riksdag material is not Finnish evidence
+    # Issue #651: the former FI27 sampling scope, absorbed into this arena rather than kept
+    # as a second codebook. Terms, categories and platforms are preserved verbatim.
+    merged_from: fi27
+    languages: [fi, sv, en, fr, de, es, pl, pt, hu, bg, hr]
+    scope: >
+      Finland: all public parliamentary, electoral, governmental and regulatory political topics.
+      Outside Finland: public-role contributions on AI by actors demonstrably active in AI policy or debate. The 2027 election date is a context, not
+      a collection stop date; a term match is a retrieval cue, and every item still passes the
+      same relevance assessment as any other arena's items.
+    # Issue #313 (owner decision 2026-12-11): the EU parliamentary arena. It carries the EP24
+    # election corpus — ten countries, eleven languages — and follows a WIDER theme set than the
+    # rest of AI26, permanently rather than per election cycle. AI26 is AI-only outside Finland;
+    # this arena is European election politics, so its relevance gate is broader by design. The
+    # theme list is a retrieval vocabulary, never a classification of an actor.
+    eu_parliamentary_arena:
+      basis: ep24_european_parliament_election_2024
+      wider_focus_than_ai26: true
+      permanence: followed_permanently_not_per_cycle
+      countries: [FI, SE, FR, DE, ES, PL, PT, HU, BG, HR]
+      languages: [en, fi, sv, fr, de, es, pl, pt, hu, bg, hr]
+      theme_set_ref: config/stage0/ep24.eu-parliamentary.example.yaml
+      theme_set:
+        - campaign and campaigning
+        - economy and finance
+        - far-right parties
+        - voters and voting
+        - politicians
+        - climate, sustainability and environmentalism
+        - grievance politics
+        - migration
+        - security
+        - democracy
+        - EU institutions
+        - European Parliament
+        - euroscepticism
+        - EU integration
+        - elections
+      translation: stage0_offline_glossary
+      note: >
+        Declares eligibility and theme scope, not coverage. A country or language in this block is
+        not evidence that the corpus contains it; corpus counts are reported separately. The
+        EP24-derived ontology normalization stays private and is not reproduced in this public
+        codebook.
+    sampling_scope:
+      finland: all_public_political_topics
+      outside_finland: ai_related_public_role_contributions_only
+      international_actor_eligibility: documented_substantive_ai_policy_or_debate_activity
+      item_relevance: existing_analysis_step_0_exclude_non_ai_outside_finland_hold_uncertain
+      stance_neutral: true
+    discovery_terms:
+      fi: [eduskunta, eduskuntavaalit, hallitus, puolue, politiikka, kansanedustaja, vaalit, talous, työ, ilmasto, turvallisuus, tekoäly]
+      sv: [riksdag, riksdagsval, regering, parti, politik, riksdagsledamot, val, ekonomi, arbete, klimat, säkerhet, artificiell intelligens]
+    actor_categories:
+      - parliament and parliamentary groups
+      - public candidates and elected politicians
+      - government and ministries
+      - political parties
+      - mainstream news media
+      - public civil society and political organizations
+    platforms: [tiktok, instagram, x, rss, web, eduskunta, bluesky, mastodon]
+    # Verified actor roster, per-platform handles and the explicit gaps live in
+    # docs/AI26_PARLIAMENTARY_SOURCES.md. A handle is added only from the actor's own site.
+    source_inventory: docs/AI26_PARLIAMENTARY_SOURCES.md
 
-# Legacy arena value: FI27-era rows used `media` for mainstream news feeds. New collection
-# labels those sources `parliamentary` (media outlets are institutions of parliamentary
-# democracy); the 621 merged FI27 records keep `media` as historical provenance and are not
-# relabelled. Treat `media` as a legacy synonym, not a fourth arena.
 formation_sampling_cues:
   accelerationism:
     discovery_terms: [abundance, growth, innovation, acceleration, progress, AI race, techno-optimism]
@@ -250,3 +345,74 @@ rss_content_adequacy:
   limitations:
     - "Source labels describe the observed feed payload, not a permanent property of publisher websites"
     - "This option does not fetch full articles, fill missing languages, or retroactively update stored rows"
+
+# Account-level evidence and operational handles belong in the private inventory.
+parliamentary_source_coverage:
+  scope: Finland primary; international AI-only
+  party_families: [kokoomus, sdp, perussuomalaiset, keskusta, vihreat, vasemmisto, rkp, kd, liike_nyt]
+  actor_roles: [party, parliamentary_group, mp, election_candidate, politician, government, legislature, news]
+  platforms: [x, instagram, tiktok, rss, web, eduskunta_api]
+  source_verification:
+    - Prefer official party and parliamentary directories and explicitly supplied public accounts.
+    - Record evidence URL, verification date, role and platform separately from live reachability.
+    - Exclude unresolved identities from automated roster generation.
+    - For international actors record public-role and substantive AI activity evidence before activation.
+    - Track missing platforms and candidate coverage; do not infer handles.
+  media:
+    requested_scope: [x, instagram, tiktok]
+    arena: parliamentary
+    status: pending_bounded_runtime_validation
+    storage: private
+    note: Global collection remains text-only; no automatic publication of media.
+
+# ---------------------------------------------------------------------------
+# Discourse resources for discovery (owner request 2026-12-08, #651)
+#
+# DISCOVERY, NOT EVIDENCE. A query and a hashtag decide what enters the corpus; they never decide
+# what a record means. A hit says "this post is about the theme", not "this post is populist" and not
+# "this account holds position X". Signifiers below are CANDIDATES: floating status is a corpus-level
+# finding (a signifier pulled between competing articulations, THEORY.md §14), never an assumption
+# attached to a word in a list.
+discourse_resources:
+  status: candidate
+  search_queries:
+    ai_and_politics:
+      - "tekoäly hallitus"
+      - "tekoäly eduskunta"
+      - "datakeskus kunta"
+      - "tekoäly valvonta"
+      - "tekoäly työelämä"
+    grievance_and_frontier:
+      - "sähkön hinta"
+      - "leikkaukset"
+      - "ostovoima"
+      - "maahanmuutto kustannukset"
+      - "eliitin petturi"
+  hashtags:
+    ai: [tekoäly, tekoaly, datakeskus, laskentakapasiteetti, algoritmi]
+    politics: [eduskuntavaalit2027, vaalit2027, suomenpolitiikka, hallitus, oppositio]
+    movements: [elokapina, ilmastokriisi, maahanmuutto, kansallismielisyys]
+  query_rules:
+    - "Every query result is stored with collection_method = public_search and the query text."
+    - "Arena follows the account's public role, not the query: a private person commenting on politics is grassroots and anonymised."
+    - "No query may target a private group, a closed profile or a non-public space."
+    - "Query design is part of the sampling frame: the query list is versioned with this codebook, and a change to it is a sampling decision."
+  signifier_candidates:
+    - {id: signifier.tekoaly, term_fi: tekoäly, term_en: artificial intelligence, why: "the object term itself; its meaning is contested between opportunity, risk, sovereignty and extraction"}
+    - {id: signifier.kansallinen_etu, term_fi: kansallinen etu, term_en: national interest, why: "used across the party spectrum to justify incompatible policies"}
+    - {id: signifier.suvereniteetti, term_fi: suvereniteetti, term_en: sovereignty, why: "claimed both by state-centred and by data-colonial critique"}
+    - {id: signifier.eliitti, term_fi: eliitti, term_en: elite, why: "populist frontier term; the referent shifts between political, cultural and techno-capitalist elites"}
+    - {id: signifier.kansa, term_fi: kansa, term_en: the people, why: "the collective subject whose extension is contested"}
+    - {id: signifier.turvallisuus, term_fi: turvallisuus, term_en: security, why: "spans military, economic, social and AI-risk meanings"}
+    - {id: signifier.oikeudenmukaisuus, term_fi: oikeudenmukaisuus, term_en: justice, why: "claimed by redistribution and by nationalist framing alike"}
+    - {id: signifier.datakeskus, term_fi: datakeskus, term_en: data centre, why: "concrete site where growth and extraction framings collide"}
+  validation:
+    rule: >
+      A candidate becomes a validated floating signifier only when the corpus shows it used in at least
+      two competing articulations, across at least two arenas or actor sets, with the passages recorded.
+      Frequency alone is not evidence of floating status (THEORY.md §2).
+    next_step: "pilot on the current AI26 corpus; report counts per arena and the competing chains found"
+  provenance:
+    - "Search terms derived from the existing discovery vocabulary and the owner's 2026-12-08 list."
+    - "Signifier candidates are proposals with a stated reason, not findings; none is validated."
+

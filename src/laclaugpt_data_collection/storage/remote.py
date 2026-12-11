@@ -187,6 +187,8 @@ class MongoRecordStore:
         database: str,
         collection: str,
         project_id: str,
+        *,
+        ensure_indexes: bool = True,
     ) -> None:
         try:
             from pymongo import MongoClient
@@ -195,6 +197,8 @@ class MongoRecordStore:
         self.project_id = project_id
         self._client = MongoClient(uri)
         self._collection = self._client[database][collection]
+        if not ensure_indexes:
+            return
         # Old pilot builds used source_url alone as a unique key. That prevents a
         # shared runtime from preserving the same public source in two studies.
         try:
@@ -223,6 +227,14 @@ class MongoRecordStore:
             [("handoff.handoff_key", 1)],
             name="handoff_key",
         )
+
+    @property
+    def database(self) -> str:
+        return str(self._collection.database.name)
+
+    @property
+    def collection(self) -> str:
+        return str(self._collection.name)
 
     def ping(self) -> bool:
         """Check the configured central record store."""
@@ -324,6 +336,108 @@ class MongoRecordStore:
         )
         return getattr(result, "upserted_id", None) is not None if result is not None else existing is None
 
+    def ai26_x_backfill_candidates(self, *, limit: int = 1000) -> list[dict[str, Any]]:
+        """Read only the affected AI26 X timestamp backlog; no new indexes."""
+        if self.project_id != "ai26" or self.collection != "ai26__records":
+            raise ValueError("AI26 record namespace required")
+        return list(self._collection.find({
+            "project_id": "ai26",
+            "source.platform": "x",
+            "source.collected_at": {"$gte": "2026-12-06"},
+            "source.raw_metadata.unix_timestamp": {"$in": [0, None]},
+        }).limit(limit))
+
+    def apply_ai26_x_backfill(
+        self, document: dict[str, Any], fields: dict[str, Any], provenance: dict[str, Any]
+    ) -> bool:
+        """Atomic guarded patch; preserve unrelated fields and concurrent writes."""
+        if self.project_id != "ai26" or self.collection != "ai26__records":
+            raise ValueError("AI26 record namespace required")
+        if not fields or set(fields) - {
+            "content.text", "source.created_at", "source.raw_metadata.unix_timestamp"
+        }:
+            raise ValueError("unexpected repair fields")
+        import copy
+
+        repaired = copy.deepcopy(document)
+        for path, value in fields.items():
+            parent = repaired
+            parts = path.split(".")
+            for part in parts[:-1]:
+                parent = parent.setdefault(part, {})
+            old = parent.get(parts[-1])
+            if old not in (None, "", 0):
+                raise ValueError("refusing to overwrite populated field")
+            parent[parts[-1]] = value
+        previous = document.get("handoff") or {}
+        handoff = build_handoff(
+            repaired, project_id="ai26", run_id=str(previous.get("run_id") or "")
+        )
+        # Guard the complete input sections used for derivation/handoff, not downstream analysis.
+        query: dict[str, Any] = {
+            "_id": document["_id"], "project_id": "ai26",
+            "source.platform": "x", "source.collected_at": {"$gte": "2026-12-06", "$lt": "2026-12-08"},
+        }
+        for key in ("source", "content", "raw_capture", "handoff", "collection_id", "arena"):
+            query[key] = {"$eq": document[key]} if key in document else {"$exists": False}
+        result = self._collection.update_one(
+            query, {"$set": {**fields, "handoff": handoff}, "$push": {"provenance": provenance}}
+        )
+        return bool(result.modified_count)
+
+    def ai26_x_backfill_read(self, document_id: Any) -> dict[str, Any] | None:
+        if self.project_id != "ai26" or self.collection != "ai26__records":
+            raise ValueError("AI26 record namespace required")
+        return self._collection.find_one({"_id": document_id, "project_id": "ai26", "source.platform": "x"})
+
+    def ai26_handoff_published_candidates(self, *, limit: int = 2000) -> list[dict[str, Any]]:
+        """X records whose source time was repaired but whose handoff was never rebuilt.
+
+        The #680 backfill repaired ``source.created_at``/``source.raw_metadata.unix_timestamp``
+        but the stored ``handoff.published_at`` stayed null for the same rows, so they are
+        invisible to the time-ordered handoff index. These candidates are the rows where the
+        source time now exists but the derived handoff field does not (#706).
+        """
+        if self.project_id != "ai26" or self.collection != "ai26__records":
+            raise ValueError("AI26 record namespace required")
+        return list(self._collection.find({
+            "project_id": "ai26",
+            "source.platform": {"$in": ["x", "twitter"]},
+            "source.created_at": {"$nin": [None, ""]},
+            "handoff.published_at": {"$in": [None, ""]},
+        }).limit(limit))
+
+    def apply_ai26_handoff_published_at(
+        self,
+        document: dict[str, Any],
+        *,
+        published_at: str,
+        provenance: dict[str, Any],
+    ) -> bool:
+        """Guardedly re-derive ``handoff.published_at`` from the repaired source time.
+
+        Only the stated field is written, and only when the stored value is still null:
+        an existing published_at is never overwritten. The write goes through this store
+        (the canonical adapter) and is scoped to the AI26 record namespace (#706).
+        """
+        if self.project_id != "ai26" or self.collection != "ai26__records":
+            raise ValueError("AI26 record namespace required")
+        if not published_at:
+            raise ValueError("published_at must be a derived ISO timestamp")
+        result = self._collection.update_one(
+            {
+                "_id": document["_id"],
+                "project_id": "ai26",
+                "source.platform": {"$in": ["x", "twitter"]},
+                "handoff.published_at": {"$in": [None, ""]},
+            },
+            {
+                "$set": {"handoff.published_at": published_at},
+                "$push": {"provenance": provenance},
+            },
+        )
+        return bool(result.modified_count)
+
     def link_media_reference(
         self,
         *,
@@ -396,6 +510,19 @@ class MongoRecordStore:
         if collection_id:
             query["collection_id"] = collection_id
         return self._collection.find_one(query, {"_id": 1}) is not None
+
+    def document_id(self, source_url: str, *, collection_id: str | None = None) -> str | None:
+        """Return the stored document id for a routed source, if present (issue #642).
+
+        A submit call must be verifiable at the destination it reports. Returning
+        the id lets the caller read the record back instead of trusting ``inserted``.
+        """
+        identity = canonicalize_source_url(source_url)
+        query: dict[str, Any] = {"source_url": identity, "project_id": self.project_id}
+        if collection_id:
+            query["collection_id"] = collection_id
+        document = self._collection.find_one(query, {"_id": 1})
+        return str(document["_id"]) if document else None
 
     def news_already_collected(self, source_url: str, *, collection_id: str) -> bool:
         """Skip existing article identities except explicitly retryable translations."""

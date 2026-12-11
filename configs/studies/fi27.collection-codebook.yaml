@@ -1,6 +1,11 @@
 # Collection-only sampling codebook, no analytical labels.
+# Issue #666: retained as a legacy sampling stream of AI26 (see ai26.collection-codebook.yaml
+# sampling_streams). The terms below are still used; the study is not.
 version: fi27-collection-v1
 study: fi27
+status: legacy_sampling_stream
+superseded_by: ai26
+retained_for: historical records keep project_id fi27; discovery terms remain the Finnish stream's vocabulary
 scope: Open-ended Finnish political communication before and after the 2027 election
 languages: [fi, sv, en]
 actor_categories:

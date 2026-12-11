@@ -85,6 +85,7 @@ class XApifyCollector:
         return ApifyClient(self.token)
 
     def collect(self) -> CollectionResult:
+        """Fetch the configured provider results and map them to canonical records."""
         result = CollectionResult()
         client = self._client()
         for handle in self.accounts:

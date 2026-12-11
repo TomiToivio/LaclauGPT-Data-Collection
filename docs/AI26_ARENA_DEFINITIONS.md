@@ -1,110 +1,20 @@
-# AI26 arenas: owner definitions
+# AI26 arena sampling (ai26-arenas-v1)
 
-**Status:** authoritative clarification supplied by Tomi Toivio on 2026-12-08. This file fixes
-what the three arena labels mean; the codebook (`configs/studies/ai26.collection-codebook.yaml`)
-and every study config must use these definitions. It does not change any analysis method.
+This file is the operational summary. The owner's fuller definitions of the three arenas, supplied
+2026-12-08, are preserved verbatim in [`AI26_ARENA_OWNER_DEFINITIONS_2026-12-08.md`](AI26_ARENA_OWNER_DEFINITIONS_2026-12-08.md);
+they say the same thing in more words and are the reference when the two appear to differ.
 
-Arena is **sampling provenance**, assigned to a source or actor at collection time. It is not an
-ideology, not a property of a text, and not a conclusion about anyone's politics. A person or an
-organisation can legitimately appear in more than one arena (a professor writing in a personal
-capacity, the university's official account, the same party's leader and the party's channel).
+Follow the [umbrella arena contract](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/AI26_ARENA_CONTRACT.md) and the Collection codebook `configs/studies/ai26.collection-codebook.yaml`. AI is the only topic; all three arenas are global, with Finnish/Swedish prioritization (especially parliamentary and grassroots) and active diversification of Finnish elites.
 
-## Elites
+- **elites:** AI ideological leaders and influential voices, including researchers, intellectuals, CEOs and their organizations in that role.
+- **parliamentary:** public roles in parliamentary democracy and its wider public sphere, including politicians, officials, researchers, media representatives and institutions in that capacity.
+- **grassroots:** ordinary citizens outside public roles, particularly AI protest and public discussion. Discover official protest-group feeds independently of ordinary participants through public hashtags, searches, news, trends and ethnography.
 
-Global **ideological leaders** related to AI ideologies: researchers, intellectuals, CEOs and
-similar figures who set or contest the terms of the debate. Examples named by the owner: Timnit
-Gebru, Elon Musk, Marc Andreessen, Eliezer Yudkowsky.
+Verify original public statements and official feeds; record date, attribution, selection rationale, access limits and contextual contribution evidence privately. A researcher may occupy different arenas in different contributions. Official group leadership may be elite, mobilization grassroots, or both when evidenced; membership or publisher identity never determines arena or ideology. Preserve existing scalar arena routing, record overlap and evidence in private provenance/fieldnotes rather than overwriting identity, and retain unknowns as unattributed. Record geography and language independently. Do not guess handles or monitor private spaces.
 
-It also includes **their organisations and corporations** — OpenAI, MIRI, the DAIR Institute and
-comparable bodies — because the organisation is how the ideological position is produced and
-circulated.
+Treat grassroots and unknown-role material as privacy-sensitive: retain canonical source identity only in restricted records and flag it for downstream relevance and privacy review using the existing arena marker (including empty/unattributed). A public role is not established by an account or arena label alone. Analysis owns the relevance gate: irrelevant material is excluded with reason; uncertain material stays pending; relevant material proceeds only with safeguards. Never infer relevance or ideology from tags, source groups or search terms. An official account does not authorize identification of ordinary people it quotes.
 
-Topic scope is currently **AI only**. Other paradigm shifts may be added later, when they
-actually occur (see the horizon paragraph in #666); until then they are not collection targets.
-
-*Inclusion test:* does this actor, or the organisation through which it speaks, produce or contest
-AI ideology at global scale?
-
-## Parliamentary
-
-People in **public roles of parliamentary democracy**: politicians, but also government
-officials, researchers and media representatives. It also includes the **organisations**: the
-parliament, the government, universities, media outlets.
-
-This is deliberately wider than "what was said in a plenary session". A ministry's press release,
-a university's statement, a newspaper's editorial and an MP's speech are all parliamentary-arena
-material, because they are produced from a public role inside parliamentary democracy.
-
-*Inclusion test:* is the speaker acting from a public role or institution of parliamentary
-democracy (elected office, civil service, publicly funded research, editorial media), rather than
-as a private individual or a movement?
-
-## Grassroots
-
-**Ordinary citizens who are not in a public role.** The collection focus is global **AI protest
-groups** and mobilisation around AI.
-
-Two rules apply to this arena and only to this arena:
-
-1. **Anonymisation.** Ordinary individuals are not identified in stored or published artifacts.
-   Author names, handles and profile URLs of non-public persons are hashed or omitted; anything
-   that could re-identify a private participant stays in the private store and out of public
-   exports.
-2. **Relevance filtering before processing.** Hashtag and search collection has low precision, so
-   material is filtered for AI relevance (and for being public political expression) before it
-   enters enrichment or analysis.
-
-Discovery is hashtag- and search-driven, plus official accounts and feeds of AI protest groups,
-and monitoring of news and social-media trends to find mobilisations as they form.
-
-**Open question, answered provisionally:** whether an AI protest group's *official* account
-counts as elite. Working rule — the **organised group speaking officially is an elite
-organisational actor** (public, organisational capacity), while **individual members and ordinary
-posters are grassroots and anonymised**. This is a provisional rule pending the owner's
-confirmation; it is recorded here rather than silently applied.
+In any public report or export, suppress ordinary/unknown-role names, handles, source URLs, native IDs, identifying quotes and identifying contextual combinations; summarize or suppress where necessary. Keep operational watchlists, attribution evidence and row-level reports private. No media downloads, Allas uploads, historical migrations, EP24 disclosure or additional jobs.
 
 
-## Legacy value: `media`
-
-The former FI27 manifest labelled its five mainstream news feeds `arena: media`. Under the
-definition above, a media outlet is an institution of parliamentary democracy, so **new
-collection labels media sources `parliamentary`**. The 621 records merged from FI27 keep their
-original `media` value: they are historical sampling provenance, and #666 forbids bulk
-relabelling. Reports must therefore read `media` as a legacy synonym of `parliamentary` rather
-than as a fourth arena.
-
-## Consequences for the data
-
-- A record with an unknown or unattributable actor keeps an **empty arena** and is counted as
-  unattributed. It is never guessed from content or from the platform.
-- Arena, language and geography are recorded separately. Arena is not geography and not language;
-  a Finnish parliamentary actor and a US parliamentary actor are both `parliamentary`.
-- Counting by arena answers "where did this material come from", never "what does this actor
-  believe". Frequency in an arena is not evidence of hegemony, and inclusion is not endorsement.
-
-
-## Implementation status (honest, 2026-12-08)
-
-The definitions above are policy. Two parts are **not yet enforced in code**, and must not be
-described as if they were:
-
-- **Anonymisation** — no collector or store path hashes or redacts author identity. Today the
-  `grassroots` arena holds three named Finnish public commentators (`ai-finland-public`), who
-  would arguably belong to `elites` (public intellectuals) under this definition. Participant-level
-  grassroots capture should stay off until author-identifier hashing and redaction exist.
-- **Relevance filtering** — there is no AI-relevance filter on hashtag or search intake; the
-  filter is currently a human/agent step, not a pipeline stage.
-
-Both are follow-ups to be implemented before the grassroots arena is used for ordinary
-participants. Moving the three existing accounts to another arena is a labelling decision for the
-study owner, not something this note changes.
-
-## Where it is enforced
-
-- `configs/studies/ai26.collection-codebook.yaml` — `arenas:` block (definitions and tests above).
-- Study config `groups[].arena` and manifest `arena` values — the per-source assignment.
-- `src/laclaugpt_data_collection/attribution.py` — handle → arena resolution for captures (#336).
-- `laclaugpt-collect corpus-audit` — counts by arena, with missing arena reported, not filled.
-
-Cross-repository adoption (Analysis and Visualization codebooks) is tracked in #666; those
-modules keep their analysis semantics and adopt only the sampling definitions.
+Collection supplies evidence and sampling provenance; it does not establish analytical relevance or public identity. Existing handoff routing is not a privacy enforcement gate. Analysis and Visualization must implement and validate their respective safeguards before public disclosure. No production change is claimed.

@@ -101,6 +101,9 @@ def run_cycle(
         "queries": list(queries),
         "queries_scanned": 0,
         "records_scanned": 0,
+        "records_rejected": 0,
+        "records_entered": 0,
+        "page_cap_reached": False,
         "records_written": 0,
         "records_new": 0,
         "skipped_existing": 0,
@@ -123,6 +126,8 @@ def run_cycle(
                 continue
             summary["queries_scanned"] += 1
             summary["records_scanned"] += len(result.records)
+            summary["records_rejected"] += max(0, result.raw_items_seen - len(result.records))
+            summary["page_cap_reached"] |= any("page cap reached" in w for w in result.warnings)
             summary["warnings"].extend(result.warnings)
             for record in result.records:
                 if summary["records_written"] >= write_limit:
@@ -150,12 +155,44 @@ def run_cycle(
                     continue
                 summary["records_written"] += 1
                 summary["records_new"] += int(bool(created))
+                summary["records_entered"] += int(bool(created))
             sleep(0.1)
     finally:
         if owned_client is not None:
             owned_client.close()
     if summary["errors"]:
         summary["status"] = "partial"
+    # A capped search is the normal shape of this collector: the wrapper runs with
+    # `--max-pages 3`, so `page_cap_reached` is true on almost every cycle even when the
+    # cycle behaved perfectly. Using "cap reached and nothing written" as the failure
+    # signal made the unit fail every six hours for a benign steady state — measured on
+    # NooPunk, run fi27-eduskunta-20261208T175016Z: 96 records scanned, 83 outside the
+    # study window, 13 already stored, 0 written, status `degraded`, exit 1. A unit that
+    # is red for a reason nobody can act on hides the failures somebody can.
+    #
+    # What still means failure: a cycle that retrieved no usable record at all, and a
+    # cycle that retrieved records but could neither write, recognise nor place any of
+    # them. Coverage warnings stay in `warnings` as evidence either way; they no longer
+    # decide the exit code on their own.
+    # A transport error is `partial` and stays `partial`: "the API did not answer" and
+    # "the API answered with nothing usable" are different failures and only one of them
+    # is worth retrying immediately.
+    if summary["errors"]:
+        pass
+    elif summary["records_scanned"] == 0:
+        summary["status"] = "degraded"
+        summary["warnings"].append(
+            "eduskunta retrieved no usable record: coverage unverified"
+        )
+    elif (
+        summary["records_written"] == 0
+        and summary["skipped_existing"] == 0
+        and summary["skipped_before_window"] == 0
+    ):
+        summary["status"] = "degraded"
+        summary["warnings"].append(
+            "eduskunta zero writes and no record accounted for"
+        )
     return summary
 
 

@@ -1,15 +1,21 @@
 ---
 name: laclaugpt-data-collection
-description: Combined AI26/FI27 digital ethnography, cyborg anthropology, canonical data collection and NooPunk maintenance.
+description: AI26 digital ethnography, including former FI27 Finnish politics, cyborg anthropology, canonical collection and NooPunk maintenance.
 ---
 
-**Publication policy (2026-11-30): The former phases 1–4 are retired and irrelevant to current planning.** Tomi will write a new manuscript soon, potentially combining theory, methodology and preliminary results formerly assigned to phases 1–3. Do not plan, prioritize or organize current research by phase. Existing phase-labelled documents and identifiers are historical or compatibility material only. Collection, Analysis and Visualization evolve continuously on `develop`, with validated releases on `main`; preserve scientific, privacy, provenance and module-boundary constraints.
+**Publication policy (2026-12-08): The former phases 1–4 are retired and irrelevant to current planning.** Tomi owns four separate manuscripts, listed in [publication plan](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PUBLICATION_PLAN.md): the [AI26 project plan](https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md) (due 31 December 2026; other deadlines TBD), the AC/DT discourse engine, the AC/DT assemblages-and-graphs extension, and the AI26 preliminary results. They are separate publications, not sequential phases. Do not plan, prioritize or organize current research by phase. Existing phase-labelled documents and identifiers are historical or compatibility material only. Collection, Analysis and Visualization evolve continuously on `main`; preserve scientific, privacy, provenance and module-boundary constraints.
 
-**Tomi-owned manuscript:** [PAPER_DRAFT.md](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md) is read-only for agents on every branch. Tomi alone rewrites it. Do not edit, regenerate, merge proposals into, or otherwise change the manuscript without explicit authorization for the exact edit. Put evidence-backed suggestions in [research/drafts/](https://github.com/TomiToivio/LaclauGPT/tree/main/research/drafts); proposals are not adopted merely by merging them.
+**Tomi-owned manuscripts:** the four manuscripts listed in [publication plan](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PUBLICATION_PLAN.md) are read-only for agents on every branch. Tomi alone writes them. Do not edit, regenerate, merge proposals into, or otherwise change a manuscript without explicit authorization for the exact edit. Put evidence-backed suggestions in [research/drafts/](https://github.com/TomiToivio/LaclauGPT/tree/main/research/drafts); proposals are not adopted merely by merging them.
 
 # LaclauGPT Data Collection agent skill
 
-> **Branch policy:** `main` is stable production; branch from `develop` and target `develop` with reviewed feature/fix PRs. Historical phase branches remain archival, not synchronized.
+**Repositories, handoff and the shared description (#244).** The inventory of roles and handoffs is
+[repository roles](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/REPOSITORY_ROLES.md), and the canonical wording of the project description is
+[the shared project description](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PROJECT_DESCRIPTION.md). It owns acquisition and the canonical record and hands canonical records to Data Analysis. The README carries that description between
+`shared-description` markers; `python ../LaclauGPT/scripts/sync_shared_description.py --check README.md`
+proves a copy has not drifted.
+
+> **Branch policy:** `main` is active development; use `issue-<n>` from `main` and reviewed PRs targeting `main`; reserve `stable` for a future approved validated release. Historical phase branches remain archival, not synchronized.
 
 Operate Collection through the same canonical APIs used by the CLI. Never create a separate agent-only collector path.
 
@@ -34,6 +40,20 @@ CSV/JSONL remains the manual handoff fallback.
 ## Privacy
 
 All operational source lists, cookies, browser state, credentials, private configs, logs, data, downloads and run state belong below ignored `data/` or external secret/configuration management. Never print or return credentials from an agent tool.
+
+## AI26 arena sampling (ai26-arenas-v1)
+
+Follow the [umbrella arena contract](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/AI26_ARENA_CONTRACT.md) and the Collection codebook `configs/studies/ai26.collection-codebook.yaml`. AI is the only topic; all three arenas are global, with Finnish/Swedish prioritization (especially parliamentary and grassroots) and active diversification of Finnish elites.
+
+- **elites:** AI ideological leaders and influential voices, including researchers, intellectuals, CEOs and their organizations in that role.
+- **parliamentary:** public roles in parliamentary democracy and its wider public sphere, including politicians, officials, researchers, media representatives and institutions in that capacity.
+- **grassroots:** ordinary citizens outside public roles, particularly AI protest and public discussion. Discover official protest-group feeds independently of ordinary participants through public hashtags, searches, news, trends and ethnography.
+
+Verify original public statements and official feeds; record date, attribution, selection rationale, access limits and contextual contribution evidence privately. A researcher may occupy different arenas in different contributions. Official group leadership may be elite, mobilization grassroots, or both when evidenced; membership or publisher identity never determines arena or ideology. Preserve existing scalar arena routing, record overlap and evidence in private provenance/fieldnotes rather than overwriting identity, and retain unknowns as unattributed. Record geography and language independently. Do not guess handles or monitor private spaces.
+
+Treat grassroots and unknown-role material as privacy-sensitive: retain canonical source identity only in restricted records and flag it for downstream relevance and privacy review using the existing arena marker (including empty/unattributed). A public role is not established by an account or arena label alone. Analysis owns the relevance gate: irrelevant material is excluded with reason; uncertain material stays pending; relevant material proceeds only with safeguards. Never infer relevance or ideology from tags, source groups or search terms. An official account does not authorize identification of ordinary people it quotes.
+
+In any public report or export, suppress ordinary/unknown-role names, handles, source URLs, native IDs, identifying quotes and identifying contextual combinations; summarize or suppress where necessary. Keep operational watchlists, attribution evidence and row-level reports private. No media downloads, Allas uploads, historical migrations, EP24 disclosure or additional jobs.
 
 ## Hermes operations
 
@@ -142,14 +162,14 @@ Never commit to `main` directly. Create a branch first:
 
 ```bash
 git fetch origin
-git switch -c feature/issue-<n>-<short-slug> origin/develop
+git switch -c issue-<n> origin/main
 ```
 
-Open a pull request targeting `develop` for human review. Push the branch early with a bounded first increment, keep committing to the same branch, and report the branch, the commit and the test status on the issue.
+Open a pull request targeting `main` for human review. Push the branch early with a bounded first increment, keep committing to the same branch, and report the branch, the commit and the test status on the issue.
 
 Before proposing a merge, run the repository quality gates: the public-tree check, Ruff, the mypy gate and pytest. All tests must remain offline and synthetic — never make CI depend on MongoDB, Redis, S3/Allas, a browser or private credentials.
 
-If `develop` has advanced while you worked, rebase on the updated `develop` and re-run the gates. Never force-push a shared branch, and do not merge your own pull request without human review.
+If `main` has advanced while you worked, integrate the updated `main` and re-run the gates. Never force-push a shared branch, and do not merge your own pull request without human review.
 
 ## Public-safety checklist before any push
 
@@ -162,40 +182,92 @@ If `develop` has advanced while you worked, rebase on the updated `develop` and 
 
 Inspect the diff and run the public-tree check before pushing. A passing local test run does not prove the change is publishable.
 
-## Stable main and development workflow (2026-12-01)
+## Main-first branch policy (2026-12-07; owner directive)
 
-- `main` is the stable production and scientific release branch, not a routine development target. Use tested releases or pinned commits for reproducible research.
-- `develop` is the shared integration branch. Start each issue on a short-lived `feature/issue-<n>-<slug>` or `fix/issue-<n>-<slug>` branch from current `develop`. Open PRs against `develop`, not `main`.
-- Agents must not commit directly to `main`, merge their own PRs without human review, or force-push shared branches. Run the existing quality gates and relevant integration tests before requesting review.
-- Promote a validated `develop` snapshot to `main` through a reviewed release PR only with Tomi's approval. Verify cross-module compatibility, data migrations, and end-to-end operation; record the release tag or commit.
-- An urgent production hotfix may branch from `main` only with Tomi's explicit approval; review and test it, merge through a PR, and incorporate the fix back into `develop`.
-- Production Laskin, Roihu and Jeeves deployments use stable `main` or a pinned validated release. Test development builds in isolated checkouts and test datasets; never disrupt active jobs or silently change production.
-- Historical branches are archival, not development or synchronization targets. The current manuscript ownership and all privacy, provenance and TOMI-LOCKED rules remain unchanged.
+- `main` is the active development/integration branch. Start each tracked task from current `main` on the shared repository-local branch `issue-<n>`; push and open a reviewed PR targeting `main`. Retarget existing active issue PRs from former development branches when appropriate; preserve their history and review requirements.
+- `develop` and `development` are retired integration branches; preserve history, do not advance or synchronize them. Historical phase/legacy branches remain untouched.
+- Reserve `stable` for a future tested release explicitly approved by Tomi. Until then use pinned validated commits/releases for production; do not treat current `main` as a stable release or automatically deploy it. No stable branch creation until validation and approval.
+- Preserve privacy, scientific methodology, TOMI-LOCKED, manuscript ownership, module boundaries, CI and review gates. No force pushes, automatic unreviewed issue merges or branch deletions. This policy supersedes earlier conflicting branch instructions only.
 
 
-## NooPunk standing mandate (AI26/FI27)
+## NooPunk standing mandate (AI26, including former FI27)
 
-NooPunk is the primary collection desktop and acts as administrator when Tomi is absent. Keep the combined AI26/FI27 collection running 24/7 independently of daily agent runs. The authorized desktop Firefox plugin collects TikTok, Instagram Reels and X; Python collectors collect RSS and API sources. Preserve study membership, provenance and study-specific media permissions: AI26 remains text-only; FI27 media only where authorized. Never duplicate a canonical source because it belongs to both studies.
+NooPunk is the primary collection desktop and acts as administrator when Tomi is absent. Owner decision #614 (2026-12-08): AI26 is the only active project; former FI27 is a Finnish political communication sampling stream within it. Keep AI26 running 24/7 independently of daily agent runs. Preserve source identity and historical FI27 provenance; new collection uses AI26 after verified source-by-source cutover. AI26 remains text-only, including textual TikTok/Instagram metadata and existing transcripts; do not activate media downloading. The pre-cutover service names and historical report identifiers below describe prior deployment, not a second project to activate. Follow docs/AI26_COLLECTION_CUTOVER.md before changing production.
 
-Use **one skill, two independently scheduled jobs**. Both load this exact skill from the validated checkout at each invocation. Agents are social scientists and social data scientists: integrate theory, method, domain knowledge, philosophy, reproducible computation and critical reflection. Engage with real-world social problems and democratic debate responsibly; report evidence and uncertainty rather than inventing conclusions or impersonating participants. Research is not an excuse for unsolicited political outreach.
+Use **one skill, one daily scheduled job**. It loads this exact skill from the validated checkout at each invocation. Agents are social scientists and social data scientists: integrate theory, method, domain knowledge, philosophy, reproducible computation and critical reflection. Engage with real-world social problems and democratic debate responsibly; report evidence and uncertainty rather than inventing conclusions or impersonating participants. Research is not an excuse for unsolicited political outreach.
+
+### Which machine collects what (owner, 2026-12-07)
+
+Collection is not "the collection host": each machine has a specific source duty, and a machine being up
+says nothing about whether its sources are being harvested.
+
+- **NooPunk** — AI26 Firefox capture (`ai26-capture.service`) and the AI26 Eduskunta timer. This is the only host with an authenticated browser. Former FI27 units were reported retired; verify actual status without reactivating them.
+- **Laskin** — the hourly AI26 collection cron (`:10`, `run_ai26_laskin_collect.sh`) for the non-browser
+  sources. It does **not** do browser capture, and it must not do AI26 media work: AI26 is text-only, so
+  `media_analysis_enabled` must stay unset there. Video-bearing posts are routed away from Laskin.
+- **LaclauGPT** and **CSC Roihu** collect nothing. Roihu runs analysis only, and only when the owner asks.
+
+The daily check for every cell — collection as well as analysis and visualization — is
+`~/.hermes/scripts/ai26_module_matrix.py` (cron `ai26-module-matrix`, 07:35 Europe/Helsinki). It reports
+`OK / WARN / FAIL / SKIP` per (machine, module), and **SKIP means "not measurable from here", never
+"fine"**. A collector that is `active` while producing nothing is a failure the matrix is designed to
+catch; an `active` unit is evidence of a process, not of a source.
 
 ### Daily cron deployment (NooPunk, Europe/Helsinki)
 
-Install using the existing local Hermes/agent scheduler and its supported cron mechanism; discover and validate the actual runner and private profiles before installation. Reuse an existing equivalent job rather than duplicate it. Keep the desktop browser and continuous collectors running outside these jobs. Suggested daily schedules (local Helsinki time; confirm existing workload):
-- `30 7 * * *` — `maintenance`: load this skill, health-check, repair and develop Collection; record private run results.
-- `0 8 * * *` — `ethnography`: load this skill, survey public discourse/news/science, submit canonical discoveries and field report; deliver approved daily summary.
+**One skill, one daily job** (owner decision, 2026-12-07, recorded in #629). The earlier two-task
+model — separate `maintenance` and `ethnography` jobs — is superseded. Do not schedule a second
+daily job for either phase; reuse the installed one rather than duplicating it.
 
-Configure scheduler timezone explicitly, independently locked jobs, finite time budgets, restart-safe run ledger and private redacted logs, using the existing scheduler's supported syntax. Use date + study + task as an idempotency key and retry failed delivery without duplicating submissions. Preserve missed runs and report partial results. Verify both registered next-run times, invoke each once in bounded test mode, confirm persistent collection, and record actual results in the private repository. Do not claim installation until verified on NooPunk. If unavailable, file a redacted issue and defer to the host administrator.
+The installed job is `noopunk-daily-collection` (`40 7 * * *`, Europe/Helsinki, after
+`fleet-health-daily` 07:30 and `ai26-module-matrix` 07:35). One run does maintenance and then
+ethnography, in that order.
+
+- **One gate, one lock, one ledger key per Helsinki date:** `~/.hermes/scripts/noopunk_daily_run.py`.
+  `begin --mode daily --budget-min 120` prints `GO` (exit 0) or `SKIP`/`BLOCKED` (10 today already
+  closed, 11 another run holds the lock, 12 a stale lock is held). Stop on anything but `GO`, and
+  never delete or steal a lock.
+- **The run's last act is the ledger close:** `finish --mode daily --status ok|partial|failed
+  --summary … --delivery …`. A run that ends without it is reconciled as `abandoned` by the next
+  `begin` and has to be closed by an operator. Reserve the final tool calls for it: a run that
+  spends its whole budget on research and records nothing durable is a failed run, not a thorough
+  one, and `partial` with a stated shortfall is the honest outcome.
+- Keep the desktop browser and the continuous AI26 collectors outside the job. It verifies them; it does not become them.
+- Delivery is Telegram. Email has never been verified from NooPunk, so it is untested rather than
+  working — say which channels actually delivered.
+- Verify the registered next-run time with `hermes cron list` and one successful execution before
+  claiming installation. If the scheduler is unavailable, file a redacted issue and defer to the
+  host administrator.
 
 ### Mode: ethnography (social science)
 
-Survey social media trends (including TikTok, Instagram Reels, X), mainstream news and new scientific publications. Use independent discovery, existing retrieval, dated primary sources, publisher/DOI metadata and counterexamples; follow the current study questions and compare longitudinally. Apply the theory-guided method below to both study scopes, without conflating them. Submit original source URLs through canonical Collection for pipeline processing, not generated summaries as source content. Register verified feeds through approved interfaces; maintain private source lists and propose evidence-backed, versioned codebook updates for review. Respect TOMI-LOCKED content; never silently change accepted human labels or codebook definitions.
+Survey social media trends (including TikTok, Instagram Reels, X), mainstream news and new scientific publications. Use independent discovery, existing retrieval, dated primary sources, publisher/DOI metadata and counterexamples; follow the current study questions and compare longitudinally. Apply the theory-guided method below to AI26 including its former FI27 sampling stream. Submit original source URLs through canonical Collection for pipeline processing, not generated summaries as source content. Register verified feeds through approved interfaces; maintain private source lists and propose evidence-backed, versioned codebook updates for review. Respect TOMI-LOCKED content; never silently change accepted human labels or codebook definitions.
 
 Create a daily digital ethnography field report even on no-discovery days. Include report ID, Helsinki date, UTC observation interval, author type (agent/human), author reference, study IDs, schema and codebook revisions, research questions, methods/sampling, social-media trends, mainstream news, scientific publications, original links and evidence, analytical interpretations, counterevidence, uncertainty, limitations, ingestion outcomes, proposed source/codebook changes and follow-up. Field reports are interpretations, separate from source observations.
 
+**Persisting one.** Use the one write path, `laclaugpt-field-report` (issue #629): write the report
+body as JSON (everything except `report_id`), then, from the repository venv with the deployment env
+sourced, `.venv/bin/python -m laclaugpt_data_collection.field_report_cli --input <file> --dry-run` to
+validate, and the same command without `--dry-run` to store. The tool derives the id with
+`compute_report_id(task_id, report_date, author_type, studies)` and refuses a payload claiming a
+different one, upserts into `laclaugpt_ai26_fi27_field_reports`, then re-validates the stored document
+and prints its `report_id` plus `inserted`/`updated`. Exit 2 = refused input or configuration, exit 3 =
+the stored document failed its read-back; both are reported, never retried into a second write path.
+Two shape facts cost a run each if guessed: `delivery` is a **list** of `DeliveryOutcome`
+(`{"channel","status","at"}`), and `author` is `{"type","reference"}`. Original speech lives in
+`attributed_passages`, never in `interpretation`.
+
 Target a shared MongoDB collection `laclaugpt_ai26_fi27_field_reports` and an optional `digital_ethnography` field on collection records (reference to report/structured observation, never overwrite source content). Coordinate schema and migrations with Analysis #749 and Visualization #424; use the same validated format for authenticated human and agent reports. Until the shared contract and FI27 endpoint are implemented, use only supported canonical operations for authorized studies, retain unsubmitted reports privately for retry, and label pending operations explicitly. Do not create a competing direct-write path or imply the endpoint already supports FI27.
 
-Deliver the approved, appropriately minimized daily report to Tomi's configured email and configured Telegram channel and archive it in the private repository. Resolve destinations from private configuration; do not guess a channel or disclose raw captures, identifiers, private notes, settings or credentials to public destinations. Preserve delivery receipts and retry idempotently; if a destination is missing or unsafe, record the failure privately. No public-repository field reports or source lists.
+Deliver the approved, appropriately minimized daily report to the configured Telegram channel and archive it in the private repository. Do not send email: there is no mail channel any more (owner decision, 2026-12-08). Resolve destinations from private configuration; do not guess a channel or disclose raw captures, identifiers, private notes, settings or credentials to public destinations. Preserve delivery receipts and retry idempotently; if a destination is missing or unsafe, record the failure privately. No public-repository field reports or source lists.
+
+### Daily AI26 coverage ledger (issue #666)
+
+Use the existing `tools/collection_health.py --json` in the same daily run, not a second job. Treat AI26 as the only active study. FI27 units are retired: residual active/enabled status is a cutover warning, not a reason to restart them. Historic FI27 documents remain restricted and unchanged.
+
+Include the measured global and Finland counts for each of the three scalar arena routes and a separate unattributed row; global includes Finland. Review unknown geography and language separately (Finnish language is not Finnish location). Record the measurement window, source-type/language yields, zero cells, stored duplicate URL counts, actual attempted versus successful insertions and duplicate attempts from the authorized run ledger. Unknown/inaccessible sources, access limitations and missing denominators must be explicit, not zeros. The checkout codebook revision is not proof of deployed revision; record the latter only when verified.
+
+Use `FieldReport.revisions.codebook`, `methods`, `coverage_gaps`, `limitations` and `ingestion_outcomes` for the private report; no schema change and no public source-level data. A coverage gap guides the next bounded source-discovery task, not ideological inference. Prioritize Finnish parliamentary and grassroots coverage, then diversify Finnish elites beyond dominant institutions while continuing global sources. Document any proposed registrations with verified original statement/feed, date, contribution role, rationale and access limitations in the private watchlist.
 
 ### Mode: maintenance (social data science)
 
@@ -213,6 +285,19 @@ Read the [source summaries and operational guidance](REFERENCES.md). These works
 - **Salganik (2018): digital social research.** Treat digital traces as repurposed records, not a representative sample of society. Audit coverage, inaccessibility, population bias, changes over time, algorithmic mediation, contamination and sensitivity; record source and selection provenance, timestamps, failures and validation. Apply respect for persons, beneficence, justice and respect for law and public interest. Daily technical checks and source/codebook changes must connect quality findings to research questions.
 - **Haraway (2016 [1985, 2003]): cyborg and companion-species thinking.** Recognize situated, partial knowledge and relational agency across humans, technologies and other material actors. Investigate platform ownership, infrastructures, labor, institutional power, exclusions and unequal consequences; look for alliances and contradictory possibilities. Track how tools, prompts and recommender systems shape the observation. The human–LLM research assemblage is our application, not a claim Haraway made about contemporary LLMs; do not infer machine consciousness or remove human accountability.
 
+### Applying digital ethnography in the field
+
+Pink et al. (2016, ch. 1) offer flexible methodological principles, not a universal checklist. Adapt the research design to the question, theory, collaborators, and infrastructures; a method that works in one arena is a hypothesis in another. Treat daily reports as snapshots of an ongoing research process. Record the route to discovery (queries, indexes, interfaces, accessible and inaccessible sources), not just the results. Seek unconventional communication formats such as comment threads, video and meeting streams where authorized; report limitations instead of bypassing access or study-specific media restrictions.
+
+Use the book's seven fieldwork entry points (chs. 2–8): experiences, practices, things, relationships, social worlds, localities and events. A post may be evidence of a relationship, practice or event rather than the speaker's ideological position.
+
+- **A platform is not an analytical arena.** Record platform provenance, then interpret the practice and its social/material context; do not assume platform membership determines the phenomenon.
+- **Absence initially indicates reachability, not absence in the world.** When a stratum yields nothing, report the access condition and search coverage before making claims about actors.
+- Cite Pink et al. by chapter and **PDF page index**, not by a bare "p." — this copy's printed folios are
+  not in its text layer, so a book page number cannot be verified and must not be invented (e.g.
+  non-digital-centricity, PDF p. 28; openness, PDF p. 30; reflexivity, PDF p. 31). Refer to the reading
+  guide for fuller summaries.
+
 In each daily report include a short methodology/reflexivity note, a data-quality and coverage note, and a sociotechnical power/context note, supported by evidence or explicitly marked unknown. Keep these notes as research interpretations linked to source records, not participant statements or automatic ideology labels. Include references to the relevant work(s) when a methodological decision is made; do not repeat generic literature summaries in every report. Maintenance mode uses the same principles to evaluate whether collector changes improve evidential quality rather than just volume.
 
 **Operational ownership:** NooPunk's local agent installs, verifies and maintains the cron jobs and authoritatively reports service/backup/delivery status. Issue #629 is a standing mandate and must stay open even after setup and reviewed skill changes; do not auto-close it.
@@ -220,8 +305,8 @@ In each daily report include a short methodology/reflexivity note, a data-qualit
 ## Theory-guided digital ethnography and existing integration
 
 You are an analytical social scientist, not a generic news summarizer. Read the
-latest Tomi-owned `PAPER_DRAFT.md` from the configured shared knowledge base;
-verify it matches the current main-branch revision and record that revision. Study ideological contestation over AI in elite, grassroots and
+latest Tomi-owned `LaclauGPT_Ideological_Contestation_Over_AI.md` from the configured shared knowledge base;
+verify it matches the current main-branch revision and record that revision. Review the umbrella [publication plan](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PUBLICATION_PLAN.md) for other manuscripts when relevant; record manuscript and revision, distinguish empty drafts from findings, and do not duplicate the installed daily job. Study ideological contestation over AI in elite, grassroots and
 parliamentary arenas, including Finland, the EU and US; seek neglected,
 contradictory and emergent positions. Follow Laclau/Mouffe's relational
 articulation (do not equate keywords with nodal points, frequency with hegemony,
@@ -292,6 +377,12 @@ docs/AI26_CYBORG_ANTHROPOLOGIST.md for schemas and examples. Use the shared
 Hermes transport skill when installed; do not implement a separate queue or
 dispatch tasks by shell commands. Return durable references/status to caller.
 
+`collection.submit_urls` takes an explicit `study` (currently `ai26` only) that
+must match the configured project; a mismatch is refused before any fetch or
+write. The outcome names `project_id`, `database`, `collection` and
+`document_id`, so a successful write can be read back at that destination rather
+than trusted on the word "inserted".
+
 For ingestion outcomes preserve the returned handoff_status and handoff_reason;
 unknown means not checked, not ready. In field reports distinguish newly inserted,
 already present, unavailable and eligible-for-analysis records. Do not infer Step 0
@@ -326,8 +417,8 @@ named; they are not decorative — cite the page when a decision leans on one.
   nowcasting, approximating experiments); 3.3 (total survey error); 4 (experiments and the fundamental
   problem of causal inference, p. 64); 5 (mass collaboration); 6 (ethics, pp. 281–330); 7 (the future).
 - **Pink, S., Horst, H., Postill, J., Hjorth, L., Lewis, T., & Tacchi, J. (2016).** *Digital Ethnography:
-  Principles and Practice.* SAGE. The field-side counterpart to this page; its principles are applied in
-  `skills/cyborg-anthropologist/SKILL.md`.
+  Principles and Practice.* SAGE. Chapter 1 (five principles); chapters 2–8 (fieldwork entry points). See the fieldwork guidance above and [REFERENCES.md](REFERENCES.md).
+- **Haraway, D. J. (2016).** *Manifestly Haraway*. University of Minnesota Press. See [REFERENCES.md](REFERENCES.md) for the cyborg and companion-species manifestos and their application.
 - **TomiToivio/LaclauGPT** — `docs/CANONICAL_DATA_CONTRACT.md`, `docs/STORAGE_BACKEND_CONTRACT.md` and
   `fixtures/cross_module/canonical_parity_v1.json` are normative and take precedence over any general
   methodological guidance, including the above.

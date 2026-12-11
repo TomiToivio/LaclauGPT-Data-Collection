@@ -159,14 +159,31 @@
     return responseHeader(details, "content-type").split(";", 1)[0].trim().toLowerCase();
   }
 
+  // TikTok delivers video over MSE: the <video> element plays a blob: URL and the actual file
+  // arrives as an XHR/fetch, so its webRequest type is "xmlhttprequest", never "media". Requiring
+  // "media" meant this branch could never arm for the one response that carries the bytes (#656).
+  const TIKTOK_MEDIA_TYPES = new Set(["media", "xmlhttprequest", "other"]);
+  // An MSE segment URL also answers video/*, so only a whole-file URL may be archived as the video.
+  const TIKTOK_FULL_FILE = /\/video\/tos\//;
+  const TIKTOK_SEGMENT_EXT = /\.(m4s|ts|m4a|mp4a|cmfv|cmfa)$/i;
+
   function isTikTokMedia(details) {
-    if (!inlineMediaEnabled || details.type !== "media") return false;
+    if (!inlineMediaEnabled || !TIKTOK_MEDIA_TYPES.has(details.type)) return false;
     try {
-      const host = new URL(details.url).hostname.toLowerCase();
+      const url = new URL(details.url);
+      const host = url.hostname.toLowerCase();
       const tiktokHost = ["tiktok.com", "tiktokcdn-eu.com"].some(
         suffix => host === suffix || host.endsWith(`.${suffix}`),
       );
-      return tiktokHost && responseMime(details).startsWith("video/");
+      if (!tiktokHost || !responseMime(details).startsWith("video/")) return false;
+      if (!TIKTOK_FULL_FILE.test(url.pathname)) return false;
+      // A segment or a byte range answers 206 and carries Content-Range. Storing one would archive
+      // a fragment as though it were the video, so only a whole-body 200 is the video. Measured on
+      // the live player: the file itself is a plain 200 at /video/tos/…&mime_type=video_mp4.
+      if (details.statusCode !== 200) return false;
+      if (responseHeader(details, "content-range")) return false;
+      if (TIKTOK_SEGMENT_EXT.test(url.pathname)) return false;
+      return true;
     } catch {
       return false;
     }
@@ -175,6 +192,11 @@
   async function postMediaToBackend(details, mimeType, chunks, byteSize) {
     const metadata = new TextEncoder().encode(JSON.stringify({
       url: details.url,
+      // The page the media request came from. TikTok signs its play address per page
+      // render and its CDN then answers from a different path than the page state holds,
+      // so `url` alone cannot be traced back to the record (#178). `documentUrl` is the
+      // stable key; `originUrl` is the older name for it.
+      document_url: details.documentUrl || details.originUrl || "",
       mime_type: mimeType,
       status_code: details.statusCode,
       content_range: responseHeader(details, "content-range"),

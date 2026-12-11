@@ -216,3 +216,33 @@ def test_ordinary_html_discovery_rejects_binary() -> None:
         host_validator=lambda _url: True,
     )
     assert page is None
+
+
+def test_finnish_legislative_header_date_is_preserved_in_source() -> None:
+    """A dated government proposal must not be discarded as an undated web page."""
+    from laclaugpt_data_collection.handoff import build_handoff
+    from laclaugpt_data_collection.web_fetch import fetch_web_child
+
+    html = (
+        "<html><title>HE 270/2026 vp</title><body>"
+        "<h1>HE 270/2026 vp</h1><div>Julkaistu: 22.10.2026</div>"
+        "<p>Hallituksen esitys eduskunnalle tekoälyn sääntelystä.</p></body></html>"
+    )
+    out = fetch_web_child(
+        "https://www.finlex.fi/fi/esitykset/he/2026/20260270",
+        _parent(), collection_id="ai26", arena="parliamentary", text_only=True,
+        transport=httpx.MockTransport(lambda _request: httpx.Response(
+            200, text=html, headers={"content-type": "text/html"})),
+        host_validator=lambda _url: True,
+    )
+    assert out.record is not None
+    assert out.record.source.created_at == "2026-10-22"
+    assert build_handoff(out.record.model_dump(), project_id="ai26")["status"] == "ready"
+
+
+def test_legislative_fallback_rejects_unlabelled_consideration_and_unrelated_domains() -> None:
+    from laclaugpt_data_collection.web_fetch import _published
+
+    dated_consideration = "<h1>HE 270/2026 vp</h1><p>Käsitelty 22.10.2026</p>"
+    assert _published(dated_consideration, url="https://www.eduskunta.fi/fi/asia") is None
+    assert _published("<p>Julkaistu: 22.10.2026</p>", url="https://example.org/page") is None

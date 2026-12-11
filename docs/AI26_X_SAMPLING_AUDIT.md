@@ -3,7 +3,7 @@
 # AI26 X account-sampling audit
 
 Work package B of [#258](https://github.com/TomiToivio/LaclauGPT-Data-Collection/issues/258):
-audit the configured AI26 X targets against the paper draft (`PAPER_DRAFT.md`, Tomi-owned) and the three empirical
+audit the configured AI26 X targets against the paper draft (`LaclauGPT_Ideological_Contestation_Over_AI.md`, Tomi-owned) and the three empirical
 arenas, and report gaps with evidence.
 
 **This document is sampling provenance, not ideological classification.** Per

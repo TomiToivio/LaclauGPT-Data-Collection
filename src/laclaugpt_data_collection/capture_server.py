@@ -294,6 +294,7 @@ class CaptureServer(ThreadingHTTPServer):
             "media_rejected": 0,
             "media_immediate_submitted": 0,
             "x_unattributed": 0,
+            "x_unattributed_dropped": 0,
         }
         self.run_id = utc_stamp()
         self.project_id = project_id.strip()
@@ -380,7 +381,11 @@ class Handler(BaseHTTPRequestHandler):
                 with self.server.lock:
                     if outcome == "article":
                         record = publisher_record(row, data, self.server.machine)
-                        inserted = self.server.store.upsert_post(record.model_dump(mode="json"), "")
+                        payload = record.model_dump(mode="json")
+                        from .language import stamp_language_status
+
+                        stamp_language_status(payload)
+                        inserted = self.server.store.upsert_post(payload, "")
                         self.server.stats["posts"] += int(inserted)
                         outcome = "stored" if inserted else "already_stored"
                     elif outcome not in {"access_constrained", "no_dated_article"}:
@@ -389,6 +394,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(200, {"outcome": outcome})
             except (AttributeError, KeyError, TypeError, ValueError) as exc:
                 self._json(400, {"error": str(exc)[:200]})
+            except ImportError:
+                self._json(500, {"error": "capture_failed"})
             return
         raw = self.rfile.read(length) if length else b"{}"
 
@@ -496,13 +503,16 @@ class Handler(BaseHTTPRequestHandler):
             self._json(422, {"error": "partial or unsuccessful media response"})
             return
         url = str(metadata.get("url") or "")
+        # #178: the page the media request came from. TikTok's CDN answers from a URL the
+        # page state never carries, so this is the only stable path back to the record.
+        document_url = str(metadata.get("document_url") or "")[:2048]
         mime_type = str(metadata.get("mime_type") or "")
         host = (urlparse(url).hostname or "").casefold()
         if not is_tiktok_media_host(host) or not mime_type.casefold().startswith("video/"):
             self._json(400, {"error": "unsupported media origin or type"})
             return
         try:
-            result = self.server.media_handoff.capture(url, body, mime_type)
+            result = self.server.media_handoff.capture(url, body, mime_type, document_url)
         except Exception:  # noqa: BLE001 - never echo signed URLs or credentials
             with self.server.lock:
                 self.server.stats["media_rejected"] += 1
@@ -629,6 +639,29 @@ class Handler(BaseHTTPRequestHandler):
                 if any(r["source"]["raw_metadata"].get("unattributed") for r in records):
                     with self.server.lock:
                         self.server.stats["x_unattributed"] += 1
+            if unattributed and self.server.cfg.drop_unattributed_x:
+                # #614: a roster-defined study must not grow with authors it never declared.
+                # The raw payload above is already preserved, so an out-of-frame capture stays
+                # auditable and re-attributable; only the canonical row is refused. Records that
+                # matched a declared author were cleared of `unattributed` above and are kept.
+                kept: list[dict] = []
+                dropped = 0
+                for record in records:
+                    if record["source"]["raw_metadata"].get("unattributed"):
+                        dropped += 1
+                        continue
+                    kept.append(record)
+                if dropped:
+                    with self.server.lock:
+                        self.server.stats["x_unattributed_dropped"] += dropped
+                records = kept
+            if getattr(self.server, "collection_id", "") == "ai26_parliamentary_multimodal":
+                # Refuse out-of-roster authors even when the profile tab was declared.
+                from .distributed_media_runner import parliamentary_record
+                roster = {(row["platform"], row["handle"].lstrip("@").casefold())
+                          for row in self.server.cfg.accounts()
+                          if row.get("arena") == "parliamentary"}
+                records = [record for record in records if parliamentary_record(record, roster)]
             for record in records:
                 # Reconcile a media byte capture that arrived before this API payload
                 # before writing the canonical row. Otherwise the row is persisted with
@@ -640,6 +673,13 @@ class Handler(BaseHTTPRequestHandler):
                 # The upsert comes after the inline handoff: a media byte capture that arrived
                 # before this payload is reconciled first, so the canonical row is written with
                 # its object_ref rather than being repaired by a later media cycle.
+                # #705: this path stores dicts, and nothing here stamped the language decision, so
+                # browser-captured tiktok/instagram rows reached the sink with neither
+                # language_status nor a reason. Stamp before the write: a record whose language is
+                # unknown must say so, otherwise "no tag" and "never asked" are indistinguishable.
+                from .language import stamp_language_status
+
+                stamp_language_status(record)
                 inserted = self.server.store.upsert_post(record, raw_ref)
                 if getattr(self.server, "capture_media_inline", False):
                     queue = getattr(self.server, "immediate_media", None)
@@ -684,7 +724,10 @@ class Handler(BaseHTTPRequestHandler):
                     if self.server.cfg.link_fetch_failure_blocks_parent:
                         raise RuntimeError(f"WEB child fetch failed for {url}: {outcome.error}")
                     continue
+                from .language import stamp_language_status
+
                 child = outcome.record.model_dump(mode="json")
+                stamp_language_status(child)
                 with self.server.lock:
                     if self.server.store.upsert_post(child, ""):
                         self.server.stats["web_children"] += 1

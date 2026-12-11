@@ -28,6 +28,7 @@ END = "<!-- source-map:end -->"
 #: ``collectors/platforms/`` must appear exactly once.
 CATEGORIES: dict[str, str] = {
     # One module per external source family.
+    "aiid": "Source adapter",
     "arxiv": "Source adapter",
     "bluesky": "Source adapter",
     "eduskunta": "Source adapter",
@@ -38,6 +39,7 @@ CATEGORIES: dict[str, str] = {
     "podcast": "Source adapter",
     "rss": "Source adapter",
     "telegram": "Source adapter",
+    "threads": "Source adapter",
     "x_apify": "Source adapter",
     "youtube": "Source adapter",
     "platforms/instagram": "Source adapter (capture parser)",
@@ -72,6 +74,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "media_runner",
             "distributed_media_runner",
             "handoff_runner",
+            "field_report_cli",
             "cli",
         ],
     ),
@@ -83,9 +86,19 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "effective_config",
             "study",
             "study_discovery",
+            "background_knowledge",
+            "entity_match",
+            "codebook_scope",
             "profiles",
             "config_cli",
             "redis_config_cli",
+        ],
+    ),
+    (
+        "Access control for remote capture",
+        "A remote browser is authenticated on every request: scoped, short-lived, revocable tokens plus a membership check, never a shared key in the add-on.",
+        [
+            "de_access",
         ],
     ),
     (
@@ -93,6 +106,8 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
         "The canonical record is the only thing Analysis sees; everything here protects that contract.",
         [
             "models",
+            "url_registry",
+            "promotion",
             "canonical",
             "normalize",
             "interchange",
@@ -101,6 +116,8 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "language",
             "attribution",
             "source_identity",
+            "field_reports",
+            "ethnography_session",
         ],
     ),
     (
@@ -108,6 +125,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
         "Local or distributed backends behind one interface; jobs are leased, not fired and forgotten.",
         [
             "store",
+            "queue_expiry",
             "factory",
             "distributed",
             "distributed_jobs",
@@ -148,12 +166,14 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "evaluation_frame",
             "ai26_local_reconcile",
             "arena_backfill",
+            "ai26_arena_coverage",
         ],
     ),
     (
         "Domain support",
         "Source-family rules that are decisions about the research, not plumbing.",
         [
+            "collectors/aiid",
             "eduskunta",
             "collectors/eduskunta",
             "collectors/news_fi_sv",

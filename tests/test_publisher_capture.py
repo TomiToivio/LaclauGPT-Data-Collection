@@ -1,8 +1,13 @@
 import json
 import unittest
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Lock
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
+from laclaugpt_data_collection.capture_server import Handler
 from laclaugpt_data_collection.publisher_capture import publisher_record, publisher_rows
 from laclaugpt_data_collection.store import CollectionStore
 
@@ -45,3 +50,38 @@ class PublisherCaptureTests(unittest.TestCase):
                     "http://www.theideasletter.org/essay/"):
             with self.assertRaises(ValueError):
                 publisher_record(row, dict(capture, url=url), "workstation")
+
+    def test_publisher_import_failure_returns_error_then_accepts_a_later_capture(self):
+        rows = publisher_rows(Path(__file__).parents[1] / "configs/studies/ai26.sources.example.toml")
+        upsert = Mock(side_effect=[True, False])
+        server = SimpleNamespace(
+            active=lambda: True, publishers=rows, lock=Lock(), machine="workstation",
+            store=SimpleNamespace(upsert_post=upsert), stats={"posts": 0}, publisher_outcomes={},
+        )
+        payload = json.dumps({
+            "name": "afl_cio", "outcome": "article", "url": "https://aflcio.org/example",
+            "text": "Synthetic article. " * 20, "published_at": "2026-11-28",
+        }).encode()
+
+        def request():
+            reply = Mock()
+            Handler.do_POST(SimpleNamespace(
+                path="/publisher",
+                headers={"Content-Length": str(len(payload)), "X-LaclauGPT-Publisher": "1"},
+                rfile=BytesIO(payload), server=server, _json=reply,
+            ))
+            return reply
+
+        with patch(
+            "laclaugpt_data_collection.capture_server.publisher_record",
+            side_effect=ImportError("private diagnostic"),
+        ):
+            request().assert_called_once_with(500, {"error": "capture_failed"})
+        upsert.assert_not_called()
+        assert server.publisher_outcomes == {}
+        assert server.stats["posts"] == 0
+
+        request().assert_called_once_with(200, {"outcome": "stored"})
+        request().assert_called_once_with(200, {"outcome": "already_stored"})
+        assert server.stats["posts"] == 1
+        assert upsert.call_count == 2

@@ -131,15 +131,13 @@ last_verified = "2026-09-11"
 
 [[feed]]
 name = "data_society"
-feed_url = "https://datasociety.net/feed/"
+feed_url = "https://datasociety.net/research-library/feed/"
 homepage = "https://datasociety.net/"
 arena = "elites"
 source_family = "Critical AI / labour / surveillance / social impacts"
-sampling_rationale = "Data-power research on AI in lived institutions: sociotechnical orderings, labour, surveillance, infrastructure critique and civic life. NOTE: feed verified live 2026-09-11 but served 0 items (channel alive, no content). Kept active pending publisher fix; remove if still empty at next verification."
+sampling_rationale = "Data-power research on AI in lived institutions: sociotechnical orderings, labour, surveillance, infrastructure critique and civic life. Endpoint: the site's default /feed/ still serves a valid channel with zero items (re-checked 2026-12-10); the research-library feed serves the live publications (12 items, 2026-12-10). Items carry summaries, not full article bodies, so full text needs article extraction downstream."
 priority = "P1"
-enabled = false
-inactive_reason = "Publisher feed responded with zero items on 2026-10-12; retain sampling intention without polling until a working endpoint is verified (#265, #202)."
-last_verified = "2026-09-11"
+last_verified = "2026-12-10"
 
 [[feed]]
 name = "green_web_foundation"
@@ -648,6 +646,7 @@ homepage = "https://pauseai.info/"
 # 30/30 candidate URLs were before the 2026-09-01 publication floor; zero records.
 # PauseAI Bluesky actor below supplies dated first-party evidence instead.
 active = false
+inactive_reason = "Issue #337: all 30/30 candidate URLs predate the 2026-09-01 publication floor and produced zero records; the PauseAI Bluesky actor supplies dated first-party evidence instead."
 arena = "grassroots"
 source_family = "grassroots safety / pause mobilisation"
 sampling_rationale = "Mobilisation advocating slowing or pausing frontier AI development."
@@ -711,22 +710,6 @@ arena = "elites"
 source_family = "long-form AI / science / philosophy interview discourse"
 sampling_rationale = "Lex Fridman Podcast publishes a transcript for most episodes, including historical ones, and is one of the highest-reach long-form venues where frontier-lab, safety, accelerationist and critical voices argue in the same room. Added for #494 as a priority text source. Episodes are NOT filtered by title or topic: all published transcripts are in scope and relevance is resolved at analysis, which is why the row names the index rather than a hand-picked list. Verified live 2026-11-30: index HTTP 200, 125 same-host `-transcript` pages discovered, and a two-episode probe produced dated records (e.g. 2026-11-19, 208,409 characters of transcript) with no audio or video fetched. Collection is bounded per tick, so the archive backfills incrementally across cycles rather than in one burst."
 priority = "P1"
-
-[[web_source]]
-name = "network_school_podcast"
-homepage = "https://ns.com/podcast"
-arena = "elites"
-source_family = "network state / technological governance / podcast discourse"
-sampling_rationale = "Network School's podcast landing page, tracked as a public source of extended technology and governance discourse (#456)."
-priority = "P2"
-
-[[web_source]]
-name = "network_state_podcast"
-homepage = "https://ns.com/podcast/roy"
-arena = "elites"
-source_family = "network state / technological governance / podcast discourse"
-sampling_rationale = "Network School podcast episode/page referenced by the deployed AI26 source roster, audited for text-first sampling (#456)."
-priority = "P2"
 
 # ---------------------------------------------------------------------------
 # Firefox/X browser-tour targets
@@ -967,6 +950,34 @@ acct = "@emilymbender@dair-community.social"
 arena = "elites"
 source_family = "Critical AI / language-model critique"
 priority = "P1"
+
+# 2026-12-02: first grassroots mastodon row in the study. Both earlier mastodon
+# rows are elites-only, so the 144 mastodon records in the store are all elites
+# while the grassroots arena declares "surveillance and data extraction" and
+# "public-interest and emancipatory uses of automation". AlgorithmWatch is a
+# German algorithmic-accountability organisation working on automated
+# decision-making, data protection and democratic control of algorithmic
+# systems -- the digital-rights stratum this row feeds. Verified live 2026-12-02
+# through the public Mastodon API (chaos.social /api/v1/accounts/lookup and
+# /statuses, no auth, read-only): account created 2022-04-26, statuses_count 899,
+# followers_count 6626, last_status_at 2026-11-26, 7 of the 20 most recent posts
+# mention AI/algorithm/surveillance vocabulary, posting in German and English.
+# Inclusion is a SAMPLING decision (institutional position, public visibility,
+# declared stratum) and NEVER an ideological classification of the actor.
+# Caveat recorded so this row is not read as coverage: it collects roughly two
+# posts a week, so it is a platform and language diversification, not a volume
+# remedy. Measured outcome: the Laskin collector reads the runtime copy of this
+# manifest, so the row was live at the very next tick after it was added
+# (2026-12-02 16:10 EET, first claim, 5 records synced, status ok). The runtime
+# guard still lists it under "added" relative to the smaller private override
+# manifest until that override is refreshed -- informational, not blocking.
+[[mastodon_account]]
+name = "AlgorithmWatch"
+acct = "@algorithmwatch@chaos.social"
+arena = "grassroots"
+source_family = "algorithmic accountability / digital rights"
+priority = "P2"
+last_verified = "2026-12-02"
 
 [[bluesky_account]]
 name = "Foxglove Legal"
@@ -1334,6 +1345,8 @@ priority = "P2"
 # owner ruled that the stratum carries the major-party set on principle, so the
 # zeros become a finding about who is not speaking rather than an absence in the
 # sample frame. ----
+language = "fi"
+
 [[feed]]
 name = "vasemmistoliitto_press_releases"
 feed_url = "https://vasemmisto.fi/feed/"
@@ -1347,6 +1360,8 @@ priority = "P2"
 # owner ruled that the stratum carries the major-party set on principle, so the
 # zeros become a finding about who is not speaking rather than an absence in the
 # sample frame. ----
+language = "fi"
+
 [[feed]]
 name = "rkp_press_releases"
 feed_url = "https://www.sfp.fi/feed/"
@@ -1373,6 +1388,8 @@ priority = "P2"
 # owner ruled that the stratum carries the major-party set on principle, so the
 # zeros become a finding about who is not speaking rather than an absence in the
 # sample frame. ----
+language = "fi"
+
 [[feed]]
 name = "keskusta_press_releases"
 feed_url = "https://keskusta.fi/feed/"
@@ -1386,6 +1403,8 @@ priority = "P2"
 # owner ruled that the stratum carries the major-party set on principle, so the
 # zeros become a finding about who is not speaking rather than an absence in the
 # sample frame. ----
+language = "fi"
+
 [[feed]]
 name = "kd_press_releases"
 feed_url = "https://www.kd.fi/feed/"
@@ -1404,7 +1423,7 @@ name = "network_school_podcast"
 homepage = "https://ns.com/podcast"
 arena = "elites"
 source_family = "frontier AI / cryptographic verification / technology politics"
-sampling_rationale = "Long-form interviews about AI verification, cryptographic proof of what is real, and the politics of machine-generated content. Added 2026-11-21 at the study owner's request; the series has no RSS feed, so the index is collected and each dated episode page becomes a child record with its transcript."
+sampling_rationale = "Long-form interviews about AI verification, cryptographic proof of what is real, and the politics of machine-generated content. Added 2026-11-21 at the study owner's request; the series has no RSS feed, so the index is collected and each dated episode page becomes a child record with its transcript. Also the landing page recorded as a text-first sampling audit item in #456; the #666 coverage check found it declared twice, and this row is the survivor."
 priority = "P1"
 
 [[web_source]]
@@ -1413,12 +1432,17 @@ homepage = "https://ns.com/podcast/roy"
 transcript = true
 arena = "elites"
 source_family = "network state / crypto-capital / AI defence"
-sampling_rationale = "Network State Podcast (Network School) publishes the full transcript on the episode page; this episode is the crypto/zero-knowledge framing of 'defending against AI' inside the network-state scene, i.e. the technological-elite competitor to the safety position the corpus already samples. Collected as already-published text: no audio or video is downloaded and an absent transcript stays absent (#450)."
+sampling_rationale = "Network State Podcast (Network School) publishes the full transcript on the episode page; this episode is the crypto/zero-knowledge framing of 'defending against AI' inside the network-state scene, i.e. the technological-elite competitor to the safety position the corpus already samples. Collected as already-published text: no audio or video is downloaded and an absent transcript stays absent (#450). Also referenced by the deployed AI26 roster and audited for text-first sampling in #456; the #666 coverage check found it declared twice, and this row is the survivor."
 priority = "P2"
 
 # #474: bounded first-party parliamentary and supplemental governance sources.
 # The GovInfo feed covers general bills, not only AI. Preserve relevance as
 # unjudged; distinguish bill versions and collect text only, never PDF binaries.
+# (#666) A bare `language = "fi"` used to sit here as if it were a section default. TOML has no
+# section defaults, so it attached to the preceding `[[web_source]]` (Network State Podcast) and
+# would have labelled that feed's records Finnish with language_method = source_metadata. Removed;
+# both rows in this block are English-language, and a row that needs a declaration carries its own.
+
 [[feed]]
 name = "us_congressional_bills"
 feed_url = "https://www.govinfo.gov/rss/bills.xml"
@@ -1581,14 +1605,11 @@ priority = "P3"
 # candidate URLs that returned HTML or nothing were not registered.
 # ---------------------------------------------------------------------------
 
-[[feed]]
-name = "sdp_fi"
-feed_url = "https://www.sdp.fi/feed/"
-homepage = "https://www.sdp.fi"
-arena = "parliamentary"
-source_family = "Finnish social democrats — AI and labour policy"
-sampling_rationale = "Party releases; the 2026 political programme proposal is an AI-relevant statement in the corpus."
-priority = "P1"
+# `sdp_fi` (declared 2026-11-30) pointed at the same feed as `sdp_press_releases`
+# (2026-10-25) and is retired so that one URL is polled under one source name. Its
+# framing is kept rather than dropped: this feed is collected as Finnish
+# social-democratic AI and labour policy, and the 2026 programme proposal is an
+# AI-relevant statement in the corpus.
 
 [[feed]]
 name = "kansan_uutiset"
@@ -1712,3 +1733,91 @@ arena = "parliamentary"
 source_family = "Finnish legislature / plenary speech"
 sampling_rationale = "Keyword-selected legislative debate; not a census or ideological classification."
 priority = "P1"
+
+# ---------------------------------------------------------------------------
+# Former FI27 declarations absorbed by the merge (#614, #651)
+# ---------------------------------------------------------------------------
+# The FI27 manifest declared twelve feeds; all twelve are declared in this
+# manifest by canonical URL, so the merge is complete at the feed level. What is
+# retired here is only the *second declaration* of a feed that already had a row:
+#
+#   fi27_yle_tuoreimmat          absorbed as yle_ai
+#   fi27_svenska_yle             absorbed as svenska_yle_ai
+#   fi27_hs_tuoreimmat           absorbed as hs_ai
+#   fi27_iltalehti               absorbed as iltalehti_ai
+#   fi27_ilta_sanomat            absorbed as ilta_sanomat_ai
+#   fi27_party_kokoomus          absorbed as kokoomus_press_releases
+#   fi27_party_sdp               absorbed as sdp_press_releases
+#   fi27_party_vihreat           absorbed as vihreat_press_releases
+#   fi27_party_vasemmisto        absorbed as vasemmisto_press_releases
+#   fi27_party_perussuomalaiset  absorbed as perussuomalaiset_press_releases
+#   fi27_party_keskusta          absorbed as keskusta_press_releases
+#   fi27_party_kd                absorbed as kd_press_releases
+#
+# The first version of the merge appended the seven party feeds a second time as
+# `finnish_politics_party_*`, and an earlier `sdp_fi` declared SDP twice, so the
+# same URL was polled two or three times per cycle and the stratum claimed a
+# coverage it does not have. Retired by name: finnish_politics_party_kokoomus,
+# finnish_politics_party_sdp, finnish_politics_party_vihreat,
+# finnish_politics_party_vasemmisto, finnish_politics_party_perussuomalaiset,
+# finnish_politics_party_keskusta, finnish_politics_party_kd, sdp_fi.
+#
+# The FI27 manifest stays as the historical record of what FI27 sampled:
+# configs/studies/fi27.sources.example.toml.
+
+
+# Discovered official RSS endpoints: activate only after a live feed/XML check.
+[[feed]]
+name = "finland_government_releases_rss"
+feed_url = "https://valtioneuvosto.fi/staattiset-feedit/-/asset_publisher/6KLhMPTNqHRd/rss"
+homepage = "https://valtioneuvosto.fi/"
+arena = "parliamentary"
+language = "fi"
+source_family = "Finnish government"
+sampling_rationale = "Official government and ministry releases: the government's own voice, not media framing. Verified live 2026-12-08: HTTP 200, 100 items, newest 2026-12-08T15:33Z, dated pubDates. Enabled on that evidence; the earlier note 'awaiting runtime XML validation' was written before the check."
+priority = "P1"
+
+[[feed]]
+name = "yle_politics_topic"
+feed_url = "https://yle.fi/rss/t/18-38033/fi"
+homepage = "https://yle.fi/"
+arena = "parliamentary"
+language = "fi"
+source_family = "mainstream news / politics"
+sampling_rationale = "Documented topic feed; activate only after verifying XML and overlap with main news."
+priority = "P2"
+active = false
+enabled = false
+inactive_reason = "Superseded by yle_uutiset_rss (the broadcaster's main headline feed), which is live and already registered; keeping this topic feed disabled avoids double-counting the same Yle items until an overlap check shows it adds coverage."
+
+# --- Far-right populist sources, added on the owner's instruction (2026-12-08) ---------------
+# Inclusion is a sampling decision about a political field the study analyses, not endorsement.
+# Both are Finnish-language. Both are read, never reproduced wholesale, and their robots files are
+# respected: sarastuslehti.com is a WordPress.com site with a standard robots file; hommaforum.org
+# sets "Content-Signal: search=yes,ai-train=no,use=reference", so material is used for reference
+# and research analysis only and must not enter model training.
+
+[[feed]]
+name = "sarastus_lehti_rss"
+feed_url = "https://sarastuslehti.com/feed/"
+homepage = "https://sarastuslehti.com/"
+arena = "elites"
+language = "fi"
+source_family = "far-right / ethnonationalist ideological publishing"
+sampling_rationale = "Editorial publications of the Finnish far-right ideological field; analysed as ideological articulation, not as news. Feed validated 2026-12-08 (10 items)."
+priority = "P1"
+enabled = true
+known_limitation = "The feed carries title, link and a teaser that ends in 'Lue loppuun'; full text needs article extraction, which the generic RSS collector does not do."
+
+[[feed]]
+name = "hommaforum_recent_posts"
+feed_url = "https://hommaforum.org/index.php?action=.xml;type=rss2"
+homepage = "https://hommaforum.org/index.php"
+arena = "grassroots"
+language = "fi"
+source_family = "far-right grassroots discussion forum"
+sampling_rationale = "User-generated discussion of the Finnish far-right grassroots; one of the field's longest-running forums. Feed validated 2026-12-08 (5 items, SMF recent-posts stream)."
+priority = "P2"
+enabled = true
+known_limitation = "SMF serves only the five most recent posts across the whole forum, and board-scoped feeds return nothing, so this samples a rolling stream rather than threads. Posts are usernames and personal speech: the grassroots anonymisation policy applies."
+robots_note = "Content-Signal: search=yes,ai-train=no,use=reference — reference and analysis only, never training data."

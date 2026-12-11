@@ -1,4 +1,5 @@
 """Telegram/Telethon adapter with runtime-only credentials and sessions."""
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -85,9 +86,13 @@ def map_message(
     peer = getattr(message, "peer_id", None)
     channel_id = str(getattr(peer, "channel_id", "") or "")
     source_url = _message_source_url(channel, message_id, channel_id)
-    text = str(getattr(message, "raw_text", None) or getattr(message, "text", None) or "")
+    text = str(
+        getattr(message, "raw_text", None) or getattr(message, "text", None) or ""
+    )
     date = getattr(message, "date", None)
-    created_at = date.isoformat() if hasattr(date, "isoformat") else (str(date) if date else "")
+    created_at = (
+        date.isoformat() if hasattr(date, "isoformat") else (str(date) if date else "")
+    )
     media = []
     if getattr(message, "media", None) is not None:
         media.append(
@@ -172,12 +177,16 @@ class TelegramCollector:
         try:
             from telethon.sync import TelegramClient
         except ImportError as exc:
-            raise RuntimeError("Install the 'telegram' extra to collect from Telegram") from exc
+            raise RuntimeError(
+                "Install the 'telegram' extra to collect from Telegram"
+            ) from exc
         client = TelegramClient(self.session, self.api_id, self.api_hash)
         client.connect()
         if hasattr(client, "is_user_authorized") and not client.is_user_authorized():
             client.disconnect()
-            raise RuntimeError("Telegram session is not authenticated; authorize it outside CI")
+            raise RuntimeError(
+                "Telegram session is not authenticated; authorize it outside CI"
+            )
         return client
 
     @staticmethod
@@ -201,6 +210,7 @@ class TelegramCollector:
         return f"{self.raw_ref_prefix}/{identity}/{message_id}.json"
 
     def collect(self) -> CollectionResult:
+        """Read configured channel messages and preserve source identity and pagination."""
         result = CollectionResult(requests_seen=1)
         client = self._client()
         kwargs: dict[str, Any] = {"limit": self.limit}
@@ -208,10 +218,14 @@ class TelegramCollector:
             try:
                 kwargs["max_id"] = int(self.cursor)
             except ValueError as exc:
-                raise ValueError("Telegram cursor must be a numeric message ID") from exc
+                raise ValueError(
+                    "Telegram cursor must be a numeric message ID"
+                ) from exc
         try:
             rows = list(client.get_messages(self.channel, **kwargs))
-        except Exception as exc:  # Telethon exposes several RPC/transport exception classes
+        except (
+            Exception
+        ) as exc:  # Telethon exposes several RPC/transport exception classes
             retryable, retry_after = self._failure_state(exc)
             raise TelegramCollectionError(
                 str(exc),
@@ -235,5 +249,71 @@ class TelegramCollector:
             last_id = getattr(rows[-1], "id", None)
             result.next_cursor = str(last_id) if last_id not in (None, "") else None
         if not result.records:
-            result.warnings.append(result.zero_result_warning or "No Telegram messages collected")
+            result.warnings.append(
+                result.zero_result_warning or "No Telegram messages collected"
+            )
         return result
+
+
+def collect_public_channel(collector: TelegramCollector) -> CollectionResult:
+    """Text-only organization broadcast collection. Never join or read private groups."""
+    import re
+
+    parts = urlsplit(collector.channel)
+    if (
+        parts.scheme != "https"
+        or parts.netloc != "t.me"
+        or parts.query
+        or parts.fragment
+        or not re.fullmatch(r"/[A-Za-z0-9_]+/?", parts.path)
+    ):
+        raise ValueError("Public Telegram channel URL required")
+    handle = parts.path.strip("/")
+    client = collector._client()
+    result = CollectionResult(requests_seen=1)
+    try:
+        entity = client.get_entity(handle)
+        if (
+            not getattr(entity, "broadcast", False)
+            or str(getattr(entity, "username", "")).casefold() != handle.casefold()
+        ):
+            raise ValueError("Not a public named broadcast channel")
+        rows = list(client.get_messages(entity, limit=min(collector.limit, 50)))
+        result.bodies_seen = 1
+        for message in rows:
+            result.raw_items_seen += 1
+            if (
+                not getattr(message, "post", False)
+                or getattr(message, "fwd_from", None)
+                or getattr(message, "reply_to", None)
+            ):
+                continue
+            text = str(getattr(message, "raw_text", "") or "")
+            mid = str(getattr(message, "id", "") or "")
+            date = getattr(message, "date", None)
+            if not text.strip() or not mid.isdigit() or not date:
+                continue
+            url = f"https://t.me/{handle}/{mid}"
+            result.records.append(
+                NormalizedRecord(
+                    document_id=mid,
+                    platform="telegram",
+                    author=handle,
+                    source_url=url,
+                    text=text,
+                    timestamp=date.isoformat()
+                    if hasattr(date, "isoformat")
+                    else str(date),
+                    collection_provenance=CollectionProvenance(
+                        module="telegram-public-broadcast", visited_url=url
+                    ),
+                )
+            )
+        if not result.records:
+            result.warnings.append(
+                "No organization text posts in bounded public channel"
+            )
+        return result
+    finally:
+        if collector.client is None:
+            client.disconnect()

@@ -94,3 +94,26 @@ def test_map_item_shape() -> None:
 def test_ids_are_strings() -> None:
     mapped = twitter.map_item(fx.MODERN_TWEET)
     assert isinstance(mapped["id"], str)
+
+def test_details_payload_yields_text_and_timestamp() -> None:
+    """Issue #638: the 2026-12 shape carries the body and post time in `details`."""
+    mapped = twitter.map_item(fx.DETAILS_TWEET, {"source_platform_url": PAGE})
+    assert mapped["body"] == "Synthetic post from the 2026-12 payload shape"
+    assert mapped["timestamp"] == "2026-12-01T09:20:00Z"
+    assert mapped["unix_timestamp"] == 1796116800
+    assert mapped["author"] == "synth_details"
+    assert mapped["link"] == "https://x.com/synth_details/status/1500000000000000009"
+    assert mapped["thread_id"] == "1500000000000000009"
+
+
+def test_legacy_timestamp_still_wins_when_both_shapes_present() -> None:
+    tweet = {**fx.DETAILS_TWEET, "legacy": {**fx.DETAILS_TWEET["legacy"], "created_at": "Wed Sep 09 12:00:00 +0000 2026"}}
+    mapped = twitter.map_item(tweet)
+    assert mapped["timestamp"] == "2026-09-09T12:00:00Z"
+
+
+def test_missing_timestamp_is_not_invented() -> None:
+    tweet = {k: v for k, v in fx.DETAILS_TWEET.items() if k != "details"}
+    mapped = twitter.map_item(tweet)
+    assert mapped["timestamp"] == ""
+    assert mapped["unix_timestamp"] == 0

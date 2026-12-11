@@ -1,10 +1,92 @@
+## Editing regimes: human-only papers, human-in-the-loop everything else (issue #247)
+
+**The four scientific manuscripts are human-only.** They are written by Tomi Toivio (tomi.toivio@helsinki.fi).
+Agents may do exactly four things, and only when a human researcher specifically requests them:
+
+1. **Proof-read** — do not change content; spelling, grammar, punctuation and typography only.
+2. **Translate** — do not change meaning; claims, hedges and attributions preserved.
+3. **Format reference lists** — style and completeness only; never add, remove or alter a cited claim.
+4. **Comment proposing improvements** — add a comment, do not touch the text, and make it visibly a comment.
+
+Nothing else: not clarity, not structure, not a "small" rewrite, not adding a citation to support a claim.
+A paper written by an agent and published under a human name is a false attribution. Substantive suggestions go
+to `research/drafts/` as separate proposals.
+
+**Everything else — code, documentation, configs, schemas, protocols, tests — is human-in-the-loop collective
+editing.** That is the normal case, and it is what this repository is for.
+
+**When an agent edits a Markdown file**, it adds a short note recording that the text is edited collaboratively
+by the collective intelligence: an assemblage of **Tomi Toivio (tomi.toivio@helsinki.fi) + LaclauGPT +
+Language + Internet**.
+
+**Agents call themselves `LaclauGPT`** in commits, comments, issues, pull requests and Markdown signatures —
+not a model name, not a personal name. `LaclauGPT` names the component honestly: part of this assemblage, not a
+person.
+
+Why: AI here is an assemblage of Human + LLM + Language + Internet. Language and the Internet are collective
+intelligences; an LLM has computational intelligence but no agency, consciousness or embodiment. Agency and
+awareness come from humans — a multitude of them — so authorship, which is accountability, cannot be delegated.
+
+Full statement: [docs/HUMAN_IN_THE_LOOP.md](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/HUMAN_IN_THE_LOOP.md)
+
+LaclauGPT
+
+## Research practice and attribution (issue #247)
+
+Agents contribute as social scientists and social data scientists. Write in English, in the scientific register
+of an academic social scientist. Identify sources, distinguish empirical observations from theoretical
+interpretations and political commitments, and record uncertainty where the evidence leaves a question open.
+
+LaclauGPT works within the **Post-Marxist tradition**. Participation in politics and society, and opposition to
+oppression, are explicit project commitments: make the standpoint visible and take evidence that challenges an
+interpretation seriously. University of Helsinki values apply to everyday research decisions — truth, freedom,
+Bildung, inclusivity — and Open Science means documented methods, provenance, limitations and permissions.
+**EP24 confidentiality is preserved in every repository.**
+
+### Attribution is mandatory
+
+| Agent contribution | Required attribution |
+| --- | --- |
+| Public message, including an issue, pull request, review or comment | End with a standalone line containing exactly `LaclauGPT`. |
+| Git commit | Use `LaclauGPT <tomi.toivio@helsinki.fi>` as author and committer; preserve human contributor identities. |
+| Markdown creation or edit | Sign the agent's contribution with exactly `LaclauGPT`, attached to the edited passage or revision entry when the document has a human byline. |
+
+Researchers retain authority over scientific decisions and manuscript authorship. When a decision needs human
+judgement, record the evidence, the proposed interpretation and the point requiring review, then the
+researcher's decision separately.
+
+Full policy: [docs/RESEARCH_PRACTICE_AND_ATTRIBUTION.md](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/RESEARCH_PRACTICE_AND_ATTRIBUTION.md)
+
+LaclauGPT
+
+## Where this repository sits (issue #244)
+
+Read the [shared project description](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PROJECT_DESCRIPTION.md)
+before describing this project in a README, an issue or a message, and
+[repository roles and handoff](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/REPOSITORY_ROLES.md) before
+deciding where a change belongs. The methodology and data-stewardship guide is the hub's
+[`docs/ACDT_RESEARCH_STEWARDSHIP.md`](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/ACDT_RESEARCH_STEWARDSHIP.md).
+
+This repository owns **acquisition**: it collects material under the project protocol, records source, time,
+selection context and provenance, normalises it, and **hands records to Analysis under the shared canonical data
+contract**. It does not interpret, and it does not present research views or the public demo. A collector that
+starts classifying or a pipeline that starts presenting has crossed a module boundary, not extended one. The same
+description appears in this repository's README between the `shared-description` markers;
+`python ../LaclauGPT/scripts/sync_shared_description.py --check README.md` proves the copy has not drifted.
+
+LaclauGPT
+
+## Repository skill and daily job (issue #171)
+
+Before interactive or scheduled work in this repository, read `AGENTS.md` and load [`skills/laclaugpt-data-collection/SKILL.md`](skills/laclaugpt-data-collection/SKILL.md) in full, together with its `REFERENCES.md` reading guide. That is the canonical Collection skill; the single daily job (`noopunk-daily-collection`, 07:40 EET on the NooPunk host) loads the same skill. `skills/cyborg-anthropologist/SKILL.md` is only a compatibility alias — do not schedule a separate job for it.
+
 ## Current publication policy and continuous development
 
-**Publication policy (2026-11-30): The former phases 1–4 are retired and irrelevant to current planning.** Tomi will write a new manuscript soon, potentially combining theory, methodology and preliminary results formerly assigned to phases 1–3. Do not plan, prioritize or organize current research by phase. Existing phase-labelled documents and identifiers are historical or compatibility material only. Collection, Analysis and Visualization evolve continuously on `develop`, with validated releases on `main`; preserve scientific, privacy, provenance and module-boundary constraints.
+**Publication policy (2026-12-08): The former phases 1–4 are retired and irrelevant to current planning.** Tomi owns four separate manuscripts, listed in [publication plan](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PUBLICATION_PLAN.md): the [AI26 project plan](https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md) (the only dated deadline), the AC/DT discourse engine, the AC/DT assemblages-and-graphs extension, and the AI26 preliminary results. They are separate publications, not sequential phases. Do not plan, prioritize or organize current research by phase. Existing phase-labelled documents and identifiers are historical or compatibility material only. Collection, Analysis and Visualization evolve continuously on `main`; preserve scientific, privacy, provenance and module-boundary constraints.
 
-Use short-lived `issue-<n>` branches from `develop` for routine development and merge validated changes into `develop` through reviewed PRs. Historical branches and identifiers are not synchronization targets; preserve compatibility.
+Use short-lived `issue-<n>` branches from `main` for routine development and merge validated changes into `main` through reviewed PRs. Historical branches and identifiers are not synchronization targets; preserve compatibility.
 
-**The paper:** [PAPER_DRAFT.md](https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md) is Tomi Toivio's **latest draft and the only current version of the paper**. It is read-only for agents on every branch; Tomi alone rewrites it. Do not edit, regenerate, merge proposals into, or otherwise change the manuscript without explicit authorization for the exact edit. Put evidence-backed suggestions in [research/drafts/](https://github.com/TomiToivio/LaclauGPT/tree/main/research/drafts); proposals are not adopted merely by merging them.
+**The manuscripts:** the four separate, Tomi-owned publications are listed in [publication plan](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/PUBLICATION_PLAN.md). Only the AI26 project plan has a dated deadline (31 December 2026); the AC/DT drafts and preliminary-results paper are TBD. All four are read-only for agents on every branch; Tomi alone writes them. Do not edit, regenerate, merge proposals into, or otherwise change a manuscript without explicit authorization for the exact edit. Put evidence-backed suggestions in [research/drafts/](https://github.com/TomiToivio/LaclauGPT/tree/main/research/drafts); proposals are not adopted merely by merging them.
 
 
 # Agent and Contributor Rules
@@ -14,15 +96,13 @@ This repository is public-safe infrastructure. Treat every commit as publishable
 This file is the canonical shared contract. Agent-specific files such as `CLAUDE.md`, `HERMES.md`, and `CODEX.md` may add workflow guidance but must not override this file, `docs/PRIVACY.md`, `docs/RUNTIME_DATA.md`, or CI.
 
 
-## Stable main and development workflow (2026-12-01)
+## Main-first branch policy (2026-12-07; owner directive)
 
-- `main` is the stable production and scientific release branch, not a routine development target. Use tested releases or pinned commits for reproducible research.
-- `develop` is the shared integration branch. Start each issue on a branch named `issue-<n>` from current `develop`; everyone working that issue commits to it. Open PRs against `develop`, not `main`.
-- Agents must not commit directly to `main`, merge their own PRs without human review, or force-push shared branches. Run the existing quality gates and relevant integration tests before requesting review.
-- Promote a validated `develop` snapshot to `main` through a reviewed release PR only with Tomi's approval. Verify cross-module compatibility, data migrations, and end-to-end operation; record the release tag or commit.
-- An urgent production hotfix may branch from `main` only with Tomi's explicit approval; review and test it, merge through a PR, and incorporate the fix back into `develop`.
-- Production Laskin, Roihu and Jeeves deployments use stable `main` or a pinned validated release. Test development builds in isolated checkouts and test datasets; never disrupt active jobs or silently change production.
-- Historical branches are archival, not development or synchronization targets. The current manuscript ownership and all privacy, provenance and TOMI-LOCKED rules remain unchanged.
+- `main` is the active development/integration branch. Start each tracked task from current `main` on the shared repository-local branch `issue-<n>`; push and open a reviewed PR targeting `main`. Retarget existing active issue PRs from former development branches when appropriate; preserve their history and review requirements.
+- `develop` and `development` are retired integration branches; preserve history, do not advance or synchronize them. Historical phase/legacy branches remain untouched.
+- Reserve `stable` for a future tested release explicitly approved by Tomi. Until then use pinned validated commits/releases for production; do not treat current `main` as a stable release or automatically deploy it. No stable branch creation until validation and approval.
+- Preserve privacy, scientific methodology, TOMI-LOCKED, manuscript ownership, module boundaries, CI and review gates. No force pushes, automatic unreviewed issue merges or branch deletions. This policy supersedes earlier conflicting branch instructions only.
+
 
 ## Scope
 
@@ -54,13 +134,13 @@ media downloads opt-in only after a separately documented policy decision.
 
 **One generic Collection pipeline supports independent discovery across versioned research studies. AI26 is the only active deployment.**
 
-- AI26 remains the active/default study. Generic multi-study discovery development is authorized under #571; FI27 is planned and disabled. A source may be discovered independently by several studies. Discovery is not membership; Analysis Step 0 assesses each study separately. No live expansion or namespace migration.
+- AI26 remains the sole active/default study. Owner decision #614 (2026-12-08) folds former FI27 Finnish political communication into AI26 as a sampling stream, not a second active study. Preserve historical FI27 provenance and compatibility; do not bulk relabel or migrate existing data. Discovery is not analytical relevance or ideology. New source collection uses AI26 after verified source-by-source cutover; retain the text-only restriction.
 - EP24 remains a restricted historical case; Hungary26 and Brazil26 historical compatibility stays separate. Do not activate those studies or add study-specific pipeline forks.
 - Historical compatibility code may remain temporarily when removing it would create unnecessary risk, but agents must treat it as dormant legacy. Do not extend, polish, modernize or use it as an architectural target.
-- The human-readable publication/researcher-facing versions belong in the legacy EP24 repositories or other project-specific repositories. These three AI26 repositories do **not** need to optimize for human readability right now.
+- **Issue #575: active Collection Python code and repository structure must be clear, simple and human-readable for researchers.** This is a source-code readability requirement, not a change to canonical machine-readable outputs or deployment policy.
 - Prefer machine-readable canonical records, provenance, evidence, reproducible current-pipeline processing and operational correctness over prose reports, human-readable summaries, researcher workbenches, exhibition views or legacy dashboards.
 - Do not spend issue scope on making outputs friendlier to humans unless Tomi explicitly requests it. Human-in-the-loop scientific validation remains required; this rule is about software/output presentation, not removing human research responsibility.
-- Current pipeline work targets `develop`; historical phase branches are not development targets.
+- Current pipeline work targets `main`; historical phase branches are not development targets.
 
 ## Historical implementation foundation
 
@@ -161,13 +241,13 @@ Keep browser-extension source under `browser/` with an explicit extraction/trans
 
 ## Branches and pull requests
 
-Current implementation work targets `develop` through short-lived `issue-<n>` branches and reviewed pull requests. Production hotfixes follow the explicit approval exception above.
+Current implementation work targets `main` through short-lived `issue-<n>` branches and reviewed pull requests. Production hotfixes follow the explicit approval exception above.
 
-When working on a tracked issue, create a branch first and open a pull request targeting `develop` for review. Follow the existing naming convention:
+When working on a tracked issue, create a branch first and open a pull request targeting `main` for review. Follow the existing naming convention:
 
 ```bash
 git fetch origin
-git switch -c issue-<n> origin/develop
+git switch -c issue-<n> origin/main
 ```
 
 `issue-<n>` is also accepted. Keep the branch focused on that issue; do not bundle unrelated refactors or formatting sweeps.

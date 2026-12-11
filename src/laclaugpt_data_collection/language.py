@@ -51,6 +51,18 @@ def _record_parts(record: Any) -> tuple[Mapping[str, Any], Mapping[str, Any], li
     return _as_mapping(source), _as_mapping(content), list(provenance or [])
 
 
+def _member(value: Any, name: str, default: Any = None) -> Any:
+    """Read a field from a model or from the dict form of the same record.
+
+    The browser capture path stores ``model_dump(mode="json")`` dicts while the server runners
+    stamp models, so this function has to serve both or the capture path silently skips the
+    stamp -- which is exactly what #705 measured on 1 106 tiktok/instagram records.
+    """
+    if isinstance(value, Mapping):
+        return value.get(name, default)
+    return getattr(value, name, default)
+
+
 def _as_mapping(value: Any) -> Mapping[str, Any]:
     if isinstance(value, Mapping):
         return value
@@ -127,26 +139,29 @@ def stamp_language_status(record: Any) -> None:
     A blank language remains blank; absence of evidence is not evidence of English.
     This metadata is additive and does not alter the canonical schema version.
     """
-    source = getattr(record, "source", None)
+    source = _member(record, "source")
     if source is None:
         return
-    provenance = list(getattr(record, "provenance", []) or [])
+    raw_metadata = _member(source, "raw_metadata")
+    if raw_metadata is None:
+        return
+    provenance = list(_member(record, "provenance", []) or [])
     method = _language_method(provenance)
     if method == "unreported":
-        method = str(source.raw_metadata.get("language_method") or "unreported")
-    labelled = bool(str(source.language or "").strip())
-    source.raw_metadata["language_status"] = "determined" if labelled else "undetermined"
-    source.raw_metadata["language_reason"] = method
+        method = str(raw_metadata.get("language_method") or "unreported")
+    labelled = bool(str(_member(source, "language", "") or "").strip())
+    raw_metadata["language_status"] = "determined" if labelled else "undetermined"
+    raw_metadata["language_reason"] = method
     if labelled and method == "source_metadata":
-        source.raw_metadata["language_provenance"] = (
+        raw_metadata["language_provenance"] = (
             "manifest_row" if provenance and
             _as_mapping(_as_mapping(provenance[-1]).get("metadata")).get("language_declared_by") == "manifest_row"
             else "platform_or_feed_metadata"
         )
     elif labelled:
-        source.raw_metadata["language_provenance"] = "detector" if method == "detected_langdetect" else "other"
+        raw_metadata["language_provenance"] = "detector" if method == "detected_langdetect" else "other"
     else:
-        source.raw_metadata["language_provenance"] = "abstained"
+        raw_metadata["language_provenance"] = "abstained"
 
 
 def apply_declared_language(record: object, declared: str) -> str:

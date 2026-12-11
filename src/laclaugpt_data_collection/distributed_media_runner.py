@@ -287,7 +287,10 @@ def _run_local_media_unlocked(
             store,
             backend=FilesystemBackend(store.media_dir, store.root),
             workers=workers,
-            allowed_platforms=_allowed_platforms(study_config, data_root),
+            allowed_platforms=(
+                frozenset({"x", "instagram", "tiktok"}) if settings.ai26_parliamentary_media
+                else _allowed_platforms(study_config, data_root)
+            ),
         )
         jobs = downloader.enqueue_from_records(records)
         results = downloader.run_queue(jobs)
@@ -322,6 +325,33 @@ def _has_media_reference(record: dict[str, Any]) -> bool:
     """
     refs = record.get("media_references") or (record.get("content") or {}).get("media_references") or []
     return any(isinstance(ref, dict) and ref.get("url") for ref in refs)
+
+
+def parliamentary_roster(study_config: str | Path) -> set[tuple[str, str]]:
+    """Fail closed on an unscoped roster; match the post author, not the browser tab."""
+    from .study import load_config
+
+    config = load_config(study_config)
+    accounts = config.accounts()
+    platforms = {"x", "instagram", "tiktok"}
+    if (
+        config.study != "ai26"
+        or not accounts
+        or any(row.get("arena") != "parliamentary" or row["platform"] not in platforms
+               for row in accounts)
+    ):
+        raise ValueError("Dedicated AI26 parliamentary roster required")
+    return {(row["platform"], row["handle"].lstrip("@").casefold()) for row in accounts}
+
+
+def parliamentary_record(record: dict[str, Any], roster: set[tuple[str, str]]) -> bool:
+    source = record.get("source") or {}
+    metadata = source.get("raw_metadata") or {}
+    platform = str(source.get("platform") or record.get("platform") or "").casefold()
+    if platform == "twitter":
+        platform = "x"
+    author = str(source.get("author") or "").lstrip("@").casefold()
+    return metadata.get("arena") == "parliamentary" and (platform, author) in roster
 
 
 def _run_distributed_media_unlocked(
@@ -367,7 +397,11 @@ def _run_distributed_media_unlocked(
         source_url = str(record.get("source_url") or "")
         if source_url:
             records_by_route[(collection_id, source_url)] = record
-    records = list(records_by_route.values())[:limit]
+    records = list(records_by_route.values())
+    if settings.ai26_parliamentary_media:
+        roster = parliamentary_roster(study_config)
+        records = [record for record in records if parliamentary_record(record, roster)]
+    records = records[:limit]
     store = CollectionStore(data_root)
     try:
         object_store = S3ObjectStore(
@@ -384,7 +418,10 @@ def _run_distributed_media_unlocked(
             store,
             backend=S3MediaBackend(object_store),
             workers=workers,
-            allowed_platforms=_allowed_platforms(study_config, data_root),
+            allowed_platforms=(
+                frozenset({"x", "instagram", "tiktok"}) if settings.ai26_parliamentary_media
+                else _allowed_platforms(study_config, data_root)
+            ),
         )
         # Issue #210: repair refs whose durable media already exists but whose
         # document lost the back-reference to a later re-ingest. This runs FIRST,
@@ -457,6 +494,11 @@ def run_distributed_media(
     use_lock: bool = False,
 ) -> dict[str, Any]:
     """Download a bounded media batch, update MongoDB and emit readiness events."""
+    settings.validate_parliamentary_media()
+    if settings.ai26_parliamentary_media:
+        if collection_id != settings.ai26_collection_id:
+            raise ValueError("Refusing media outside the dedicated parliamentary collection")
+        parliamentary_roster(study_config)
     if settings.ai26_text_only:
         return {"status": "disabled", "reason": "ai26_text_only", "failed": 0, "attempted": 0}
     if limit < 1:

@@ -5,11 +5,45 @@
 
 study: ai26
 title: Ideological contestation over AI
+# Owner decision #614 (2026-12-08): former FI27 is a sampling stream of AI26.
+# Runtime continuous collection may extend the publication reference window;
+# historical FI27 records retain their original provenance. AI26 stays text-only.
 timezone: UTC
 reference_case: true
-paper: https://github.com/TomiToivio/LaclauGPT/blob/main/PAPER_DRAFT.md
+paper: https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md
 collection_codebook: ai26.collection-codebook.yaml
 source_manifest: ai26.sources.example.toml
+
+# Issue #651: AI26 is the single active study and absorbs the former FI27 scope.
+# This block is documentation plus one machine-checkable contract; it changes no
+# collection behaviour by itself. Two rules make it honest:
+#   * nothing historical is moved, relabelled or deleted -- records collected
+#     under `study: fi27` keep that identity and their original provenance;
+#   * a platform listed as design intent here is NOT thereby declared collectable.
+#     Reachability stays in `stage_reachability`, and `platforms.<p>.enabled`
+#     stays false until an ACTIVE source and a stage can actually feed it.
+merged_study_scope:
+  - study: fi27
+    merged: "2026-12-08"
+    issue: 651
+    arena: parliamentary
+    # FI27 sampled from 2026-12-06 with an open-ended window. The AI26 window
+    # below is unchanged; this records where the merged arena's sampling starts.
+    sampling_start: 2026-12-06
+    window_rule: election_context_not_stop_date
+    languages: [fi, sv, en]
+    candidate_gallery: https://vasemmisto.fi/vaalit-2027/ehdokasgalleria/
+    pilot_party: vasemmistoliitto
+    pilot_basis: technical_validation_not_ideological_preference
+    provenance_rule: >-
+      Historical FI27 records keep study=fi27, their source ids and their
+      sampling dates. Downstream frames may pool them with AI26 only through an
+      explicit, documented mapping, never by rewriting the stored study field.
+    not_migrated:
+      - stored records and their provenance
+      - private candidate and account inventories
+      - the FI27 codebook file itself, which stays as the historical record
+
 
 distributed:
   config_backend: redis
@@ -27,10 +61,29 @@ window:
 relevance:
   mode: retain_unjudged
 
+arena_contract:
+  version: ai26-arenas-v1
+  source: https://github.com/TomiToivio/LaclauGPT/blob/main/docs/AI26_ARENA_CONTRACT.md
+  topic: "Finland: all politics; outside Finland: AI only"
+  assignment: contextual_sampling_provenance
+  overlap: permitted_with_evidence
+  unknown: retain_unattributed
+  role_evidence: required_for_public_identity
+  discovery: [official_group_feeds, public_hashtags, public_search, news, social_trends, digital_ethnography]
+  discovery_implies_relevance: false
+  discovery_implies_ideology: false
+  grassroots_privacy: restricted_pending_relevance_and_privacy_review
+  unknown_role_privacy: restricted_pending_role_review
+  public_identity: suppress_identifiers_and_identifying_quotes_unless_public_role_verified
+  operational_watchlists: private
+  source_identity: preserve_in_restricted_records
+
 arenas:
   elites:
+    definition: >-
+      Global AI ideological leaders and influential voices, including researchers, intellectuals, CEOs and their organizations and corporations in that capacity.
     title: AI elites
-    languages: [en]
+    languages: [en, fi, sv]
     regions: [GLOBAL, US, EU, FI]
     # Issue #249: `youtube` is deliberately NOT declared. The five
     # [[youtube_source]] rows exist as a retained sampling intention, but all
@@ -63,6 +116,7 @@ arenas:
         Coverage of the labs. Read the lab layer as the feeds that exist, not as the
         industry: a claim about frontier-lab discourse cannot be read off this stratum.
     sampling_focus:
+      - Finnish AI researchers, industry and public intellectuals (active discovery)
       - frontier-lab and industry discourse
       - accelerationism and techno-optimism
       - existential-risk and catastrophic-risk discourse
@@ -72,20 +126,27 @@ arenas:
       - left-wing and postcapitalist techno-optimism
 
   grassroots:
+    definition: >-
+      Ordinary citizens outside public roles, especially AI-focused protest participants and public debate; official group mobilization may be sampled independently of participants.
     title: Grassroots mobilisation around and against AI
-    languages: [en, fi]
+    languages: [en, fi, sv]
     regions: [GLOBAL, FI, EU, US]
     # Issue #249: only platforms with an ACTIVE manifest row able to feed this
     # arena are declared.
     #   - `youtube`: all five [[youtube_source]] rows are `active = false`.
-    #   - `mastodon`: both [[mastodon_account]] rows are configured for the
-    #     elites arena only, so no mastodon source feeds grassroots.
+    #   - `mastodon`: both [[mastodon_account]] rows were configured for the
+    #     elites arena only, so no mastodon source fed grassroots. 2026-12-02: a
+    #     grassroots mastodon row was added (AlgorithmWatch, digital-rights
+    #     stratum) but it is not deployed to the runtime manifest yet, so the
+    #     platform stays undeclared here until that row actually collects --
+    #     declaring it now would claim a stratum the stage cannot feed.
     #   - `tiktok` / `instagram`: no source rows exist and
     #     `platforms.<p>.enabled` is false, so nothing can collect them here.
     # The inactive/absent rows remain configured as sampling intention; they are
     # excluded from the declaration, not deleted or re-activated.
     platforms: [rss, web, x, bluesky]
     sampling_focus:
+      - Finnish and global AI-focused protest movements and grassroots debate
       - labour and automation
       - creative work and copyright
       - surveillance and data extraction
@@ -94,9 +155,39 @@ arenas:
       - public-interest and emancipatory uses of automation
 
   parliamentary:
+    definition: >-
+      Public roles in parliamentary democracy and its wider political public sphere, including politicians, officials, researchers, journalists, media, parliaments, governments, parties and universities in those capacities.
     title: Parliamentary and electoral politics
-    languages: [en, fi]
+    languages: [en, fi, sv, fr, de, es, pl, pt, hu, bg, hr]
     regions: [FI, EU, US, GLOBAL]
+    # Issue #313 (owner decision 2026-12-11): the EU parliamentary arena. It carries the EP24
+    # election corpus — ten countries, eleven languages — and follows a WIDER theme set than the
+    # rest of AI26, permanently. AI26 is AI-only outside Finland; this arena is European election
+    # politics, so its relevance gate is broader by design. Declares scope, not coverage.
+    eu_parliamentary_arena:
+      basis: ep24_european_parliament_election_2024
+      wider_focus_than_ai26: true
+      permanence: followed_permanently_not_per_cycle
+      countries: [FI, SE, FR, DE, ES, PL, PT, HU, BG, HR]
+      languages: [en, fi, sv, fr, de, es, pl, pt, hu, bg, hr]
+      theme_set_ref: config/stage0/ep24.eu-parliamentary.example.yaml
+      theme_set:
+        - campaign and campaigning
+        - economy and finance
+        - far-right parties
+        - voters and voting
+        - politicians
+        - climate, sustainability and environmentalism
+        - grievance politics
+        - migration
+        - security
+        - democracy
+        - EU institutions
+        - European Parliament
+        - euroscepticism
+        - EU integration
+        - elections
+      translation: stage0_offline_glossary
     # Issue #249: `youtube` (all five [[youtube_source]] rows are `active =
     # false`) and `mastodon` (both [[mastodon_account]] rows are configured for
     # the elites arena only) are excluded: no ACTIVE source can feed this arena
@@ -104,6 +195,9 @@ arenas:
     # re-activate them to satisfy this list.
     platforms: [rss, web, x, bluesky]
     sampling_focus:
+      - Comprehensive Finnish AI-related parliamentary and electoral coverage (formerly FI27)
+      - Select international politicians with documented AI-related public statements
+      - Finnish- and Swedish-language public political actors and news
       - regulation and public oversight
       - innovation, competitiveness and the AI race
       - national security and geopolitical competition
@@ -176,6 +270,17 @@ discovery_hints:
     - democratic AI
     - open source
     - open weights
+  # Issue #651: the Finnish political discovery vocabulary inherited from FI27.
+  # These are candidate terms for relevance assessment, sampled in Finnish and
+  # Swedish as published; they are not a classifier and must not be used to infer
+  # what an item is about without the downstream relevance step.
+  parliamentary_signifiers:
+    fi: [eduskunta, eduskuntavaalit, hallitus, puolue, politiikka, kansanedustaja, vaalit, talous, työ, ilmasto, turvallisuus, tekoäly]
+    sv: [riksdag, riksdagsval, regering, parti, politik, riksdagsledamot, val, ekonomi, arbete, klimat, säkerhet, artificiell intelligens]
+    note: >-
+      A term match is a retrieval cue. Most Finnish political communication is
+      not about AI; every parliamentary item still passes the same relevance
+      assessment as any other arena's items.
 
 collection_policy:
   preserve_exact_raw_payload: true
@@ -402,6 +507,28 @@ groups:
     accounts:
       bluesky:
         - eff.org
+      # 2026-12-02: the group was Bluesky-only, and so was the whole grassroots
+      # arena -- both mastodon rows in the tracked manifest were elites-only
+      # (the config's own arena note said so), which is why the store holds 144
+      # mastodon records and none of them are grassroots. AlgorithmWatch is a
+      # German algorithmic-accountability organisation that campaigns on
+      # automated decision-making, data protection and democratic control of
+      # algorithmic systems, i.e. this group's declared stratum, and it is the
+      # arena's first reachable mastodon source. Verified live 2026-12-02 through
+      # the public Mastodon API on chaos.social (no auth): account created
+      # 2022-04-26, 899 statuses, 6 626 followers, newest status 2026-11-26,
+      # 7 of the 20 most recent posts carry AI/algorithm/surveillance vocabulary,
+      # posting in German and English -- German is a language the frame barely
+      # holds (de: 32 records in the 2026-12-02 audit). Volume is low (about two
+      # posts a week), so this is a platform and language diversification, not a
+      # volume remedy. Inclusion is a SAMPLING decision (institutional position,
+      # public visibility, declared stratum) and NEVER an ideological
+      # classification of the actor; positions are inferred downstream from
+      # documents. Measured outcome: the Laskin collector reads the runtime copy
+      # of the manifest, so the row was live at the next tick after it was added
+      # (2026-12-02 16:10 EET, 5 records synced, status ok).
+      mastodon:
+        - "@algorithmwatch@chaos.social"
 
   - id: grassroots_datacentre_energy_conflict
     name: Data-centre, energy and environmental conflict mobilisation
