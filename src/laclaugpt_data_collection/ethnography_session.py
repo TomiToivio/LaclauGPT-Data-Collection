@@ -1,0 +1,343 @@
+"""Digital-ethnography session hold (issue #749; umbrella #328 §2).
+
+A digital-ethnography session is **held**: observations captured while the researcher browses an
+authorized public platform are not eligible for the collection handoff until the researcher both stops
+capture *and* submits a validated, versioned field report. Stopping freezes the observation set — it does
+not approve it — and nothing else releases observations. A crash, a restart, a lost acknowledgement or a
+"Collect This" mark can never move a session out of hold.
+
+The rules this module encodes, one per line of the acceptance criterion:
+
+* **State only moves forward:** ``open → stopped_awaiting_report → submitted`` (or ``discarded`` from
+  either live state). ``submitted`` and ``discarded`` are terminal.
+* **Stopping freezes, submitting releases.** Before ``submit`` the eligible set is empty, so a caller
+  cannot enqueue early even by accident.
+* **The report must belong to the session:** same study, and a window that covers the session. A report
+  for another project, study or window is refused rather than accepted and ignored.
+* **Release is idempotent.** The handoff key is derived from the session, the report and the frozen
+  observation ids, so a retried delivery produces the same key and the same set — no double enqueue.
+* **Identity is stable.** An observation is keyed by the platform's stable id, never by a display name;
+  a renamed account is the same target, not a new one.
+
+Offline: no network, no database. ``save_session``/``load_session`` take any object with the Mongo
+collection methods the field-report store already uses.
+"""
+
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from enum import StrEnum
+from typing import Any, Iterable, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+from .field_reports import FieldReport, Study, public_url
+
+SchemaVersion = Literal["ethnography_session_v1"]
+SCHEMA_VERSION: SchemaVersion = "ethnography_session_v1"
+#: Sessions live beside the field reports, in their own collection: a held session is not a report.
+SESSION_COLLECTION = "laclaugpt_ai26_fi27_ethnography_sessions"
+
+Platform = Literal["tiktok", "instagram", "x"]
+TargetKind = Literal["post", "thread", "account", "hashtag", "query"]
+
+#: A capture that exceeded this is a bug or an attack, not a browsing session.
+MAX_OBSERVATIONS = 500
+
+
+class SessionState(StrEnum):
+    """The only states a session may be in. ``SUBMITTED`` and ``DISCARDED`` are terminal."""
+
+    OPEN = "open"
+    STOPPED_AWAITING_REPORT = "stopped_awaiting_report"
+    SUBMITTED = "submitted"
+    DISCARDED = "discarded"
+
+
+class SessionHoldError(RuntimeError):
+    """An operation the hold refuses: wrong state, wrong scope, or a report that is not this session's."""
+
+
+class StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _iso(moment: datetime | None) -> str | None:
+    return None if moment is None else moment.astimezone(timezone.utc).isoformat()
+
+
+class Target(StrictModel):
+    """What was encountered, identified the way the platform identifies it.
+
+    ``stable_id`` is the identity. ``label`` is the display handle as it was at capture time: it is
+    context, it may change, and it must never be used to match a later post to this one.
+    """
+
+    kind: TargetKind
+    stable_id: str = Field(min_length=1, max_length=200)
+    label: str | None = Field(default=None, max_length=200)
+
+
+class Observation(StrictModel):
+    """One eligible item actually encountered during a visible session."""
+
+    observation_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    platform: Platform
+    source_url: str = Field(max_length=2048)
+    target: Target
+    encounter_index: int = Field(ge=0, le=MAX_OBSERVATIONS)
+    encountered_at: datetime
+    #: The researcher pressed "Collect This". Relevance is a mark, never a release.
+    relevant: bool = False
+
+    @field_validator("source_url")
+    @classmethod
+    def _public(cls, value: str) -> str:
+        return public_url(value)
+
+    @field_validator("encountered_at")
+    @classmethod
+    def _aware(cls, value: datetime) -> datetime:
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("encountered_at must be timezone-aware (UTC)")
+        return value.astimezone(timezone.utc)
+
+
+def observation_id(*, session_id: str, platform: str, stable_id: str, encounter_index: int) -> str:
+    """Deterministic id: the same item seen twice in one session is one observation."""
+    material = f"{SCHEMA_VERSION}|{session_id}|{platform}|{stable_id}|{encounter_index}"
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()[:32]
+
+
+def handoff_key(*, session_id: str, report_id: str, observations: Iterable[Observation]) -> str:
+    """Stable idempotency key for the collection handoff, recomputable after any retry."""
+    ids = "|".join(sorted(obs.observation_id for obs in observations))
+    material = f"{SCHEMA_VERSION}|handoff|{session_id}|{report_id}|{ids}"
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()[:32]
+
+
+@dataclass(frozen=True)
+class ReleaseDecision:
+    """What a release produced. ``already_released`` tells a retry it does not need to enqueue again."""
+
+    handoff_key: str
+    observations: tuple[Observation, ...]
+    already_released: bool
+
+
+class EthnographySession(StrictModel):
+    """The record of one researcher-driven session. Immutable content, forward-only state."""
+
+    schema_version: SchemaVersion = SCHEMA_VERSION
+    session_id: str = Field(pattern=r"^[0-9a-f]{32}$")
+    project: str = Field(min_length=1, max_length=120)
+    dataset: str = Field(min_length=1, max_length=120)
+    researcher: str = Field(min_length=1, max_length=200)
+    study: Study
+    started_at: datetime
+    stopped_at: datetime | None = None
+    submitted_at: datetime | None = None
+    expires_at: datetime | None = None
+    state: SessionState = SessionState.OPEN
+    observations: tuple[Observation, ...] = ()
+    duplicates_ignored: int = Field(default=0, ge=0)
+    report_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    report_revision: str | None = Field(default=None, max_length=64)
+    discarded_reason: str | None = Field(default=None, max_length=500)
+    released: bool = False
+
+    @field_validator("started_at", "stopped_at", "submitted_at", "expires_at")
+    @classmethod
+    def _aware(cls, value: datetime | None) -> datetime | None:
+        if value is None:
+            return None
+        if value.tzinfo is None or value.utcoffset() is None:
+            raise ValueError("session timestamps must be timezone-aware (UTC)")
+        return value.astimezone(timezone.utc)
+
+    # -- the tour reads this: manual mode must not navigate the researcher's tab ----------------
+    @property
+    def tour_paused(self) -> bool:
+        """True while a human is driving. The tour endpoint must not navigate this session's tab."""
+        return self.state in (SessionState.OPEN, SessionState.STOPPED_AWAITING_REPORT)
+
+    # -- lifecycle ---------------------------------------------------------------------------
+    def capture(self, observation: Observation) -> EthnographySession:
+        """Add one encountered item while the session is open.
+
+        A repeat of the same stable target is ignored rather than double-counted, because a researcher
+        who scrolls back has not seen a new item — and a renamed account is the same target, not a new
+        one, which is why the check is on ``(platform, stable_id)`` and never on the display label.
+        """
+        if self.state is not SessionState.OPEN:
+            raise SessionHoldError(f"capture is closed in state {self.state.value!r}")
+        seen = {(obs.platform, obs.target.stable_id) for obs in self.observations}
+        if (observation.platform, observation.target.stable_id) in seen:
+            return self.model_copy(update={"duplicates_ignored": self.duplicates_ignored + 1})
+        if len(self.observations) >= MAX_OBSERVATIONS:
+            raise SessionHoldError(f"session exceeds {MAX_OBSERVATIONS} observations")
+        return self.model_copy(update={"observations": (*self.observations, observation)})
+
+    def require_scope(self, *, project: str, dataset: str) -> None:
+        """Every server request names its scope; a mismatch is refused rather than ignored."""
+        if (project, dataset) != (self.project, self.dataset):
+            raise SessionHoldError(
+                f"session belongs to {self.project}/{self.dataset}, not {project}/{dataset}"
+            )
+
+    def expire(self, *, now: datetime | None = None) -> EthnographySession:
+        """Discard a live session past its expiry. An expired session releases nothing."""
+        if self.expires_at is None or self.state not in (
+            SessionState.OPEN,
+            SessionState.STOPPED_AWAITING_REPORT,
+        ):
+            return self
+        if (now or _now()) < self.expires_at:
+            return self
+        return self.discard(reason="session expired before a field report was submitted")
+
+    def mark_relevant(self, observation_id_value: str) -> EthnographySession:
+        """Press "Collect This". Marks, never releases; legal while held."""
+        if self.state not in (SessionState.OPEN, SessionState.STOPPED_AWAITING_REPORT):
+            raise SessionHoldError(f"relevance cannot be marked in state {self.state.value!r}")
+        found = False
+        marked = []
+        for obs in self.observations:
+            if obs.observation_id == observation_id_value:
+                found = True
+                marked.append(obs.model_copy(update={"relevant": True}))
+            else:
+                marked.append(obs)
+        if not found:
+            raise SessionHoldError("unknown observation in this session")
+        return self.model_copy(update={"observations": tuple(marked)})
+
+    def stop(self, *, at: datetime | None = None) -> EthnographySession:
+        """Freeze the observation set. This is not an approval."""
+        if self.state is not SessionState.OPEN:
+            raise SessionHoldError(f"stop is not legal in state {self.state.value!r}")
+        return self.model_copy(
+            update={"state": SessionState.STOPPED_AWAITING_REPORT, "stopped_at": at or _now()}
+        )
+
+    def submit(self, report: FieldReport, *, at: datetime | None = None) -> EthnographySession:
+        """Release the hold by attaching the researcher's validated report.
+
+        Refused when the report belongs to a different study or does not cover the session window: a
+        mismatched submission is an error, not an approval of whatever is in the queue.
+        """
+        if self.state is not SessionState.STOPPED_AWAITING_REPORT:
+            raise SessionHoldError(f"submit is not legal in state {self.state.value!r}")
+        if self.study not in report.studies:
+            raise SessionHoldError(
+                f"report studies {sorted(report.studies)} do not include this session's study {self.study!r}"
+            )
+        if report.author.type != "human":
+            raise SessionHoldError("a digital-ethnography release requires a human-authored field report")
+        stopped = self.stopped_at or self.started_at
+        if report.window_start > self.started_at or report.window_end < stopped:
+            raise SessionHoldError("report window does not cover the session")
+        revision = hashlib.sha256(report.model_dump_json().encode("utf-8")).hexdigest()[:32]
+        return self.model_copy(
+            update={
+                "state": SessionState.SUBMITTED,
+                "submitted_at": at or _now(),
+                "report_id": report.report_id,
+                "report_revision": revision,
+            }
+        )
+
+    def discard(self, *, reason: str = "researcher discarded the session") -> EthnographySession:
+        """Drop the session without releasing anything. Terminal, and never an implicit submit."""
+        if self.state in (SessionState.SUBMITTED, SessionState.DISCARDED):
+            raise SessionHoldError(f"discard is not legal in state {self.state.value!r}")
+        return self.model_copy(
+            update={"state": SessionState.DISCARDED, "discarded_reason": reason, "observations": ()}
+        )
+
+    # -- release -----------------------------------------------------------------------------
+    def eligible(self) -> tuple[Observation, ...]:
+        """The observations a handoff may enqueue — empty until the session is submitted."""
+        if self.state is not SessionState.SUBMITTED:
+            return ()
+        return tuple(sorted(self.observations, key=lambda obs: obs.encounter_index))
+
+    def release(self) -> ReleaseDecision:
+        """Authorise the frozen set for the existing collection handoff, idempotently."""
+        if self.state is not SessionState.SUBMITTED or self.report_id is None:
+            raise SessionHoldError("nothing may be released before a field report is submitted")
+        observations = self.eligible()
+        return ReleaseDecision(
+            handoff_key=handoff_key(
+                session_id=self.session_id, report_id=self.report_id, observations=observations
+            ),
+            observations=observations,
+            already_released=self.released,
+        )
+
+    def mark_released(self) -> EthnographySession:
+        """Record that the handoff was enqueued. A retry of the same key changes nothing."""
+        return self.model_copy(update={"released": True})
+
+
+def new_session(
+    *,
+    session_id: str,
+    project: str,
+    dataset: str,
+    researcher: str,
+    study: Study,
+    started_at: datetime | None = None,
+    ttl_hours: float | None = 12.0,
+) -> EthnographySession:
+    """Open a session. The caller owns the id; it must be stable across a browser restart.
+
+    ``ttl_hours`` is a hold budget, not a retention rule: an expired session is discarded *without*
+    releasing its observations, so a forgotten tab cannot enqueue a half-finished ethnography later.
+    """
+    started = started_at or _now()
+    return EthnographySession(
+        session_id=session_id,
+        project=project,
+        dataset=dataset,
+        researcher=researcher,
+        study=study,
+        started_at=started,
+        expires_at=None if ttl_hours is None else started + timedelta(hours=ttl_hours),
+    )
+
+
+# -- storage ---------------------------------------------------------------------------------
+#: Fields the store owns, not the contract.
+STORAGE_MANAGED_FIELDS = frozenset({"_id", "updated_at"})
+
+
+def save_session(collection: Any, session: EthnographySession) -> str:
+    """Idempotent upsert of the whole session. Returns ``inserted`` or ``updated``.
+
+    The document is written whole rather than patched field-by-field: a hold that half-applied (state
+    submitted, observations older) is worse than a retry that rewrites the same state.
+    """
+    document = session.model_dump(mode="json")
+    before = collection.find_one({"_id": session.session_id}, {"_id": 1})
+    collection.update_one(
+        {"_id": session.session_id},
+        {"$set": {**document, "updated_at": _iso(_now())}},
+        upsert=True,
+    )
+    return "updated" if before else "inserted"
+
+
+def load_session(collection: Any, session_id: str) -> EthnographySession:
+    """Read a session back, re-validated: a stored session cannot lie about itself."""
+    document = collection.find_one({"_id": session_id})
+    if not document:
+        raise SessionHoldError(f"unknown session {session_id!r}")
+    payload = {key: value for key, value in document.items() if key not in STORAGE_MANAGED_FIELDS}
+    return EthnographySession.model_validate(payload)
