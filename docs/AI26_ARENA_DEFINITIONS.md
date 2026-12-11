@@ -1,5 +1,9 @@
 # AI26 arena sampling (ai26-arenas-v1)
 
+This file is the operational summary. The owner's fuller definitions of the three arenas, supplied
+2026-12-08, are preserved verbatim in [`AI26_ARENA_OWNER_DEFINITIONS_2026-12-08.md`](AI26_ARENA_OWNER_DEFINITIONS_2026-12-08.md);
+they say the same thing in more words and are the reference when the two appear to differ.
+
 Follow the [umbrella arena contract](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/AI26_ARENA_CONTRACT.md) and the Collection codebook `configs/studies/ai26.collection-codebook.yaml`. AI is the only topic; all three arenas are global, with Finnish/Swedish prioritization (especially parliamentary and grassroots) and active diversification of Finnish elites.
 
 - **elites:** AI ideological leaders and influential voices, including researchers, intellectuals, CEOs and their organizations in that role.
