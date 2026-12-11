@@ -115,15 +115,35 @@ def _request(client: httpx.Client, payload: dict[str, Any]) -> dict[str, Any]:
     raise AssertionError("unreachable")
 
 
+def _identity(item: Any) -> str:
+    """The raw item's identity, for telling a repeated page from an unparseable one."""
+    if isinstance(item, dict) and isinstance(item.get("puheenvuoro"), dict):
+        return str(item["puheenvuoro"].get("id") or "")
+    return str(item.get("id") or "") if isinstance(item, dict) else ""
+
+
 def scan_speeches(
     fetch: Callable[[dict[str, Any]], dict[str, Any]], *, query: str = "tekoäly",
-    max_pages: int = 100, page_size: int = 20,
+    max_pages: int = 100, page_size: int = 20, max_empty_pages: int = 5,
 ) -> CollectionResult:
+    """Scan relevance-ranked speech search, tolerating pages that cannot be parsed.
+
+    The search API returns relevance-ranked results, and `aloitushetki` is null on a large share of
+    them; those items are correctly refused, but a page consisting mostly of them yields no *new*
+    records even though it is not a repeat. Ending the scan there conflated "the server repeated a
+    page" with "nothing on this page could be parsed", and collapsed a 2 853-item search to its first
+    page (#741). The two events are now distinguished: an identical page ends the scan, an
+    unproductive one is counted and tolerated up to a bound.
+    """
     if not query.strip() or not 1 <= page_size <= 20 or not 1 <= max_pages <= 500:
         raise ValueError("invalid bounded speech search")
+    if not 1 <= max_empty_pages <= 50:
+        raise ValueError("invalid empty-page tolerance")
     result = CollectionResult()
     rejected = 0
     previous_total = None
+    previous_page: list[str] | None = None
+    empty_pages = 0
     seen: set[str] = set()
     offset = 0
     for _ in range(max_pages):
@@ -150,16 +170,13 @@ def scan_speeches(
                 result.warnings.append("eduskunta empty page before reported total")
             break
         new = 0
+        page_ids = [_identity(item) for item in items]
         for item in items:
             try:
                 record = speech_record(item, query)
             except (ValueError, TypeError, AttributeError) as exc:
                 rejected += 1
-                identity = str(
-                    (item.get("puheenvuoro") or {}).get("id")
-                    if isinstance(item, dict) and isinstance(item.get("puheenvuoro"), dict)
-                    else (item.get("id") if isinstance(item, dict) else "<unavailable>")
-                )
+                identity = _identity(item) or "<unavailable>"
                 result.warnings.append(
                     f"eduskunta malformed speech id={identity[:100]!r} "
                     f"field/error={str(exc)[:160]} ({type(exc).__name__})"
@@ -169,9 +186,21 @@ def scan_speeches(
                 seen.add(record.source_url)
                 result.records.append(record)
                 new += 1
-        if not new and items:
-            result.warnings.append("eduskunta repeated or invalid page; scan incomplete")
+        if items and page_ids == previous_page:
+            result.warnings.append("eduskunta repeated page; scan incomplete")
             break
+        previous_page = page_ids
+        if not new:
+            # Unproductive but not repeated: a tolerance, because refusing to continue would turn a
+            # shared API weakness into a silent end of collection (#741).
+            empty_pages += 1
+            if empty_pages >= max_empty_pages:
+                result.warnings.append(
+                    f"eduskunta {empty_pages} consecutive unproductive pages "
+                    f"(no new speech); scan incomplete")
+                break
+        else:
+            empty_pages = 0
         offset += actual
         if isinstance(total, int) and offset >= total:
             break
