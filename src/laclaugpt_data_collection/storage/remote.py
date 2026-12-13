@@ -227,6 +227,15 @@ class MongoRecordStore:
             [("handoff.handoff_key", 1)],
             name="handoff_key",
         )
+        # #901: timestamp-sorted reads on ai26__records (e.g. the product
+        # freshness/latest-row queries in this module and the monitoring probe)
+        # sort on the nested source timestamp. A full scan of the collection cost
+        # ~11.5 s under shared-host load; this non-unique index makes those reads
+        # index-backed. `_id`-desc remains the fallback for inserted-order reads.
+        self._collection.create_index(
+            [("source.created_at", 1)],
+            name="source_created_at",
+        )
 
     @property
     def database(self) -> str:
