@@ -59,6 +59,10 @@ def capture_to_record(capture: BrowserCapture) -> NormalizedRecord:
         # being silently replaced. The capture clock is real collection metadata and belongs
         # in `collected_at`, which interchange/kg/rag/phase0_mongo consumers read.
         collected_at=capture.captured_at,
+        # Issue #607: the envelope is the boundary that observed how the page was acquired, so its
+        # method travels with the record. The schema default is empty, and the fallback here is the
+        # contract default rather than a guess about the platform.
+        collection_method=capture.collection_method,
         source_url=capture.source_url,
         text=capture.text,
         media_references=media,
@@ -752,6 +756,11 @@ class Handler(BaseHTTPRequestHandler):
                 if record is None:
                     continue
                 record.source.raw_ref = raw_ref
+                # Issue #607: the capture server observed how this payload arrived, and the
+                # tiktok path builds its record without the normalise() adapter, so it would
+                # otherwise stay blank while the neighbouring platform path was stamped.
+                if not record.source.collection_method:
+                    record.source.collection_method = "browser-extension"
                 record.raw_capture.ref = raw_ref
                 record.raw_capture.payload = raw_item
                 record.raw_capture.content_type = "application/json"
@@ -770,6 +779,9 @@ class Handler(BaseHTTPRequestHandler):
                 metadata=meta,
                 raw_ref=raw_ref,
                 raw_payload=item,
+                # The extension forwarded this payload; that is the observed acquisition method,
+                # not an inference from the platform name.
+                collection_method="browser-extension",
             )
             records.append(record.model_dump(mode="json"))
         return records

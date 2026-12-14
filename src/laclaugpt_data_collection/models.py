@@ -285,6 +285,11 @@ class NormalizedRecord(CanonicalRecord):
             document_id = str(data.pop("document_id", "") or "")
             platform = str(data.pop("platform", "") or "")
             source_url = str(data.pop("source_url", "") or "")
+            # Issue #607: the acquisition method is a fact the collector observed, so it is
+            # carried into `source` rather than left to the schema default. A collector that does
+            # not know how it fetched leaves it empty: an unknown method must stay unknown, and
+            # inferring one from the platform would invent an observation nobody made.
+            collection_method = str(data.pop("collection_method", "") or "")
             if not source_url:
                 if not document_id:
                     raise ValueError("source_url or document_id is required")
@@ -356,6 +361,7 @@ class NormalizedRecord(CanonicalRecord):
                 raw_capture=raw_capture,
                 source=SourceSection(
                     platform=platform,
+                    collection_method=collection_method,
                     author=author,
                     author_fullname=author_fullname,
                     created_at=timestamp or None,
