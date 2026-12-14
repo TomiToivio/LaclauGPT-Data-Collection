@@ -45,20 +45,38 @@ def speech_record(item: dict[str, Any], query: str) -> NormalizedRecord:
     person = str(speaker.get("henkilonro") or "")
     name = " ".join(str(speaker.get(key) or "").strip() for key in ("etunimi", "sukunimi")).strip()
     published = parse_source_time(speech.get("aloitushetki"))
-    if published is None:
-        raise ValueError("puheenvuoro.aloitushetki: missing or invalid speech start")
+    # Issue #741: a speech without a start time is still a speech. The quick-search index returns
+    # the 2009 session with `aloitushetki: null` on most items, and refusing those discarded the
+    # text, the speaker and the identity because one field was empty. The date is never invented:
+    # the record is stored with no publication time, the provenance says where the date would have
+    # come from (`aloitushetki` / `valtiopaivavuosi` / `missing`), and `analysis_eligibility`
+    # declines it explicitly with `missing_source_publication_time`.
+    date_source = "aloitushetki" if published is not None else ""
+    session_year = str(speech.get("valtiopaivavuosi") or "").strip()
+    if published is None and session_year.isdigit() and len(session_year) == 4:
+        date_source = "valtiopaivavuosi"
+    if published is None and not date_source:
+        date_source = "missing"
     stamp = datetime.now(UTC).isoformat()
     # This is explicitly a semantic URI, not an invented official permalink.
     url = "urn:fi:eduskunta:speech:" + quote(identity, safe="")
     revision = hashlib.sha256(json.dumps(speech, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
     record = NormalizedRecord(
         document_id=identity, platform="web", source_url=url, text=body,
-        author=name, language="fi", timestamp=published.isoformat(),
+        author=name, language="fi",
+        timestamp=published.isoformat() if published is not None else "",
         collected_at=stamp, raw_payload=item, raw_content_type="application/json",
         collection_provenance=CollectionProvenance(
             module="eduskunta-quick-search", visited_url=ENDPOINT, api_url=ENDPOINT,
             transformations=["nested-speech-map"],
-            metadata={"query": query, "speech_id": identity, "revision": revision},
+            metadata={
+                "query": query,
+                "speech_id": identity,
+                "revision": revision,
+                # Say where the date came from, so a record without one is a stated fact.
+                "date_source": date_source,
+                "valtiopaivavuosi": session_year or None,
+            },
         ),
     )
     record.source.source_type = "parliamentary_speech"

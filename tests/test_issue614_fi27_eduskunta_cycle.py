@@ -241,10 +241,12 @@ def test_a_capped_cycle_that_returns_no_records_at_all_stays_degraded() -> None:
 def test_a_capped_cycle_where_every_record_is_rejected_stays_degraded() -> None:
     sink = FakeSink()
     def fetch(payload: dict) -> dict:
-        # A speech without a start time is rejected by the parser; with nothing stored
-        # and nothing inside the window, the cycle has no explanation for writing zero.
+        # A speech with no text is still rejected by the parser; with nothing stored and nothing
+        # inside the window, the cycle has no explanation for writing zero. (Since #741 a missing
+        # start time is kept as an undated record instead of being rejected, so the malformation
+        # this test needs is a missing speech body.)
         response = quick_search_response(int(payload["startFromIndex"]), 1, 1, ["2026-12-02T09:00:00+00:00"])
-        response["results"][0]["puheenvuoro"].pop("aloitushetki", None)
+        response["results"][0]["puheenvuoro"]["puheenvuoro"] = ""
         return response
     summary = run_cycle(
         settings=FakeSettings(), sink=sink, queries=["tekoäly"], collection_id="ai26",
