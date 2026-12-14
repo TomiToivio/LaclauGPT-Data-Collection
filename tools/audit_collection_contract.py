@@ -14,13 +14,17 @@ FIELDS = (
     "source_url",
     "source_native_ids",
     "source.platform",
-    "source_type",
+    # These three live inside `source` in the canonical record (see models.SourceSection).
+    # Audited as bare paths they matched nothing and the report said 100% missing for fields that
+    # are populated on 2 756 / 2 615 / 2 602 records -- a false alarm that made the whole audit
+    # look like a contract failure.
+    "source.source_type",
     "source.created_at",
     "source.collected_at",
     "provenance.captured_at",
     "raw_capture.payload",
-    "collector",
-    "collection_method",
+    "source.collector",
+    "source.collection_method",
 )
 
 
