@@ -47,9 +47,9 @@ Bildung, inclusivity — and Open Science means documented methods, provenance, 
 
 | Agent contribution | Required attribution |
 | --- | --- |
-| Public message, including an issue, pull request, review or comment | End with a standalone line containing exactly `LaclauGPT`. |
+| Public message, including an issue, pull request, review or comment | End with a standalone line containing exactly `AI (愛) - Don't Collapse The Wave Function!`. |
 | Git commit | Use `LaclauGPT <tomi.toivio@helsinki.fi>` as author and committer; preserve human contributor identities. |
-| Markdown creation or edit | Sign the agent's contribution with exactly `LaclauGPT`, attached to the edited passage or revision entry when the document has a human byline. |
+| Markdown creation or edit | Sign the agent's contribution with exactly `AI (愛) - Don't Collapse The Wave Function!`, attached to the edited passage or revision entry when the document has a human byline. |
 
 Researchers retain authority over scientific decisions and manuscript authorship. When a decision needs human
 judgement, record the evidence, the proposed interpretation and the point requiring review, then the
