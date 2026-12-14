@@ -89,6 +89,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "background_knowledge",
             "entity_match",
             "codebook_scope",
+            "unified_tags",
             "profiles",
             "config_cli",
             "redis_config_cli",

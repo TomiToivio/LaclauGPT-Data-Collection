@@ -218,6 +218,11 @@ class CanonicalRecord(Model):
     provenance: list[CollectionProvenance] = Field(default_factory=list)
     review: dict[str, Any] = Field(default_factory=dict)
     legacy: dict[str, Any] = Field(default_factory=dict)
+    # Unified topical tags (#324). Multi-valued and independent of `sources[]`: a record keeps the source
+    # collection it came from for provenance, and the tags say what the material is about. `tag_evidence`
+    # carries one row per rule that fired, so a derived tag can always be told from a guess.
+    tags: list[str] = Field(default_factory=list)
+    tag_evidence: list[dict[str, Any]] = Field(default_factory=list)
 
     @field_validator("source_url")
     @classmethod
