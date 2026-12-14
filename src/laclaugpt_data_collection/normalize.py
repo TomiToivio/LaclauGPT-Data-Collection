@@ -30,6 +30,7 @@ def normalise(
     raw_ref: str = "",
     raw_payload: Any | None = None,
     raw_content_type: str = "application/json",
+    collection_method: str = "",
 ) -> NormalizedRecord:
     """Normalize one item while preserving the exact received item when available."""
     metadata = metadata or {}
@@ -104,6 +105,8 @@ def normalise(
         raw_ref=raw_ref,
         raw_payload=raw_payload,
         raw_content_type=raw_content_type,
+        # Issue #607: only what the caller observed. Blank means unknown, never a platform guess.
+        collection_method=collection_method or str(mapped.get("collection_method") or ""),
         collection_provenance=provenance,
     )
     external_urls = _split_list(mapped.get("urls"))
