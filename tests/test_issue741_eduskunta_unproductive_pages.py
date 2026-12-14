@@ -32,9 +32,15 @@ def valid(identity: str) -> dict:
 
 
 def undated(identity: str) -> dict:
-    """An item the API returns with no start time: refused, not guessed."""
+    """An item the parser cannot read.
+
+    It used to be an item with no start time, because those were refused. Since the undated-speech
+    decision (same issue, separate commit) an undated speech is kept and marked unanalysable, so
+    this helper now produces a genuinely unparseable item: a speech with no body. The point of
+    these tests -- an unparseable page is not a repeated page -- is unchanged.
+    """
     raw = valid(identity)
-    raw["puheenvuoro"]["aloitushetki"] = None
+    raw["puheenvuoro"]["puheenvuoro"] = ""
     return raw
 
 

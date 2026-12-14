@@ -122,10 +122,12 @@ def test_outer_chair_and_identity_guard():
 def test_malformed_warning_identifies_speech_and_field_and_drop_count(monkeypatch):
     monkeypatch.setattr("laclaugpt_data_collection.collectors.eduskunta.time.sleep", lambda _: None)
     broken = item("PUH 1/2026/1/1/1")
-    broken["puheenvuoro"]["aloitushetki"] = ""
+    # #741 changed what counts as malformed: an empty start time is now kept (undated, and marked
+    # unanalysable) instead of dropped. A speech with no text is still refused.
+    broken["puheenvuoro"]["puheenvuoro"] = ""
     response = {"searchMetadata": {"actualResultCount": 2, "totalResultCount": 2, "startFromIndex": 0},
                 "results": [broken, item("PUH 2/2026/1/1/1")]}
     result = scan_speeches(lambda _: response, max_pages=1)
     assert len(result.records) == 1
-    assert any("PUH 1/2026/1/1/1" in w and "aloitushetki" in w for w in result.warnings)
+    assert any("PUH 1/2026/1/1/1" in w and "missing speech text" in w for w in result.warnings)
     assert "eduskunta malformed_speeches_dropped=1" in result.warnings
