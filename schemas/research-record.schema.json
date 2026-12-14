@@ -18,7 +18,9 @@
     "human_readable": {"type":"object","required":["summary","markdown","generated_at","generator"],"properties":{"summary":{"type":"string"},"markdown":{"type":"string"},"generated_at":{"type":["string","null"]},"generator":{"type":"string"},"sections":{"type":"object"}},"additionalProperties":true},
     "provenance": {"type":"array"},
     "review": {"type":"object","additionalProperties":true},
-    "legacy": {"type":"object","additionalProperties":true}
+    "legacy": {"type":"object","additionalProperties":true},
+    "tags": {"type":"array","items":{"type":"string","enum":["AI","HU","BR","KE","VE","FI","EU"]},"uniqueItems":true,"description":"Unified topical tags (#324). Sorted in canonical order; multi-valued and independent of sources[]."},
+    "tag_evidence": {"type":"array","items":{"type":"object","required":["tag","rule"],"properties":{"tag":{"type":"string"},"rule":{"type":"string"},"value":{"type":"string"}},"additionalProperties":true},"description":"One row per rule that fired, so a derived tag can be told from a guess."}
   },
   "additionalProperties": false
 }
