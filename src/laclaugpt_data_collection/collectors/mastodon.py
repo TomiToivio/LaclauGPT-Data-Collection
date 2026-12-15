@@ -65,6 +65,8 @@ def map_status(status: dict[str, Any], *, instance_url: str) -> NormalizedRecord
     return NormalizedRecord(
         document_id=status_id or source_url,
         platform="mastodon",
+        # #779: the route is observed here (Mastodon API), never guessed.
+        collection_method="mastodon",
         author=username,
         author_fullname=str(account.get("display_name") or ""),
         timestamp=str(status.get("created_at") or ""),

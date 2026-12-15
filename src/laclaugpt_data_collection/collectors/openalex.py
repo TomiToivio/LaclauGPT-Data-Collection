@@ -98,6 +98,8 @@ def map_work(work: dict[str, Any]) -> NormalizedRecord | None:
         document_id=openalex_id,
         language=language,
         platform="openalex",
+        # #779: the route is observed here (OpenAlex API), never guessed.
+        collection_method="openalex",
         author=authors[0] if authors else "",
         author_fullname=", ".join(authors),
         timestamp=snapshot["publication_date"],
