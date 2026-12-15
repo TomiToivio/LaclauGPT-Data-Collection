@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 SCHEMA_VERSION = "1.1.0"
 _TRACKING_KEYS = {"fbclid", "gclid", "mc_cid", "mc_eid"}
@@ -176,6 +176,12 @@ class SourceSection(Model):
     author: str = ""
     author_fullname: str = ""
     created_at: str | None = None
+    #: ISO-8601 UTC twin of ``created_at`` (#390). The raw string is source text and stays
+    #: exactly as the feed emitted it; this derived field exists so recency queries and
+    #: staleness alarms stop depending on which of the store's timestamp shapes a row happens
+    #: to carry (ISO, RFC-2822, epoch millis). It is ``None`` when the raw value does not
+    #: parse: a date is never invented from an unrecognised string.
+    created_at_iso: str | None = None
     collected_at: str | None = None
     collector: str = ""
     collection_method: str = ""
@@ -185,6 +191,23 @@ class SourceSection(Model):
     parent_source_url: str | None = None
     raw_metadata: dict[str, Any] = Field(default_factory=dict)
     raw_ref: str | None = None
+
+    @model_validator(mode="after")
+    def _derive_created_at_iso(self) -> "SourceSection":
+        """Populate ``created_at_iso`` at construction, without touching ``created_at``.
+
+        The import is function-local because ``realtime`` imports this module; deriving here
+        rather than in each collector is what makes the guarantee hold for every write path
+        (Laskin runner, web fetch, interoperability, legacy adapters) instead of the one a
+        bug report happened to name.
+        """
+        if self.created_at_iso is None and self.created_at:
+            from .realtime import parse_source_time
+
+            parsed = parse_source_time(self.created_at)
+            if parsed is not None:
+                self.created_at_iso = parsed.isoformat()
+        return self
 
 
 class ContentSection(Model):
