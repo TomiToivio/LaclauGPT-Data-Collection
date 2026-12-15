@@ -1,3 +1,11 @@
+## Legacy repository lifecycle — 15 December 2026
+
+Under [umbrella #382](https://github.com/TomiToivio/LaclauGPT/issues/382), [Multimodal-Analysis](https://github.com/TomiToivio/LaclauGPT-Multimodal-Analysis) and [TikTok-Scraper](https://github.com/TomiToivio/LaclauGPT-TikTok-Scraper) are read-only historical research archives, not active development targets. Route all analysis changes to [Data Analysis](https://github.com/TomiToivio/LaclauGPT-Data-Analysis) and collection changes to [Data Collection](https://github.com/TomiToivio/LaclauGPT-Data-Collection). Harvest only missing useful behavior from pinned historical revisions with attribution, license and tests; never write code or schedule maintenance in the archives. Preserve citations and history. EP24 compatibility remains optional; generic core and privacy gates unchanged. Formal archive settings are tracked separately in #382.
+
+Collaboratively maintained by Tomi Toivio + LaclauGPT + Language + Internet.
+
+AI (愛) - Don't Collapse The Wave Function!
+
 ## Editing regimes: human-only papers, human-in-the-loop everything else (issue #247)
 
 **The four scientific manuscripts are human-only.** They are written by Tomi Toivio (tomi.toivio@helsinki.fi).

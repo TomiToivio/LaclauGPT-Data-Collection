@@ -425,3 +425,9 @@ named; they are not decorative — cite the page when a decision leans on one.
   `fixtures/cross_module/canonical_parity_v1.json` are normative and take precedence over any general
   methodological guidance, including the above.
 
+
+## Owner directive #382 (2026-12-15)
+
+[Multimodal-Analysis](https://github.com/TomiToivio/LaclauGPT-Multimodal-Analysis) and [TikTok-Scraper](https://github.com/TomiToivio/LaclauGPT-TikTok-Scraper) are read-only paper-cited archives. All fixes and useful ports belong in Data Analysis and Data Collection respectively. No code changes or routine maintenance in the archives. Preserve citations, privacy and optional EP24 compatibility; formal archival is tracked in [#382](https://github.com/TomiToivio/LaclauGPT/issues/382).
+
+AI (愛) - Don't Collapse The Wave Function!
