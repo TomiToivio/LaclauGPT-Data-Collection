@@ -170,6 +170,8 @@ def _entry_to_record(feed_url: str, entry: Any, *, feed_language: str = "") -> N
     return NormalizedRecord(
         document_id=document_id,
         platform="rss",
+        # #779: the route is observed here (feed parser), never guessed.
+        collection_method="rss",
         author=author,
         language=language,
         timestamp=published,

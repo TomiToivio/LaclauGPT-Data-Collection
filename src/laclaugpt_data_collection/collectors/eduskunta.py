@@ -64,6 +64,8 @@ def speech_record(item: dict[str, Any], query: str) -> NormalizedRecord:
     record = NormalizedRecord(
         document_id=identity, platform="web", source_url=url, text=body,
         author=name, language="fi",
+        # #779: the route is observed here (HTTP API query), never guessed.
+        collection_method="http",
         timestamp=published.isoformat() if published is not None else "",
         collected_at=stamp, raw_payload=item, raw_content_type="application/json",
         collection_provenance=CollectionProvenance(
