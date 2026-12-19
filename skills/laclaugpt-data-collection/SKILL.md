@@ -438,8 +438,10 @@ named; they are not decorative — cite the page when a decision leans on one.
   methodological guidance, including the above.
 
 
-## Owner directive #382 (2026-12-15)
+## Archive routing · #391
 
-[Multimodal-Analysis](https://github.com/TomiToivio/LaclauGPT-Multimodal-Analysis) and [TikTok-Scraper](https://github.com/TomiToivio/LaclauGPT-TikTok-Scraper) are read-only paper-cited archives. All fixes and useful ports belong in Data Analysis and Data Collection respectively. No code changes or routine maintenance in the archives. Preserve citations, privacy and optional EP24 compatibility; formal archival is tracked in [#382](https://github.com/TomiToivio/LaclauGPT/issues/382).
+Collaboratively maintained by Tomi Toivio + LaclauGPT + Language + Internet.
+
+[Multimodal-Analysis](https://github.com/TomiToivio/LaclauGPT-Multimodal-Analysis) and [TikTok-Scraper](https://github.com/TomiToivio/LaclauGPT-TikTok-Scraper) are read-only paper-cited archives. All fixes and useful ports belong in Data Analysis and Data Collection respectively. No code changes or routine maintenance in the archives. Preserve citations, privacy and optional EP24 compatibility. GitHub marks both repositories archived. Keep them out of task queues and scheduled jobs. See [#391](https://github.com/TomiToivio/LaclauGPT/issues/391).
 
 AI (愛) - Don't Collapse The Wave Function!

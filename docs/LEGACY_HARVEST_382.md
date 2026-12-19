@@ -14,3 +14,15 @@ Source revision: `e7b819574d1b93e0a7db2dfeadcfeb1457598a30`. Destination baselin
 No live data access, deployment or new collection. Remaining behavioral regression checks and CI must be reviewed before closure. Preserve historical URLs and do not write legacy code.
 
 AI (愛) - Don't Collapse The Wave Function!
+
+## Archive verification · [#391](https://github.com/TomiToivio/LaclauGPT/issues/391)
+
+Compared [Firefox/background.js](https://github.com/TomiToivio/LaclauGPT-TikTok-Scraper/blob/43a90a6bd22d6c035088b0fcf2d3c42db2961974/Firefox/background.js) against Data Collection at `e60565fdbea687fe1611bd49242e57b7e9722f51`. Tomi Toivio / LaclauGPT, CC0 1.0.
+
+- **Adapt** `parseSearchResults` in `src/laclaugpt_data_collection/collectors/platforms/tiktok.py`. On general search, reject explicitly non-video cards before deduplicating by native ID. Preserve the newer untyped and itemStruct forms and independent playlist parsing. Ignore non-object JSON instead of treating it as a post.
+- **Already present** are the native mapping, first-seen ID order and auxiliary parsers. Keep the existing browser publisher and approved API boundary. No permissions, navigation automation, endpoints or analysis added.
+- **Test** with `PYTHONPATH=src python -m pytest tests/test_tiktok_archive_contract.py tests/test_tiktok_parser.py tests/test_phase1_browser_tiktok.py`. These synthetic checks do not establish platform availability or grant collection permission.
+
+Collaboratively maintained by Tomi Toivio + LaclauGPT + Language + Internet.
+
+AI (愛) - Don't Collapse The Wave Function!

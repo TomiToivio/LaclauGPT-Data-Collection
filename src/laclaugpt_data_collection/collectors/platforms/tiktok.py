@@ -59,7 +59,7 @@ def _item_list(data: dict) -> list[dict]:
     return [item for item in rows if _is_post(item)]
 
 
-def _search_items(data: dict) -> list[dict]:
+def _search_items(data: dict, *, general: bool = False) -> list[dict]:
     rows: Any = data.get("data") or []
     if isinstance(rows, dict):
         rows = list(rows.values())
@@ -69,6 +69,10 @@ def _search_items(data: dict) -> list[dict]:
     posts: list[dict] = []
     for row in rows:
         if not isinstance(row, dict):
+            continue
+        # Firefox/background.js parseSearchResults (43a90a6, CC0): mixed
+        # general search also contains non-video cards with their own IDs.
+        if general and "type" in row and (type(row["type"]) is not int or row["type"] != 1):
             continue
         item = row.get("item") or row.get("itemStruct")
         if _is_post(item):
@@ -142,7 +146,8 @@ def _parse_html(html: str) -> list[dict]:
             payload = json.loads(match.group(1))
         except (json.JSONDecodeError, TypeError):
             continue
-        posts.extend(parser(payload))
+        if isinstance(payload, dict):
+            posts.extend(parser(payload))
     return posts
 
 
@@ -178,9 +183,12 @@ def capture(response: Any, source_platform_url: str, source_url: str) -> list[di
     else:
         return []
 
+    if not isinstance(data, dict):
+        return []
     request_url = source_url or ""
     if "search/" in request_url:
-        posts = _search_items(data)
+        path = request_url.partition("?")[0].rstrip("/")
+        posts = _search_items(data, general=path.endswith("search/general/full"))
     elif "user/playlist" in request_url:
         posts = _playlist_items(data)
     elif "item_list" in request_url:
