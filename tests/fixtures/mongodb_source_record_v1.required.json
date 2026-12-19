@@ -1,0 +1,35 @@
+{
+  "_provenance": {
+    "source_repository": "TomiToivio/LaclauGPT",
+    "source_path": "schemas/mongodb_source_record_v1.json",
+    "source_commit": "28428ee8ec8a",
+    "blob_sha": "d2122dfebcd9f4c9009973ede38007a4d8058809",
+    "size_bytes": 2296,
+    "vendored_at": "2026-12-19",
+    "why": "Issue #774 requires the Collection boundary to honour the shared MongoDB source-record schema. The required list is vendored so a drift between the two repositories fails a test here instead of a storage round trip in production. Semantics are not re-specified: this is the required-key list only, copied verbatim."
+  },
+  "required": [
+    "source_url",
+    "source_project",
+    "source_id",
+    "source_type",
+    "source_title",
+    "source_text",
+    "source_date",
+    "source_multimodal_url",
+    "source_multimodal_allas",
+    "source_multimodal_downloaded",
+    "source_author_name",
+    "source_author_username",
+    "source_author_description",
+    "source_json",
+    "source_added_date",
+    "source_updated_date",
+    "source_researcher_note"
+  ],
+  "bson_date_fields": [
+    "source_date",
+    "source_added_date",
+    "source_updated_date"
+  ]
+}
