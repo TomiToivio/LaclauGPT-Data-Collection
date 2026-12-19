@@ -21,7 +21,12 @@ from __future__ import annotations
 
 import pytest
 
-from laclaugpt_data_collection.collectors.platforms import AUX_PARSERS, PARSERS, tiktok, tiktok_extras
+from laclaugpt_data_collection.collectors.platforms import (
+    AUX_PARSERS,
+    PARSERS,
+    tiktok,
+    tiktok_extras,
+)
 
 COMMENT_URL = "https://www.tiktok.com/api/comment/list/?aweme_id=7000000000000000000"
 USER_URL = "https://www.tiktok.com/api/user/detail/?uniqueId=synthetic_user"
@@ -105,7 +110,11 @@ def test_auxiliary_kinds_never_collide_with_post_kinds():
 
 def test_the_post_path_still_parses():
     """Only the non-post endpoints are affected; post capture is not broken."""
-    posts = tiktok.capture(post_payload(), "https://www.tiktok.com/api/post/item_list/", "https://www.tiktok.com/@synthetic_user")
+    posts = tiktok.capture(
+        post_payload(),
+        "https://www.tiktok.com/api/post/item_list/",
+        "https://www.tiktok.com/@synthetic_user",
+    )
     assert len(posts) == 1
     # The parser returns the platform item, not a normalised canonical record: the shape here is
     # the legacy item dict, and normalisation happens later in the collector.
