@@ -14,8 +14,10 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import json
 import os
+import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import StrEnum
@@ -24,9 +26,7 @@ from typing import Any, Iterable, Protocol
 
 from .url_registry import (
     FRESHNESS_WINDOW_HOURS,
-    Status,
     UrlRegistry,
-    publication_freshness,
     url_key,
 )
 
@@ -39,6 +39,7 @@ COLUMNS = (
     "first_seen_at",
     "collected_at",
     "promoted_at",
+    "archive_at",
     "expired_at",
     "reason",
     "policy_version",
@@ -77,13 +78,13 @@ class PromotionOutcome:
 
 
 class Outbox(Protocol):
-    def put(self, key: str, event: dict[str, Any]) -> None: ...
+    def put_if_absent(self, key: str, event: dict[str, Any]) -> dict[str, Any]: ...
 
-    def has(self, key: str) -> bool: ...
+    def get(self, key: str) -> dict[str, Any] | None: ...
 
 
 class Destination(Protocol):
-    def put(self, key: str, record: dict[str, Any]) -> None: ...
+    def put_if_absent(self, key: str, record: dict[str, Any]) -> bool: ...
 
     def get(self, key: str) -> dict[str, Any] | None: ...
 
@@ -96,19 +97,20 @@ class MemoryOutbox:
     def __init__(self) -> None:
         self.events: dict[str, dict[str, Any]] = {}
 
-    def put(self, key: str, event: dict[str, Any]) -> None:
-        self.events[key] = event
+    def put_if_absent(self, key: str, event: dict[str, Any]) -> dict[str, Any]:
+        return self.events.setdefault(key, event)
 
-    def has(self, key: str) -> bool:
-        return key in self.events
+    def get(self, key: str) -> dict[str, Any] | None:
+        return self.events.get(key)
 
 
 class MemoryDestination:
     def __init__(self) -> None:
         self.records: dict[str, dict[str, Any]] = {}
 
-    def put(self, key: str, record: dict[str, Any]) -> None:
-        self.records[key] = record
+    def put_if_absent(self, key: str, record: dict[str, Any]) -> bool:
+        inserted = dict(record)
+        return self.records.setdefault(key, inserted) is inserted
 
     def get(self, key: str) -> dict[str, Any] | None:
         return self.records.get(key)
@@ -117,56 +119,81 @@ class MemoryDestination:
 def csv_safe(value: Any) -> str:
     """Serialise a cell so a spreadsheet cannot execute it as a formula."""
     text = "" if value is None else str(value)
-    return "'" + text if text.startswith(_FORMULA_PREFIXES) else text
+    return (
+        "'" + text
+        if text.startswith(_FORMULA_PREFIXES) or text.lstrip().startswith(_FORMULA_PREFIXES)
+        else text
+    )
 
 
-def _atomic_write_csv(rows: Iterable[dict[str, Any]], target: Path) -> str:
-    """Write via ``tmp → fsync → rename``; return the sha256 of the finished file."""
-    target.parent.mkdir(parents=True, exist_ok=True)
-    buffer = target.with_suffix(target.suffix + ".tmp")
-    with buffer.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=list(COLUMNS), extrasaction="ignore")
-        writer.writeheader()
-        for row in rows:
-            writer.writerow({column: csv_safe(row.get(column, "")) for column in COLUMNS})
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.replace(buffer, target)
-    return hashlib.sha256(target.read_bytes()).hexdigest()
+def _durable_write(target: Path, payload: bytes) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    descriptor, temporary = tempfile.mkstemp(dir=target.parent, suffix=".tmp")
+    try:
+        with os.fdopen(descriptor, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            os.link(temporary, target)
+        except FileExistsError:
+            if target.read_bytes() != payload:
+                raise OSError("archive path already exists with different bytes") from None
+        directory = os.open(target.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
+    finally:
+        os.unlink(temporary)
 
 
-def _write_manifest(
-    target: Path, *, rows: int, digest: str, day: str, extra: dict[str, Any] | None = None
-) -> None:
-    payload = {
-        "path": str(target),
-        "rows": rows,
-        "sha256": digest,
-        "schema_version": SCHEMA_VERSION,
-        "day": day,
-        **(extra or {}),
-    }
+def _write_snapshot(
+    rows: list[dict[str, Any]],
+    root: Path,
+    *,
+    now: datetime,
+    tag: str,
+    schema_version: str = SCHEMA_VERSION,
+) -> ArchiveManifest:
+    if not tag or not all(c.isascii() and (c.isalnum() or c in "_-") for c in tag):
+        raise ValueError("archive tag must be an ASCII name")
+    day = now.astimezone(timezone.utc).strftime("%Y-%m-%d")
+    buffer = io.StringIO(newline="")
+    writer = csv.DictWriter(buffer, fieldnames=list(COLUMNS))
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({column: csv_safe(row.get(column, "")) for column in COLUMNS})
+    payload = buffer.getvalue().encode("utf-8")
+    digest = hashlib.sha256(payload).hexdigest()
+    target = root / f"day={day}" / digest / f"{tag}.csv"
+    receipt = ArchiveManifest(str(target), len(rows), digest, schema_version, day)
     manifest = target.with_suffix(".manifest.json")
-    tmp = manifest.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
-    os.replace(tmp, manifest)
+    metadata = json.dumps(receipt.__dict__, sort_keys=True).encode("utf-8")
+    _durable_write(target, payload)
+    _durable_write(manifest, metadata)
+    checked = target.read_bytes()
+    if (
+        hashlib.sha256(checked).hexdigest() != digest
+        or sum(1 for _ in csv.DictReader(io.StringIO(checked.decode("utf-8")))) != len(rows)
+        or manifest.read_bytes() != metadata
+    ):
+        raise OSError("archive read-back failed")
+    return receipt
 
 
 class CsvArchive:
-    """UTC-partitioned, atomic, checksummed archival with one manifest per file."""
+    """Immutable UTC-partitioned CSV snapshots with read-back verified manifests."""
 
     def __init__(self, root: Path, *, schema_version: str = SCHEMA_VERSION) -> None:
         self.root = Path(root)
         self.schema_version = schema_version
 
     def write(self, event: dict[str, Any], *, now: datetime) -> ArchiveManifest:
-        day = now.astimezone(timezone.utc).strftime("%Y-%m-%d")
-        target = self.root / f"day={day}" / "promoted.csv"
-        digest = _atomic_write_csv([event], target)
-        _write_manifest(
-            target, rows=1, digest=digest, day=day, extra={"written_at": now.isoformat()}
+        tag = "expired" if event.get("expired_at") else "promoted"
+        return _write_snapshot(
+            [event], self.root, now=now, tag=tag, schema_version=self.schema_version
         )
-        return ArchiveManifest(str(target), 1, digest, self.schema_version, day)
 
 
 class PromotionService:
@@ -185,47 +212,53 @@ class PromotionService:
         self.archive = archive
         self.policy_version = policy_version
 
+    def identity(self, url: str) -> str:
+        # Project IDs are not necessarily safe delimiters. Encode the tuple unambiguously.
+        return json.dumps((self.registry.project_id, url_key(url)), separators=(",", ":"))
+
     def promote(
         self, url: str, *, now: datetime, window_hours: int = FRESHNESS_WINDOW_HOURS
     ) -> PromotionOutcome:
         key = url_key(url)
-        entry = self.registry.entry(url)
-        if entry is None:
-            return PromotionOutcome(PromotionKind.SKIPPED_NOT_APPROVED, key, "unknown_url")
-        if entry.get("status") != Status.APPROVED.value:
-            return PromotionOutcome(
-                PromotionKind.SKIPPED_NOT_APPROVED, key, f"status:{entry.get('status')}"
+        identity = self.identity(url)
+        allowed, reason = self.registry.may_process(url, now=now, window_hours=window_hours)
+        if not allowed:
+            kind = (
+                PromotionKind.SKIPPED_NOT_FRESH
+                if reason.startswith("not_fresh:")
+                else PromotionKind.SKIPPED_NOT_APPROVED
             )
-        freshness = publication_freshness(entry.get("published_at"), now, window_hours=window_hours)
-        if freshness.value != "fresh":
-            return PromotionOutcome(
-                PromotionKind.SKIPPED_NOT_FRESH, key, f"not_fresh:{freshness.value}"
-            )
-        if self.outbox.has(key) or self.destination.get(key) is not None:
+            return PromotionOutcome(kind, key, reason)
+        if self.destination.get(identity) is not None:
             return PromotionOutcome(PromotionKind.SKIPPED_ALREADY_PROMOTED, key, "already_promoted")
 
-        event = {**entry, "promoted_at": now.isoformat(), "policy_version": self.policy_version}
+        event = self.outbox.get(identity)
         manifest: ArchiveManifest | None = None
-        if self.archive is not None:
-            try:
-                manifest = self.archive.write(event, now=now)
-            except OSError as exc:
-                # The incoming record stays put: losing it to make a run look successful is the one
-                # failure this ordering exists to prevent.
-                return PromotionOutcome(PromotionKind.FAILED_ARCHIVE, key, f"archive_error:{exc}")
-
-        self.outbox.put(key, event)
-        self.destination.put(key, event)
+        if event is None:
+            entry = self.registry.entry(url)
+            if entry is None:
+                return PromotionOutcome(PromotionKind.SKIPPED_NOT_APPROVED, key, "unknown_url")
+            event = {
+                **entry,
+                "promoted_at": now.isoformat(),
+                "archive_at": now.isoformat(),
+                "policy_version": self.policy_version,
+            }
+            if self.archive is not None:
+                try:
+                    manifest = self.archive.write(event, now=now)
+                except OSError:
+                    return PromotionOutcome(PromotionKind.FAILED_ARCHIVE, key, "archive_error")
+            event = self.outbox.put_if_absent(identity, event)
+        # A previous attempt can leave an outbox event without a destination. Resume it using
+        # the frozen snapshot, not by fetching the URL again or marking it already promoted.
+        if not self.destination.put_if_absent(identity, event):
+            return PromotionOutcome(PromotionKind.SKIPPED_ALREADY_PROMOTED, key, "already_promoted")
         return PromotionOutcome(PromotionKind.PROMOTED, key, "ok", manifest)
 
 
 def archive_queue(
     entries: Iterable[dict[str, Any]], root: Path, *, now: datetime, tag: str = "queue"
 ) -> ArchiveManifest:
-    """Snapshot a cohort (promoted, held, expired) in one atomic file per UTC day."""
-    day = now.astimezone(timezone.utc).strftime("%Y-%m-%d")
-    target = Path(root) / f"day={day}" / f"{tag}.csv"
-    rows = list(entries)
-    digest = _atomic_write_csv(rows, target)
-    _write_manifest(target, rows=len(rows), digest=digest, day=day, extra={"tag": tag})
-    return ArchiveManifest(str(target), len(rows), digest, SCHEMA_VERSION, day)
+    """Snapshot a cohort (promoted, held or expired), preserving earlier same-day batches."""
+    return _write_snapshot(list(entries), Path(root), now=now, tag=tag)

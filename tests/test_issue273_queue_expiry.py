@@ -28,7 +28,7 @@ def _entry(
     return {
         "url_key": key,
         "status": status,
-        "first_seen_at": NOW - timedelta(days=held_days),
+        "hold_since": NOW - timedelta(days=held_days),
         "lease_until": lease,
     }
 
@@ -90,7 +90,13 @@ class PlanTests(unittest.TestCase):
 
 
 class ExpireTests(unittest.TestCase):
-    def _run(self, entries, *, ttl_days=30, batch_size=100, archive=None, dry_run=False):
+    class FixtureArchive:
+        def write(self, event, *, now):
+            return event
+
+    def _run(
+        self, entries, *, ttl_days=30, batch_size=100, archive=FixtureArchive(), dry_run=False
+    ):
         plan = plan_expiry(entries, now=NOW, ttl_days=ttl_days, batch_size=batch_size)
         marks: dict[str, dict] = {}
         result = expire(
@@ -114,6 +120,20 @@ class ExpireTests(unittest.TestCase):
         self.assertEqual(marks["url:a"]["status"], "expired")
         self.assertEqual(marks["url:a"]["reason"], REASON)
         self.assertNotEqual(marks["url:a"]["status"], "not_approved")
+
+    def test_missing_archive_prevents_expiry(self) -> None:
+        result, marks = self._run([_entry("url:a", held_days=40)], archive=None)
+        self.assertEqual(result.expired, ())
+        self.assertEqual(result.failed, (("url:a", "archive_required"),))
+        self.assertEqual(marks, {})
+
+    def test_first_discovery_is_not_a_hold_timestamp(self) -> None:
+        record = {
+            "url_key": "url:a",
+            "status": "pending",
+            "first_seen_at": NOW - timedelta(days=40),
+        }
+        self.assertEqual(plan_expiry([record], now=NOW, ttl_days=30).count, 0)
 
     def test_archive_failure_prevents_expiry(self) -> None:
         class Broken:

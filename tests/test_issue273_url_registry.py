@@ -72,15 +72,20 @@ class ReservationTests(unittest.TestCase):
 
     def test_collected_url_is_never_reserved_again(self) -> None:
         registry = _registry()
-        registry.reserve("https://example.org/a", now=NOW)
-        registry.mark_collected("https://example.org/a", now=NOW)
+        lease = registry.reserve("https://example.org/a", now=NOW)
+        registry.mark_collected("https://example.org/a", now=NOW, lease_token=lease.lease_token)
         again = registry.reserve("https://example.org/a", now=NOW + timedelta(days=30))
         self.assertIs(again.kind, ReserveKind.ALREADY_COLLECTED)
 
     def test_failed_fetch_is_retryable_and_not_mistaken_for_collected(self) -> None:
         registry = _registry(lease_seconds=60)
-        registry.reserve("https://example.org/a", now=NOW)
-        registry.mark_failed("https://example.org/a", now=NOW, reason="http_503")
+        lease = registry.reserve("https://example.org/a", now=NOW)
+        registry.mark_failed(
+            "https://example.org/a",
+            now=NOW,
+            reason="http_503",
+            lease_token=lease.lease_token,
+        )
         entry = registry.entry("https://example.org/a")
         self.assertIsNone(entry.get("collected_at"))
         self.assertEqual(entry["last_error"], "http_503")
@@ -111,8 +116,8 @@ class ApprovalTests(unittest.TestCase):
     def test_may_process_requires_approved_and_fresh(self) -> None:
         registry = _registry()
         url = "https://example.org/a"
-        registry.reserve(url, now=NOW, published_at=NOW - timedelta(days=1))
-        registry.mark_collected(url, now=NOW)
+        lease = registry.reserve(url, now=NOW, published_at=NOW - timedelta(days=1))
+        registry.mark_collected(url, now=NOW, lease_token=lease.lease_token)
         self.assertEqual(registry.may_process(url, now=NOW), (False, "not_approved:pending"))
 
         registry.set_approval(url, status=Status.APPROVED, now=NOW)
@@ -136,8 +141,8 @@ class ApprovalTests(unittest.TestCase):
     def test_approved_collected_record_is_not_expirable(self) -> None:
         registry = _registry()
         url = "https://example.org/a"
-        registry.reserve(url, now=NOW)
-        registry.mark_collected(url, now=NOW)
+        lease = registry.reserve(url, now=NOW)
+        registry.mark_collected(url, now=NOW, lease_token=lease.lease_token)
         registry.set_approval(url, status=Status.APPROVED, now=NOW)
         with self.assertRaises(ValueError):
             registry.expire(url, now=NOW)
@@ -165,7 +170,7 @@ class FreshnessTests(unittest.TestCase):
         self.assertIs(publication_freshness("not-a-date", NOW), Freshness.UNKNOWN)
 
     def test_future_date_is_not_fresh(self) -> None:
-        self.assertIs(publication_freshness(NOW + timedelta(days=3), NOW), Freshness.FUTURE)
+        self.assertIs(publication_freshness(NOW + timedelta(seconds=1), NOW), Freshness.FUTURE)
 
     def test_iso_strings_and_naive_datetimes_are_accepted(self) -> None:
         self.assertIs(publication_freshness("2026-12-09T06:00:00Z", NOW), Freshness.FRESH)
@@ -175,8 +180,8 @@ class FreshnessTests(unittest.TestCase):
     def test_undated_registry_entry_cannot_be_processed(self) -> None:
         registry = _registry()
         url = "https://example.org/a"
-        registry.reserve(url, now=NOW)  # no published_at
-        registry.mark_collected(url, now=NOW)
+        lease = registry.reserve(url, now=NOW)  # no published_at
+        registry.mark_collected(url, now=NOW, lease_token=lease.lease_token)
         registry.set_approval(url, status=Status.APPROVED, now=NOW)
         self.assertEqual(registry.may_process(url, now=NOW), (False, "not_fresh:unknown"))
 
@@ -184,8 +189,8 @@ class FreshnessTests(unittest.TestCase):
         registry = _registry()
         url = "https://example.org/a"
         published = NOW - timedelta(days=9)
-        registry.reserve(url, now=NOW, published_at=published)
-        registry.mark_collected(url, now=NOW)
+        lease = registry.reserve(url, now=NOW, published_at=published)
+        registry.mark_collected(url, now=NOW, lease_token=lease.lease_token)
         registry.set_approval(url, status=Status.APPROVED, now=NOW)
         self.assertEqual(registry.may_process(url, now=NOW), (False, "not_fresh:too_old"))
 
