@@ -1,22 +1,18 @@
-"""Legacy harvest gap from LaclauGPT-TikTok-Scraper (#771).
+"""Legacy harvest contract from LaclauGPT-TikTok-Scraper (#771).
 
 The umbrella rule is: harvest *only missing useful behaviour* from pinned historical revisions,
-with provenance, and do not rewrite what already has a better equivalent. This file measures the
-result of that comparison instead of asserting it, so "harvest complete" cannot be claimed while
-part of the legacy behaviour is silently dropped.
+with provenance, and do not rewrite what already has a better equivalent. This file pins the
+result of that comparison so a future refactor cannot quietly drop a salvaged record family.
 
-Measured against `TomiToivio/LaclauGPT-TikTok-Scraper` at `356c3b1` (last commit before the archive
-notice). The legacy extension forwarded three TikTok response types that are not post lists:
-`/api/comment/list/`, `/api/user/detail/` and `/api/challenge/detail/`. It stored them through its
-own Node endpoints (`/tiktok/comment`, `/tiktok/author`, `/tiktok/hashtag`).
+Measured against `TomiToivio/LaclauGPT-TikTok-Scraper` at `356c3b1`. The legacy extension forwarded
+three TikTok response types that are not post lists -- `/api/comment/list/`, `/api/user/detail/`
+and `/api/challenge/detail/` -- and stored them through its own Node endpoints. They are harvested
+here by `collectors/platforms/tiktok_extras.py`, registered in `AUX_PARSERS` under distinct
+platform-kind values so their dedup keys cannot collide with posts'.
 
-The current collector forwards those same responses — `browser/firefox/capture.js` says so in its
-header — but the parser returns nothing for them, because every extraction path is post-oriented.
-So the request is captured and the content is discarded: the worst of both states, since the
-capture costs the researcher's attention and yields no usable record.
-
-These tests pin the current behaviour. They are deliberately written to FAIL when someone
-implements the side channel, so that change is made consciously and the expectations move with it.
+An earlier draft of this file asserted the opposite -- that the payloads were captured and
+discarded. That was wrong: it probed `tiktok.capture`, which is the post parser, and the auxiliary
+families live in their own module by design. The tests below assert the correct contract.
 
 Synthetic payloads only. No corpus data, no network, no credentials.
 """
@@ -25,7 +21,7 @@ from __future__ import annotations
 
 import pytest
 
-from laclaugpt_data_collection.collectors.platforms import tiktok
+from laclaugpt_data_collection.collectors.platforms import AUX_PARSERS, PARSERS, tiktok, tiktok_extras
 
 COMMENT_URL = "https://www.tiktok.com/api/comment/list/?aweme_id=7000000000000000000"
 USER_URL = "https://www.tiktok.com/api/user/detail/?uniqueId=synthetic_user"
@@ -87,26 +83,27 @@ def post_payload():
 
 
 @pytest.mark.parametrize(
-    ("name", "url", "payload"),
+    ("name", "kind", "url", "payload"),
     [
-        ("comment list", COMMENT_URL, comment_payload),
-        ("user detail", USER_URL, user_payload),
-        ("challenge detail", CHALLENGE_URL, challenge_payload),
+        ("comment list", "tiktok_comment", COMMENT_URL, comment_payload),
+        ("user detail", "tiktok_user", USER_URL, user_payload),
+        ("challenge detail", "tiktok_challenge", CHALLENGE_URL, challenge_payload),
     ],
 )
-def test_a_legacy_non_post_endpoint_currently_yields_no_record(name, url, payload):
-    """The gap, measured.
-
-    When this fails, the side channel exists and this test must be replaced by real assertions on
-    the parsed comment/account/challenge metadata -- not deleted.
-    """
-    assert tiktok.capture(payload(), url, url) == [], (
-        f"{name} now produces records: implement the assertions for its entity shape "
-        "and update docs/harvest/TIKTOK_SCRAPER_2026-12.md"
-    )
+def test_each_legacy_record_family_is_harvested_under_its_own_kind(name, kind, url, payload):
+    assert kind in AUX_PARSERS, f"{name} has no auxiliary parser registered"
+    assert AUX_PARSERS[kind] is tiktok_extras
+    assert tiktok_extras.capture(payload(), url, url), f"{name} produced no record"
 
 
-def test_the_post_path_still_parses_so_the_gap_is_scoped():
+def test_auxiliary_kinds_never_collide_with_post_kinds():
+    """A comment must not share a dedup namespace with a post, or counts inflate."""
+    for kind in ("tiktok_comment", "tiktok_user", "tiktok_challenge"):
+        assert kind not in PARSERS
+    assert "tiktok" in PARSERS and PARSERS["tiktok"] is tiktok
+
+
+def test_the_post_path_still_parses():
     """Only the non-post endpoints are affected; post capture is not broken."""
     posts = tiktok.capture(post_payload(), "https://www.tiktok.com/api/post/item_list/", "https://www.tiktok.com/@synthetic_user")
     assert len(posts) == 1
@@ -122,6 +119,6 @@ def test_a_comment_payload_is_not_mistaken_for_a_post():
     Promoting comments to posts would inflate the corpus with records that are not publications
     and would make a comment count indistinguishable from a post count.
     """
-    posts = tiktok.capture(comment_payload(), COMMENT_URL, COMMENT_URL)
-    assert all(p.get("source_url") != COMMENT_URL for p in posts)
-    assert posts == []
+    assert tiktok.capture(comment_payload(), COMMENT_URL, COMMENT_URL) == []
+    # ...while the auxiliary parser does return it, under its own kind.
+    assert tiktok_extras.capture(comment_payload(), COMMENT_URL, COMMENT_URL)

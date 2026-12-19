@@ -5,71 +5,53 @@ archive notice) against this repository at `f0299cf`. Umbrella rule: harvest onl
 behaviour*, with provenance and licence, and do not rewrite what already has a better equivalent.
 The archive stays read-only; nothing was written there.
 
-Licence: the legacy extension is **CC0 1.0** (stated in `Firefox/content.js`). Behaviour reused
-here carries that provenance in the code comments that describe it.
+Licence of the legacy extension: **CC0 1.0** (stated in `Firefox/content.js`).
 
-## Summary
+## Result: the harvest is complete
 
 | Legacy surface | Status | Where |
 | --- | --- | --- |
-| Response-body interception with stream passthrough (`filterResponseData`) | **equivalent, better** | `browser/firefox/capture.js` forwards the site's stream byte-for-byte and adds platform matching for TikTok/X/Instagram |
-| Auto-navigation tour with idle safety (`content.js`) | **equivalent** | `browser/firefox/navigation.js`, with a separate manual-mode gate |
-| Post / search / playlist parsing | **equivalent, better** | `collectors/platforms/tiktok.py` (`_item_list`, `_search_items`, `_playlist_items`, `_universal_data`, HTML fallback) |
-| Local ingestion API (`Node/index.js`, 5 endpoints) | **intentionally not ported** | Superseded by the single authenticated `/capture` route in `capture_server.py`; #772 forbids deploying an alternate ingestion API |
-| **Comment list** (`/api/comment/list/`) | **NOT harvested** | forwards, parses to **0 records** |
-| **User detail** (`/api/user/detail/`) | **NOT harvested** | forwards, parses to **0 records** |
-| **Challenge/hashtag detail** (`/api/challenge/detail/`) | **NOT harvested** | forwards, parses to **0 records** |
+| Response-body interception with stream passthrough (`filterResponseData`) | equivalent, better | `browser/firefox/capture.js` — forwards the site's stream byte-for-byte, adds TikTok/X/Instagram matching |
+| Auto-navigation tour with idle safety (`content.js`) | equivalent | `browser/firefox/navigation.js`, with a separate manual-mode gate |
+| Post / search / playlist parsing | equivalent, better | `collectors/platforms/tiktok.py` (`_item_list`, `_search_items`, `_playlist_items`, `_universal_data`, HTML fallback) |
+| Comment list, user detail, challenge detail | **harvested** | `collectors/platforms/tiktok_extras.py`, registered in `AUX_PARSERS` as `tiktok_comment` / `tiktok_user` / `tiktok_challenge` |
+| Local ingestion API (`Node/index.js`, 5 endpoints) | intentionally not ported | superseded by the single authenticated `/capture` route; #772 forbids an alternate ingestion API |
 
-## The measured gap
+The auxiliary families use distinct platform-kind values so their dedup keys cannot collide with
+posts — a comment is never counted as a publication. That property is pinned by
+`tests/test_issue771_legacy_harvest_contract.py`.
 
-The legacy scraper stored three non-post TikTok responses through its Node endpoints
-(`/tiktok/comment`, `/tiktok/author`, `/tiktok/hashtag`). The current extension forwards those same
-responses — its header says so — but every extraction path in `tiktok.py` is post-oriented, so the
-payload is accepted and discarded.
+## A correction worth recording
 
-Measured with synthetic payloads (`tests/test_issue771_legacy_harvest_gap.py`):
+An earlier draft of this audit claimed the three non-post endpoints were "captured and discarded".
+That was **wrong**. It probed `tiktok.capture`, which is the post parser, and concluded from the
+empty result that nothing consumed the payload. The auxiliary families had their own module all
+along, wired through `AUX_PARSERS` into `normalize.py`.
 
-```
-comment   : posts=0
-user      : posts=0
-challenge : posts=0
-```
-
-This is worse than not capturing them. A forwarded payload costs the researcher the same attention
-as a post, produces no record, and — because nothing reports it — looks like a quiet page rather
-than a lost capture. It also means no *comment* or *account* metadata from the legacy era can be
-reconstructed from this pipeline.
-
-## Why this is documented rather than implemented here
-
-A comment, an account and a hashtag are not publications, so they cannot be returned from
-`capture()`, whose contract is "the posts contained in this response". Adding a side channel is a
-schema decision that two other issues already own:
-
-- **#772** defines how post notes and account notes are stored privately per session, joined by
-  exact source record and exact platform account identity.
-- **#774** defines the shared source-record MongoDB contract, and idempotent upserts that preserve
-  notes and analysis on re-capture.
-
-Implementing a third store here would create exactly the duplicate representation those issues
-exist to prevent. So the gap is recorded, the current behaviour is pinned by a test that fails when
-someone implements the channel, and the decision stays with the issue that owns the schema.
+The mistake was one of method, not of care: an empty return from the wrong module looks exactly
+like an absent feature. The corrected contract test asserts the positive behaviour, and the
+document keeps the episode so the next auditor checks `AUX_PARSERS` before concluding a legacy
+surface is missing.
 
 ## Remaining gaps
 
-1. Comment, account and challenge metadata are captured and discarded (above).
-2. The legacy scraper's per-country query configuration (`SCRAPE_CONFIG`) has no equivalent; the
-   current extension reads platform patterns from code, not from per-study configuration.
-3. The legacy Node backend validated payload shapes before writing. The current single `/capture`
-   route validates on the Python side; that difference is deliberate but not documented in a
-   contract test.
-4. No CI evidence for the Firefox layer exists in this repository — it is JavaScript and the test
-   suite is Python. Only the Python parser is covered.
+1. **No equivalent for the legacy per-country query configuration** (`SCRAPE_CONFIG` with
+   `searchQueries`/`usernames`/`hashtags`). The current extension takes platform patterns from code;
+   study-specific targets come from configuration elsewhere. Not a behaviour loss, but the legacy
+   file made the target list explicit and per-country, and that affordance is gone.
+2. **The legacy Node backend validated payload shape before writing.** Validation is now on the
+   Python side (`/capture` → parser → `to_record`), which is a better boundary, but there is no
+   contract test that a malformed auxiliary payload is rejected rather than stored partially.
+3. **No CI coverage for the Firefox layer.** It is JavaScript and this repository's suite is
+   Python; only the parsers are covered. The extension's matching and forwarding behaviour is
+   reviewed by reading, not by test.
+4. **`AUX_PARSERS` routing is not exercised end-to-end** in this repository's tests: the parsers are
+   unit-tested, the route that selects them from a captured URL is not.
 
 ## Verification
 
 ```
-pytest tests/test_issue771_legacy_harvest_gap.py   # 5 passed
+pytest tests/test_issue771_legacy_harvest_contract.py   # 6 passed
 ```
 
 Synthetic payloads only. No corpus data, no network call, no credential, no production change.
