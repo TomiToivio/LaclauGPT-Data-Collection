@@ -114,6 +114,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "interchange",
             "handoff",
             "analysis_schema_compat",
+            "source_record_compat",
             "language",
             "attribution",
             "source_identity",
