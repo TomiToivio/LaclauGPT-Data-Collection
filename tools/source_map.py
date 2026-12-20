@@ -115,6 +115,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "interchange",
             "handoff",
             "analysis_schema_compat",
+            "source_record_compat",
             "language",
             "attribution",
             "source_identity",
@@ -188,7 +189,15 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
     (
         "Compatibility and optional integrations",
         "Kept deliberately thin: read a legacy shape, convert it, stop.",
-        ["acdt_compat", "phase0_mongo", "plugins", "kg", "rag", "deployment"],
+        [
+            "source_record_compat",
+            "acdt_compat",
+            "phase0_mongo",
+            "plugins",
+            "kg",
+            "rag",
+            "deployment",
+        ],
     ),
 ]
 
