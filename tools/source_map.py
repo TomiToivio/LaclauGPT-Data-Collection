@@ -111,6 +111,7 @@ DIRECTORY: list[tuple[str, str, list[str]]] = [
             "promotion",
             "canonical",
             "normalize",
+            "source_record_compat",
             "interchange",
             "handoff",
             "analysis_schema_compat",

@@ -83,7 +83,7 @@ def test_decode_platform_body_prefixes() -> None:
 class _ServerFixture(CaptureServer):
     """CaptureServer without binding a socket (handler-level tests only)."""
 
-    def __init__(self, data_root, tmp_path):  # noqa: super() deliberately not called
+    def __init__(self, data_root, tmp_path):  # noqa  # super() deliberately not called
         import threading
         from types import SimpleNamespace
 
