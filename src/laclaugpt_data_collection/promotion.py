@@ -23,6 +23,7 @@ from datetime import datetime, timezone
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Iterable, Protocol
+from urllib.parse import parse_qsl, urlsplit
 
 from .url_registry import (
     FRESHNESS_WINDOW_HOURS,
@@ -262,3 +263,161 @@ def archive_queue(
 ) -> ArchiveManifest:
     """Snapshot a cohort (promoted, held or expired), preserving earlier same-day batches."""
     return _write_snapshot(list(entries), Path(root), now=now, tag=tag)
+
+
+def verify_archive(target: Path) -> list[dict[str, str]]:
+    """Read back the committed bytes and count before allowing any transition."""
+    info = json.loads(target.with_suffix(".manifest.json").read_text(encoding="utf-8"))
+    if hashlib.sha256(target.read_bytes()).hexdigest() != info["sha256"]:
+        raise OSError("archive checksum mismatch")
+    with target.open(encoding="utf-8", newline="") as stream:
+        reader = csv.DictReader(stream)
+        if reader.fieldnames != list(COLUMNS) or info["schema_version"] != SCHEMA_VERSION:
+            raise OSError("archive schema mismatch")
+        rows = list(reader)
+    if len(rows) != info["rows"]:
+        raise OSError("archive count mismatch")
+    return rows
+
+
+class IncomingUrls:
+    """Optional live adapter. The registry owns the durable queue and outbox state.
+
+    All producers (including Firefox) supply a validated, durable source reference.
+    Nothing here starts a collector. The destination accepts unique reference jobs.
+    """
+
+    def __init__(self, database, project_id: str, root: Path, *, allowed, window_hours=168):
+        from .url_registry import MongoStore
+
+        self.registry = UrlRegistry(MongoStore(database.collected_urls), project_id=project_id)
+        if window_hours <= 0:
+            raise ValueError("positive publication window required")
+        self.rows = database.collected_urls
+        from .url_registry import ensure_indexes
+        ensure_indexes(self.rows)
+        self.queue = database.incoming_urls
+        self.allowed = allowed
+        self.archive = CsvArchive(root)
+        self.project = project_id
+        self.window = window_hours
+
+    def reserve(self, url, *, now, published_at=None, source=""):
+        from .field_reports import public_url
+
+        query = parse_qsl(urlsplit(url).query, keep_blank_values=True)
+        if any(any(word in k.lower() for word in ("token", "password", "signature", "secret", "api_key", "session", "credential")) for k, _ in query):
+            raise ValueError("private URL parameter")
+        if not self.allowed(public_url(url)):
+            raise ValueError("outside approved collection scope")
+        return self.registry.reserve(url, now=now, published_at=published_at, source=source)
+
+    def complete(self, lease, *, ref: str, now, published_at=None):
+        """Fence stale workers by attempt number. Persist before materialising the queue."""
+        if not ref or not lease.may_fetch or lease.entry["project_id"] != self.project:
+            raise ValueError("invalid collection receipt")
+        query = {"project_id": self.project, "url_key": lease.url_key,
+                 "lease_token": lease.lease_token, "collected_at": None,
+                 "lease_until": {"$gt": now}}
+        patch = {"collected_at": now, "hold_since": now, "lease_token": None, "lease_until": None, "source_ref": ref,
+                 "queued": False, "published_at": published_at or lease.entry.get("published_at")}
+        if self.rows.update_one(query, {"$set": patch}).modified_count != 1:
+            return False
+        self.reconcile()
+        return True
+
+    def reconcile(self):
+        for row in self.rows.find({"project_id": self.project, "queued": False}):
+            self.queue.update_one({"_id": row["_id"]}, {"$setOnInsert": {
+                "project_id": self.project, "url_key": row["url_key"],
+                "source_ref": row["source_ref"]}}, upsert=True)
+            self.rows.update_one({"_id": row["_id"]}, {"$set": {"queued": True}})
+
+    def ready(self, now):
+        from .queue_expiry import _as_utc
+        from .url_registry import publication_freshness
+
+        self.reconcile()
+        rows = self.rows.find({"project_id": self.project, "queued": True,
+                               "status": "approved", "delivered": {"$ne": True}})
+        eligible = [r for r in rows if self.allowed(r["canonical_url"])
+                    and publication_freshness(r["published_at"], now,
+                    window_hours=self.window).value == "fresh"]
+        return sorted(eligible, key=lambda r: (-_as_utc(r["published_at"]).timestamp(), r["url_key"]))
+
+    def dispatch(self, destination, *, now):
+        """Crash-safe replay uses the same destination identity after any interrupted write."""
+        delivered = 0
+        for row in self.ready(now):
+            identity = {"_id": row["_id"], "project_id": self.project,
+                        "status": "approved", "delivered": {"$ne": True},
+                        "published_at": row["published_at"]}
+            if "outbox" not in row:
+                manifest = self.archive.write({**row, "promoted_at": now.isoformat()}, now=now)
+                event = {"project_id": self.project, "source_ref": row["source_ref"],
+                         "url_key": row["url_key"], "archive_sha256": manifest.sha256,
+                         "archive_path": manifest.path}
+                self.rows.update_one({**identity, "outbox": {"$exists": False}},
+                                     {"$set": {"outbox": event}})
+            current = self.rows.find_one(identity)
+            if not current:
+                continue
+            event = current["outbox"]
+            path = Path(event["archive_path"])
+            verify_archive(path)
+            if hashlib.sha256(path.read_bytes()).hexdigest() != event["archive_sha256"]:
+                raise OSError("outbox archive changed")
+            job = {k: event[k] for k in ("project_id", "source_ref", "url_key")}
+            result = destination.update_one({"_id": row["_id"]}, {"$setOnInsert": job}, upsert=True)
+            if destination.find_one({"_id": row["_id"], **job}) is None:
+                raise RuntimeError("destination identity conflict")
+            delivered += int(result.upserted_id is not None)
+            self.rows.update_one(identity, {"$set": {"delivered": True}})
+        return delivered
+
+    def snapshot(self, *, now):
+        """Archive pending and rejected rows even when expiry is disabled. Never purge."""
+        return archive_queue(self.rows.find({"project_id": self.project,
+                             "status": {"$in": ["pending", "not_approved", "expired"]}}),
+                             self.archive.root, now=now, tag="unapproved")
+
+    def collect(self, url, *, clock, fetch, source=""):
+        """Shared pull hook. fetch returns a durable reference and post timestamp."""
+        lease = self.reserve(url, now=clock(), source=source)
+        if not lease.may_fetch:
+            return False
+        try:
+            ref, date = fetch(url)
+        except Exception:
+            self.rows.update_one({"project_id": self.project, "url_key": lease.url_key,
+                                  "lease_token": lease.lease_token, "collected_at": None},
+                                 {"$set": {"lease_until": None, "lease_token": None, "last_error": "fetch_failed"}})
+            raise
+        return self.complete(lease, ref=ref, now=clock(), published_at=date)
+
+    def expire_held(self, *, now, ttl_days=0):
+        from .queue_expiry import plan_expiry
+
+        plan = plan_expiry(self.rows.find({"project_id": self.project}), now=now, ttl_days=ttl_days)
+        count = 0
+        for row in plan.candidates:
+            manifest = self.archive.write({**row, "status": "expired", "expired_at": now.isoformat()}, now=now)
+            count += self.rows.update_one(
+                {"_id": row["_id"], "project_id": self.project, "status": row["status"],
+                 "lease_until": row.get("lease_until"), "attempts": row["attempts"]},
+                {"$set": {"status": "expired", "expired_at": now,
+                          "expiry_archive": manifest.path}}).modified_count
+        return count
+
+    def handoff(self, record, *, now):
+        """Recheck the current decision before a live worker accepts a reference."""
+        from .handoff import build_handoff
+
+        url = record["source_url"]
+        row = self.registry.entry(url)
+        if not row or not row.get("delivered") or not self.allowed(url):
+            raise ValueError("no delivered reference in scope")
+        ok, reason = self.registry.may_process(url, now=now, window_hours=self.window)
+        if not ok:
+            raise ValueError(reason)
+        return build_handoff(record, project_id=self.project)
