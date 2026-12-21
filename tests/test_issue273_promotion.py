@@ -52,8 +52,10 @@ def _service(archive: object | None = None) -> PromotionService:
 
 
 def _approved(service: PromotionService, *, published: datetime | None = None) -> None:
-    service.registry.reserve(URL, now=NOW, published_at=published or NOW - timedelta(hours=1))
-    service.registry.mark_collected(URL, now=NOW)
+    lease = service.registry.reserve(
+        URL, now=NOW, published_at=published or NOW - timedelta(hours=1)
+    )
+    service.registry.mark_collected(URL, now=NOW, lease_token=lease.lease_token)
     service.registry.set_approval(URL, status=Status.APPROVED, now=NOW)
 
 
@@ -81,7 +83,9 @@ class PromotionGateTests(unittest.TestCase):
         service = _service()
         _approved(service)
         service.registry.store.update(
-            service.registry.entry(URL)["url_key"], {"published_at": None}
+            service.registry.project_id,
+            service.registry.entry(URL)["url_key"],
+            {"published_at": None},
         )
         outcome = service.promote(URL, now=NOW)
         self.assertIs(outcome.kind, PromotionKind.SKIPPED_NOT_FRESH)
@@ -100,10 +104,10 @@ class PromotionGateTests(unittest.TestCase):
         service = _service()
         _approved(service)
         key = service.registry.entry(URL)["url_key"]
-        service.destination.put(key, {"url_key": key})
+        service.destination.put_if_absent(service.identity(URL), {"url_key": key})
         outcome = service.promote(URL, now=NOW)
         self.assertIs(outcome.kind, PromotionKind.SKIPPED_ALREADY_PROMOTED)
-        self.assertFalse(service.outbox.has(key))
+        self.assertIsNone(service.outbox.get(service.identity(URL)))
 
     def test_archive_failure_prevents_promotion(self) -> None:
         service = _service(archive=_BrokenArchive())
@@ -181,10 +185,9 @@ class NoRefetchTests(unittest.TestCase):
     def test_promotion_does_not_reserve_the_url_again(self) -> None:
         service = _service()
         _approved(service)
-        key = service.registry.entry(URL)["url_key"]
-        before = service.registry.store.get(key)
+        before = service.registry.entry(URL)
         service.promote(URL, now=NOW)
-        after = service.registry.store.get(key)
+        after = service.registry.entry(URL)
         self.assertEqual(before["attempts"], after["attempts"])
         self.assertIsNotNone(after["collected_at"])
 

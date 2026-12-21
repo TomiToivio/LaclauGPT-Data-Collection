@@ -114,7 +114,7 @@ def plan_expiry(
             skipped.append((key, "lease_active"))
             continue
 
-        held_since = _as_utc(entry.get("hold_since")) or _as_utc(entry.get("first_seen_at"))
+        held_since = _as_utc(entry.get("hold_since"))
         if held_since is None:
             skipped.append((key, "hold_since_unknown"))
             continue
@@ -123,7 +123,9 @@ def plan_expiry(
             continue
         eligible.append((held_since, entry))  # type: ignore[arg-type]
 
-    eligible.sort(key=lambda pair: pair[0])
+    eligible.sort(
+        key=lambda pair: (pair[0], str(pair[1].get("url_key") or pair[1].get("_id") or ""))
+    )
     return ExpiryPlan(
         candidates=tuple(entry for _, entry in eligible[:batch_size]),
         skipped=tuple(skipped),
@@ -150,12 +152,17 @@ def expire(
     failed: list[tuple[str, str]] = []
     for entry in plan.candidates:
         key = str(entry.get("url_key") or entry.get("_id") or "")
+        if archive is None:
+            failed.append((key, "archive_required"))
+            continue
         try:
-            if archive is not None:
-                archive.write({**entry, "expired_at": now.isoformat(), "reason": REASON}, now=now)
-        except OSError as exc:
+            archive.write(
+                {**entry, "status": "expired", "expired_at": now.isoformat(), "reason": REASON},
+                now=now,
+            )
+        except OSError:
             # Archive failure prevents expiry, exactly as it prevents promotion.
-            failed.append((key, f"archive_error:{exc}"))
+            failed.append((key, "archive_error:write_or_verification_failed"))
             continue
         try:
             mark_expired(
