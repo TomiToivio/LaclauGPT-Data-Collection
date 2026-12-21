@@ -50,6 +50,17 @@ def test_extension_files_exist() -> None:
 def test_no_credentials_embedded() -> None:
     for js in sorted(EXTENSION_DIR.glob("*.js")):
         text = js.read_text(encoding="utf-8")
+        if js.name == "sidebar.js":
+            # Pairing needs a runtime bearer header and rejects URL userinfo.
+            # Exempt only those expressions, retaining the ban everywhere else.
+            header = 'Authorization:"Bearer "+token'
+            assert text.count(header) == 1
+            assert 'const token = el("token").value.trim();' in text
+            assert 'credentials:"omit"' in text and 'redirect:"error"' in text
+            assert "storage.local.set({token" not in text
+            text = text.replace(header, "").replace("origin.username || origin.password)", "").replace(
+                "url.username || url.password ||", ""
+            )
         lowered = text.lower()
         assert "authorization" not in lowered, js
         assert "api_key" not in lowered, js
