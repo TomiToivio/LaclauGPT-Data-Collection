@@ -17,7 +17,21 @@ from laclaugpt_data_collection.integrations.interoperability import (
 )
 from laclaugpt_data_collection.storage.local import SQLiteRecordStore
 
+from tests.fixtures import fourcat_import_v1 as fourcat_fixture
+from tests.fixtures import zeeschuimer_import_v1 as zeeschuimer_fixture
+
 FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def _write_fixture(tmp_path: Path, name: str, text: str) -> Path:
+    """Materialize raw fixture text (NDJSON/CSV) to a temp file for parsing.
+
+    The raw texts live in ``*_v1.py`` fixture modules because the public-tree
+    policy forbids tracking ``*.ndjson``/``*.csv`` files in the repository.
+    """
+    path = tmp_path / name
+    path.write_text(text, encoding="utf-8")
+    return path
 
 
 def test_4cat_import_preserves_identity_unicode_media_and_provenance(tmp_path) -> None:
@@ -175,8 +189,11 @@ def test_parquet_error_is_actionable_without_optional_dependency(tmp_path, monke
         assert (tmp_path / "records.parquet").exists()
 
 
-def test_zeeschuimer_ndjson_fixture_maps_lines_and_keeps_provenance() -> None:
-    records = read_external_records(FIXTURES / "zeeschuimer_import_v1.ndjson", tool="zeeschuimer")
+def test_zeeschuimer_ndjson_fixture_maps_lines_and_keeps_provenance(tmp_path) -> None:
+    zeeschuimer_file = _write_fixture(
+        tmp_path, "zeeschuimer_import_v1.ndjson", zeeschuimer_fixture.NDJSON_TEXT
+    )
+    records = read_external_records(zeeschuimer_file, tool="zeeschuimer")
 
     assert len(records) == 3
     assert [record.source_native_ids["zeeschuimer_id"] for record in records] == [
@@ -198,8 +215,11 @@ def test_zeeschuimer_ndjson_fixture_maps_lines_and_keeps_provenance() -> None:
     assert records[2].content.media_references == []
 
 
-def test_fourcat_csv_fixture_rows_map_with_native_ids_and_projections() -> None:
-    records = read_external_records(FIXTURES / "fourcat_import_v1.csv", tool="4cat")
+def test_fourcat_csv_fixture_rows_map_with_native_ids_and_projections(tmp_path) -> None:
+    fourcat_csv_file = _write_fixture(
+        tmp_path, "fourcat_import_v1.csv", fourcat_fixture.CSV_TEXT
+    )
+    records = read_external_records(fourcat_csv_file, tool="4cat")
 
     assert len(records) == 2
     assert records[0].source_native_ids["4cat_id"] == "fourcat-fx-1"
@@ -233,8 +253,12 @@ def test_fourcat_dataset_import_propagates_dataset_provenance() -> None:
 
 
 def test_reimport_is_stable_and_upsert_never_duplicates(tmp_path) -> None:
-    zeeschuimer_file = FIXTURES / "zeeschuimer_import_v1.ndjson"
-    fourcat_csv_file = FIXTURES / "fourcat_import_v1.csv"
+    zeeschuimer_file = _write_fixture(
+        tmp_path, "zeeschuimer_import_v1.ndjson", zeeschuimer_fixture.NDJSON_TEXT
+    )
+    fourcat_csv_file = _write_fixture(
+        tmp_path, "fourcat_import_v1.csv", fourcat_fixture.CSV_TEXT
+    )
     fourcat_dataset_file = FIXTURES / "fourcat_dataset_v1.json"
 
     def import_all() -> list:

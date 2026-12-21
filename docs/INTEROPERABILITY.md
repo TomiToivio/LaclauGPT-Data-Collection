@@ -135,9 +135,11 @@ Synthetic interchange fixtures live in `tests/fixtures/` and are exercised by `t
 
 | Fixture | Format | Tool | Contents |
 |---|---|---|---|
-| `zeeschuimer_import_v1.ndjson` | NDJSON, one browser-capture envelope per line | Zeeschuimer | 3 synthetic posts: Unicode/multimedia, two-media, text-only |
-| `fourcat_import_v1.csv` | CSV with source-specific columns | 4CAT | 2 synthetic rows, one with media, one without |
+| `zeeschuimer_import_v1.py` (`NDJSON_TEXT`) | NDJSON, one browser-capture envelope per line; materialized to a temp file in tests | Zeeschuimer | 3 synthetic posts: Unicode/multimedia, two-media, text-only |
+| `fourcat_import_v1.py` (`CSV_TEXT`) | CSV with source-specific columns; materialized to a temp file in tests | 4CAT | 2 synthetic rows, one with media, one without |
 | `fourcat_dataset_v1.json` | 4CAT dataset envelope (`dataset` + `items`) | 4CAT | dataset metadata + 2 synthetic items |
+
+The raw NDJSON/CSV texts live as constants in `*_v1.py` modules — the public-tree policy forbids tracking `*.ndjson`/`*.csv` files, so tests write them to `tmp_path` and read through `read_external_records` to exercise the real parsing paths.
 
 All fixture content is invented (`example.test` URLs, `SYNTHETIC FIXTURE` markers); no real research material is committed.
 
