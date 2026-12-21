@@ -1,0 +1,30 @@
+{
+  "fixture_version": "fourcat-dataset-v1",
+  "synthetic": true,
+  "dataset": {
+    "key": "fixture-dataset-key-0001",
+    "name": "SYNTHETIC FIXTURE 4CAT dataset",
+    "create_date": "2026-09-17T08:00:00Z",
+    "parameters": {"query": "tekoäly", "board": "synthetic-board", "mode": "search"}
+  },
+  "items": [
+    {
+      "id": "fourcat-fx-ds-1",
+      "platform": "telegram",
+      "url": "https://example.test/telegram/fourcat-fx-ds-1",
+      "author": "synthetic_author",
+      "timestamp": "2026-09-17T08:00:00Z",
+      "language": "fi",
+      "text": "SYNTHETIC FIXTURE: dataset item one"
+    },
+    {
+      "id": "fourcat-fx-ds-2",
+      "platform": "forum",
+      "url": "https://example.test/forum/fourcat-fx-ds-2",
+      "author": "synthetic_author",
+      "timestamp": "2026-09-16T09:00:00Z",
+      "language": "en",
+      "text": "SYNTHETIC FIXTURE: dataset item two"
+    }
+  ]
+}

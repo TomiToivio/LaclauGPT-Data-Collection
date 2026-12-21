@@ -56,6 +56,7 @@ The interoperability API lives in:
 ```python
 from laclaugpt_data_collection.integrations.interoperability import (
     export_4cat_projection,
+    import_4cat_dataset,
     import_4cat_record,
     import_dats_document,
     import_zeeschuimer_record,
@@ -127,6 +128,39 @@ complete envelope           -> raw_capture.payload
 ```
 
 The LaclauGPT Firefox extension remains isolated under `browser/`. JavaScript capture code must not become a dependency of the Python package. Canonical or 4CAT-style exports can be used to move browser-captured material into other research workflows.
+
+## Import fixtures and field-loss notes
+
+Synthetic interchange fixtures live in `tests/fixtures/` and are exercised by `tests/test_external_interoperability.py`:
+
+| Fixture | Format | Tool | Contents |
+|---|---|---|---|
+| `zeeschuimer_import_v1.ndjson` | NDJSON, one browser-capture envelope per line | Zeeschuimer | 3 synthetic posts: Unicode/multimedia, two-media, text-only |
+| `fourcat_import_v1.csv` | CSV with source-specific columns | 4CAT | 2 synthetic rows, one with media, one without |
+| `fourcat_dataset_v1.json` | 4CAT dataset envelope (`dataset` + `items`) | 4CAT | dataset metadata + 2 synthetic items |
+
+All fixture content is invented (`example.test` URLs, `SYNTHETIC FIXTURE` markers); no real research material is committed.
+
+### Native vs projected fields
+
+`FIELD_MAPPINGS` in the interoperability module documents, per tool, which external fields are **native** (they land in a canonical section) and which are **projected** (they have no canonical slot):
+
+- **Native** fields map into canonical sections: identity → `source_url` / `source_native_ids`, text → `content.text`, times → `source.created_at` / `source.collected_at`, media → `content.media_references`.
+- **Projected** fields survive in the envelope only: `raw_capture.payload` is the lossless native container, and collection-context metadata (dataset key, sampling) is hoisted into `provenance.metadata["sampling"]` and `provenance.metadata["dataset_key"]`.
+
+The raw capture is always lossless; the flat 4CAT projection (`export_4cat_projection`) is the only deliberately lossy surface. `import_4cat_dataset()` maps a 4CAT JSON dataset export (`dataset`/`parameters` header + per-item rows) to a list of canonical records and merges dataset-level provenance (key, query, parameters) into every record; item-level sampling values win over dataset-level defaults.
+
+### Field-loss notes
+
+- Re-importing the same fixture is idempotent: records carry the same stable `dedup_key` (`source_url`), and an upserting store never creates duplicates.
+- Missing fields degrade gracefully: an absent text/media/timestamp imports as an empty text section with no media references; a record without a URL or a stable external ID is rejected instead of being assigned a random identity.
+- A bare `query` column in a 4CAT CSV row is preserved in `raw_capture.payload` but is not hoisted into `provenance.metadata.sampling`; dataset-level queries in a JSON dataset export (`parameters.query`) are.
+- Nested media objects need JSON/JSONL/NDJSON interchange; a CSV cell is treated as a single flat media URL.
+- The flat 4CAT projection drops envelope-only fields by design; every field always remains in `raw_capture.payload` of the canonical record.
+
+*This section was edited collaboratively by Tomi Toivio (tomi.toivio@helsinki.fi) + LaclauGPT + Language + Internet.*
+
+AI (愛) - Don't Collapse The Wave Function!
 
 ## DATS document mapping
 
