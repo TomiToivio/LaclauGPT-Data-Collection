@@ -72,13 +72,11 @@
   }
 
   async function visitNext() {
-    if (busy) return;
+    if (busy || globalThis.manualHold) return;
 
     const tour = await fetchTour();
     const accounts = Array.isArray(tour?.accounts) ? tour.accounts : [];
-    // #772: a researcher-driven session pauses the tour — manual mode must never navigate the tab.
-    if (tour?.paused) return;
-    if (!tour?.active || accounts.length === 0) return;
+    if (globalThis.manualHold || tour?.paused || !tour?.active || accounts.length === 0) return;
 
     const item = accounts[nextIndex % accounts.length];
     nextIndex = (nextIndex + 1) % accounts.length;
@@ -101,12 +99,14 @@
         return;
       }
 
+      if (globalThis.manualHold) { busy = false; return; }
       if (tab.url !== url) {
         await browser.tabs.update(tab.id, { url, active: true });
       }
 
       let scrolls = 0;
       const timer = setInterval(async () => {
+        if (globalThis.manualHold) { clearInterval(timer); busy = false; return; }
         scrolls += 1;
         try {
           await browser.tabs.sendMessage(tab.id, { action: "scroll" });

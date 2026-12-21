@@ -11,12 +11,11 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import re
 import struct
 import subprocess
 import threading
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable
@@ -28,17 +27,6 @@ from .attribution import match_account
 from .capture import BrowserCapture
 from .collectors.platforms import PARSERS, tiktok_extras
 from .config import Settings
-from .ethnography_session import (
-    EthnographySession,
-    SessionHoldError,
-    SessionState,
-    Target,
-    new_session,
-)
-from .ethnography_session import (
-    Observation as EthnographyObservation,
-)
-from .field_reports import FieldReport, compute_report_id
 from .immediate_media import ImmediateMediaQueue
 from .media import CaptureTimeMediaHandoff, is_tiktok_media_host
 from .models import CanonicalRecord, CollectionProvenance, MediaReference, NormalizedRecord
@@ -253,38 +241,6 @@ def status_payload(server: Any) -> dict[str, Any]:
     }
 
 
-def _load_session_tokens() -> dict[str, dict[str, Any]]:
-    """Short-lived, revocable researcher session tokens, supplied out of band (#772).
-
-    ``LACLAUGPT_ETHNOGRAPHY_TOKENS`` is a JSON object mapping token -> grant
-    (``project``, optional ``researcher``, optional ISO ``expires_at``,
-    optional ``revoked``). Absent or malformed, the server simply has no
-    grants and every session endpoint answers 403 — it never invents one.
-    """
-    raw = os.environ.get("LACLAUGPT_ETHNOGRAPHY_TOKENS", "").strip()
-    if not raw:
-        return {}
-    try:
-        parsed = json.loads(raw)
-    except (json.JSONDecodeError, UnicodeDecodeError):
-        return {}
-    if not isinstance(parsed, dict):
-        return {}
-    grants: dict[str, dict[str, Any]] = {}
-    for token, grant in parsed.items():
-        if not isinstance(token, str) or not token.strip() or not isinstance(grant, dict):
-            continue
-        normalised = dict(grant)
-        expires = normalised.get("expires_at")
-        if isinstance(expires, str):
-            try:
-                normalised["expires_at"] = datetime.fromisoformat(expires.replace("Z", "+00:00"))
-            except ValueError:
-                continue
-        grants[token] = normalised
-    return grants
-
-
 class CaptureServer(ThreadingHTTPServer):
     """HTTP endpoints: /capture, /ping, /tour and /status."""
 
@@ -302,7 +258,9 @@ class CaptureServer(ThreadingHTTPServer):
         machine: str | None = None,
         media_backend: Any | None = None,
         collection_id: str = "",
+        manual_capture: Any | None = None,
     ) -> None:
+        self.manual_capture = manual_capture
         # Loopback is the contract; a WSL2 guest talking to a Windows browser is the one case where
         # the two loopbacks are different machines, and the operator has to ask for that explicitly.
         if host not in {"127.0.0.1", "localhost", "::1"} and not allow_bridge:
@@ -348,12 +306,6 @@ class CaptureServer(ThreadingHTTPServer):
         self.project_id = project_id.strip()
         self.publishers = publisher_rows(Settings(_env_file=None).ai26_source_inventory_path) if self.project_id == "ai26" else {}
         self.publisher_outcomes = {}
-        # #772: researcher-driven sessions. A held session pauses the automated tour; nothing is
-        # eligible for the collection handoff until a human field report is submitted. Tokens are
-        # short-lived and revocable, supplied out of band (env JSON), never baked into the add-on.
-        self.sessions: dict[str, EthnographySession] = {}
-        self.session_handoffs: dict[str, str] = {}
-        self.session_tokens: dict[str, dict[str, Any]] = _load_session_tokens()
         self.machine = machine if machine is not None else Settings(_env_file=None).machine
         self.lock = threading.RLock()
         self._tz = self._load_timezone(self.cfg.timezone)
@@ -372,23 +324,9 @@ class CaptureServer(ThreadingHTTPServer):
     def active(self) -> bool:
         return self.cfg.in_window(self.local_today())
 
-    def any_session_holds_tour(self) -> bool:
-        """True while a researcher is driving: the tour must not navigate their tab (#772)."""
-        return any(session.tour_paused for session in self.sessions.values())
-
-    def session_token(self, token: str) -> dict[str, Any] | None:
-        """Return the token grant when it is live (present, unrevoked, unexpired)."""
-        grant = self.session_tokens.get(token or "")
-        if grant is None or grant.get("revoked"):
-            return None
-        expires = grant.get("expires_at")
-        if expires is not None and datetime.now(timezone.utc) > expires:
-            return None
-        return grant
-
     def tour_accounts(self) -> list[dict]:
         """Return one navigation row per configured account page URL."""
-        if not self.active() or self.any_session_holds_tour():
+        if not self.active():
             return []
         rows: list[dict] = []
         for account in self.cfg.accounts():
@@ -427,10 +365,36 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):  # noqa: N802
         path = self.path.split("?", 1)[0]
-        length = int(self.headers.get("Content-Length") or 0)
-        if path.startswith("/ethnography/"):
-            self._ethnography(path, length)
+        if path == "/ethnography/session":
+            from .de_access import AccessDenied, TokenError
+            from .ethnography_session import SessionHoldError
+
+            service = getattr(self.server, "manual_capture", None)
+            if service is None:
+                self._json(404, {"error": "manual sessions disabled"})
+                return
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 32768:
+                    self._json(413, {"error": "invalid size"})
+                    return
+                auth = self.headers.get("Authorization", "")
+                if not auth.startswith("Bearer "):
+                    raise AccessDenied("missing bearer")
+                body = json.loads(self.rfile.read(size))
+                if not isinstance(body, dict):
+                    raise ValueError
+                result = service.request(auth[7:], body)
+            except (AccessDenied, TokenError):
+                self._json(403, {"error": "pairing denied"})
+            except (ValueError, KeyError, TypeError, AttributeError, SessionHoldError, RecursionError):
+                self._json(400, {"error": "invalid or expired session request"})
+            except Exception:
+                self._json(503, {"error": "private store unavailable, retry"})
+            else:
+                self._json(200, result)
             return
+        length = int(self.headers.get("Content-Length") or 0)
         if path == "/media-capture":
             self._capture_media(length)
             return
@@ -528,187 +492,24 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path == "/tour":
             cfg = self.server.cfg
-            paused = self.server.any_session_holds_tour()
+            service = getattr(self.server, "manual_capture", None)
+            paused = bool(service and service.paused())
             self._json(
                 200,
                 {
                     "active": self.server.active(),
-                    "paused": paused,
                     "date": str(self.server.local_today()),
                     "study": cfg.study,
-                    "accounts": self.server.tour_accounts(),
+                    "paused": paused,
+                    "accounts": [] if paused else self.server.tour_accounts(),
                     "window": {"start": str(cfg.start), "end": str(cfg.end)},
                     "timezone": cfg.timezone,
                 },
             )
         elif path == "/status":
             self._json(200, status_payload(self.server))
-        elif path == "/ethnography/status":
-            self._ethnography_status()
         else:
             self._json(404, {"error": "not found"})
-
-    # -- researcher session endpoints (#772) ---------------------------------------------------
-    MAX_ETHNOGRAPHY_BYTES = 262_144
-
-    def _ethnography_status(self) -> None:
-        query = urlsplit(self.path).query
-        session_id = ""
-        for part in query.split("&"):
-            if part.startswith("session_id="):
-                session_id = part.split("=", 1)[1]
-        session = self.server.sessions.get(session_id)
-        if session is None:
-            self._json(404, {"error": "unknown session"})
-            return
-        self._json(
-            200,
-            {
-                "session_id": session.session_id,
-                "state": session.state.value,
-                "tour_paused": session.tour_paused,
-                "observations": len(session.observations),
-                "duplicates_ignored": session.duplicates_ignored,
-                "relevant": sum(1 for obs in session.observations if obs.relevant),
-                "expires_at": session.expires_at.isoformat() if session.expires_at else None,
-                "report_id": session.report_id,
-                "released": session.released,
-                "handoff_key": self.server.session_handoffs.get(session.session_id),
-            },
-        )
-
-    def _ethnography(self, path: str, length: int) -> None:
-        """Session lifecycle behind the existing capture interface and its authorization."""
-        if not 0 < length <= self.MAX_ETHNOGRAPHY_BYTES:
-            self._json(413, {"error": "invalid session payload length"})
-            return
-        token = self.headers.get("X-LaclauGPT-Session-Token", "")
-        grant = self.server.session_token(token)
-        if grant is None:
-            self._json(403, {"error": "session token required"})
-            return
-        try:
-            body = json.loads(self.rfile.read(length))
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            self._json(400, {"error": "bad json"})
-            return
-        if not isinstance(body, dict):
-            self._json(400, {"error": "body must be an object"})
-            return
-        try:
-            with self.server.lock:
-                payload = self._ethnography_action(path, body, grant)
-        except SessionHoldError as exc:
-            self._json(409, {"error": str(exc)[:300]})
-            return
-        except (KeyError, TypeError, ValueError) as exc:
-            self._json(400, {"error": str(exc)[:300]})
-            return
-        self._json(200, payload)
-
-    def _ethnography_action(self, path: str, body: dict[str, Any], grant: dict[str, Any]) -> dict[str, Any]:
-        sessions = self.server.sessions
-        if path == "/ethnography/session":
-            project = str(body.get("project") or "")
-            if project != grant.get("project"):
-                raise SessionHoldError("token is not scoped to this project")
-            session = new_session(
-                session_id=body["session_id"],
-                project=project,
-                dataset=str(body.get("dataset") or ""),
-                researcher=str(body.get("researcher") or ""),
-                study=body["study"],
-                ttl_hours=body.get("ttl_hours", 12.0),
-            )
-            sessions[session.session_id] = session
-            return {
-                "session_id": session.session_id,
-                "state": session.state.value,
-                "tour_paused": session.tour_paused,
-                "expires_at": session.expires_at.isoformat() if session.expires_at else None,
-            }
-
-        session = sessions.get(str(body.get("session_id") or ""))
-        if session is None or session.project != grant.get("project"):
-            raise SessionHoldError("unknown session for this project")
-        if session.expires_at is not None and datetime.now(timezone.utc) > session.expires_at:
-            sessions[session.session_id] = session.expire()
-            raise SessionHoldError("session expired")
-
-        if path == "/ethnography/observation":
-            if session.state is not SessionState.OPEN:
-                raise SessionHoldError(f"capture is not legal in state {session.state.value!r}")
-            observation = EthnographyObservation(
-                observation_id=body["observation_id"],
-                platform=body["platform"],
-                source_url=body["source_url"],
-                target=Target(**body["target"]),
-                encounter_index=body["encounter_index"],
-                encountered_at=body["encountered_at"],
-                relevant=bool(body.get("relevant", False)),
-            )
-            updated = session.capture(observation)
-            sessions[updated.session_id] = updated
-            return {
-                "session_id": updated.session_id,
-                "state": updated.state.value,
-                "observations": len(updated.observations),
-                "duplicates_ignored": updated.duplicates_ignored,
-            }
-
-        if path == "/ethnography/stop":
-            updated = session.stop()
-            sessions[updated.session_id] = updated
-            return {
-                "session_id": updated.session_id,
-                "state": updated.state.value,
-                "observations": len(updated.observations),
-                "tour_paused": updated.tour_paused,
-            }
-
-        if path == "/ethnography/discard":
-            updated = session.discard(reason=str(body.get("reason") or "researcher discarded the session"))
-            sessions[updated.session_id] = updated
-            return {"session_id": updated.session_id, "state": updated.state.value, "released": False}
-
-        if path == "/ethnography/report":
-            report_body = dict(body["report"])
-            if not report_body.get("report_id"):
-                studies = report_body.get("studies") or [session.study]
-                report_date = report_body["report_date"]
-                if isinstance(report_date, str):
-                    report_date = date.fromisoformat(report_date)
-                report_body["report_id"] = compute_report_id(
-                    task_id=report_body["task_id"],
-                    report_date=report_date,
-                    author_type=(report_body.get("author") or {}).get("type", "human"),
-                    studies=studies,
-                )
-            report = FieldReport.model_validate(report_body)
-            # A lost acknowledgement must retry to the same receipt, not a second release.
-            if session.state is SessionState.SUBMITTED and session.report_id == report.report_id:
-                return {
-                    "session_id": session.session_id,
-                    "state": session.state.value,
-                    "report_id": session.report_id,
-                    "handoff_key": self.server.session_handoffs.get(session.session_id),
-                    "eligible_observations": len(session.eligible()),
-                    "already_released": True,
-                }
-            updated = session.submit(report)
-            decision = updated.release()
-            sessions[updated.session_id] = updated
-            self.server.session_handoffs[updated.session_id] = decision.handoff_key
-            return {
-                "session_id": updated.session_id,
-                "state": updated.state.value,
-                "report_id": updated.report_id,
-                "handoff_key": decision.handoff_key,
-                "eligible_observations": len(decision.observations),
-                "already_released": decision.already_released,
-            }
-
-        raise ValueError(f"unknown ethnography action: {path!r}")
 
     def _capture_media(self, length: int) -> None:
         """Accept length-prefixed metadata plus browser-authorized media bytes."""

@@ -17,11 +17,13 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import mongomock
 import pytest
 
 from laclaugpt_data_collection.capture_server import CaptureServer
+from laclaugpt_data_collection.de_access import mint_token, token_id_of
+from laclaugpt_data_collection.ethnography_session import ManualCapture
 
-TOKEN = "synthetic-session-token"
 STUDY_YAML = """\
 study: ai26
 timezone: UTC
@@ -49,12 +51,48 @@ groups:
 """
 
 
+SID = "a" * 32
+URL = "https://x.com/synthetic/status/123"
+NOW = datetime(2026, 1, 1, 23, 59, tzinfo=timezone.utc)
+SECRET = "synthetic-only"
+REPORT = {
+    k: "synthetic " + k
+    for k in (
+        "objective",
+        "context",
+        "selection",
+        "observations",
+        "interpretation",
+        "exclusions",
+        "limitations",
+    )
+}
+
+
+def token(owner="writer", project="study", now=NOW):
+    return mint_token(
+        secret=SECRET, researcher=owner, project=project, dataset="test", session_id=SID, now=now
+    )
+
+
 @pytest.fixture()
 def server(tmp_path: Path):
     study = tmp_path / "study.yaml"
     study.write_text(STUDY_YAML, encoding="utf-8")
+    db = mongomock.MongoClient().private
     srv = CaptureServer(str(study), str(tmp_path / "data"), host="127.0.0.1", port=0)
-    srv.session_tokens = {TOKEN: {"project": "ai26", "researcher": "synthetic"}}
+    srv.time = NOW
+    srv.manual_capture = ManualCapture(
+        db,
+        project="study",
+        dataset="test",
+        study="ai26",
+        secret=SECRET,
+        memberships={"study": ["writer", "other"]},
+        revoked=set(),
+        approved={URL: ("x", "123", "stable")},
+        clock=lambda: srv.time,
+    )
     thread = threading.Thread(target=srv.serve_forever, daemon=True)
     thread.start()
     yield srv
@@ -62,190 +100,134 @@ def server(tmp_path: Path):
     srv.server_close()
 
 
-def _call(server: CaptureServer, path: str, body: dict | None, token: str | None = TOKEN):
-    url = f"http://127.0.0.1:{server.server_address[1]}{path}"
-    data = json.dumps(body or {}).encode("utf-8")
-    request = urllib.request.Request(url, data=data, method="POST")
-    request.add_header("Content-Type", "application/json")
-    if token is not None:
-        request.add_header("X-LaclauGPT-Session-Token", token)
-    try:
-        with urllib.request.urlopen(request, timeout=10) as response:
-            return response.status, json.loads(response.read() or b"{}")
-    except urllib.error.HTTPError as exc:
-        return exc.code, json.loads(exc.read() or b"{}")
-
-
-def _get(server: CaptureServer, path: str):
-    url = f"http://127.0.0.1:{server.server_address[1]}{path}"
-    with urllib.request.urlopen(url, timeout=10) as response:
-        return json.loads(response.read() or b"{}")
-
-
-def _start(server, session_id="ab" * 16, project="ai26", study="ai26", ttl_hours=12.0, token=TOKEN):
-    return _call(
-        server,
-        "/ethnography/session",
-        {
-            "session_id": session_id,
-            "project": project,
-            "dataset": "synthetic-dataset",
-            "researcher": "synthetic",
-            "study": study,
-            "ttl_hours": ttl_hours,
-        },
-        token=token,
+def call(srv, action, auth=None, status=200, **kw):
+    url = f"http://127.0.0.1:{srv.server_address[1]}/ethnography/session"
+    data = json.dumps({"action": action, "study": "ai26", "session": SID, **kw}).encode()
+    req = urllib.request.Request(
+        url, data=data, headers={"Authorization": "Bearer " + (auth or token())}
     )
+    try:
+        with urllib.request.urlopen(req, timeout=4) as response:
+            assert response.status == status
+            return json.load(response)
+    except urllib.error.HTTPError as error:
+        assert error.code == status
 
 
-def _observation(index: int, stable_id: str | None = None, label: str = "@synthetic_account"):
-    stable_id = stable_id or f"synthetic-{index}"
-    material = f"observation:{index}:{stable_id}:{label}"
-    import hashlib
+def test_hold_notes_and_resumable_handoff(server):
+    service = server.manual_capture
+    db = service.db
+    call(server, "start")
+    with urllib.request.urlopen(f"http://127.0.0.1:{server.server_address[1]}/tour") as page:
+        assert json.load(page)["paused"]
+    for _ in range(2):
+        result = call(server, "observe", url=URL, context="feed")
+        assert len(result["items"]) == 1
+    for kind in ("account", "post"):
+        call(server, "note", kind=kind, text="private", observation=result["items"][0]["id"])
+    assert db.manual_account_notes.find_one()["target"] == "stable"
+    assert db.manual_post_notes.find_one()["target"] == "123"
+    call(server, "submit", manifest="wrong", report=REPORT, status=400)
+    server.time += timedelta(minutes=2)
+    manifest = call(server, "stop")["manifest"]
+    call(server, "observe", url=URL, context="feed", status=400)
+    call(server, "submit", manifest="wrong", report=REPORT, status=400)
+    call(server, "submit", manifest=manifest, report={}, status=400)
+    assert db.collection_jobs.count_documents({}) == 0
+    from unittest.mock import patch
 
-    return {
-        "observation_id": hashlib.sha256(material.encode()).hexdigest()[:32],
-        "platform": "x",
-        "source_url": f"https://x.com/synthetic_account/status/{1000 + index}",
-        "target": {"kind": "post", "stable_id": stable_id, "label": label},
-        "encounter_index": index,
-        "encountered_at": datetime.now(timezone.utc).isoformat(),
-    }
-
-
-def _report(session_study="ai26", author_type="human"):
-    now = datetime.now(timezone.utc)
-    return {
-        "task_id": "synthetic-ethnography-task",
-        "report_date": now.date().isoformat(),
-        "window_start": (now - timedelta(hours=1)).isoformat(),
-        "window_end": (now + timedelta(hours=1)).isoformat(),
-        "author": {"type": author_type, "reference": "synthetic-researcher"},
-        "studies": [session_study],
-        "methods": "synthetic local session",
-        "observations": [],
-    }
-
-
-def test_session_endpoints_require_a_live_token(server):
-    status, payload = _start(server, token=None)
-    assert status == 403 and "token" in payload["error"]
-    status, _ = _start(server, token="wrong-token")
-    assert status == 403
+    with patch.object(service.jobs, "enqueue", side_effect=OSError):
+        call(server, "submit", manifest=manifest, report=REPORT, status=503)
+    receipt = call(server, "submit", manifest=manifest, report=REPORT)["receipt"]
+    assert call(server, "submit", manifest=manifest, report=REPORT)["receipt"] == receipt
+    call(server, "submit", manifest=manifest, report={**REPORT, "objective": "changed"}, status=400)
+    assert db.collection_jobs.count_documents({}) == db.manual_reports.count_documents({}) == 1
+    assert "private" not in str(db.collection_jobs.find_one())
+    assert not service.paused()
 
 
-def test_open_session_pauses_the_tour_until_discarded(server):
-    before = _get(server, "/tour")
-    assert before["paused"] is False
+def test_scope_and_expiry(server):
+    call(server, "start", auth="bad", status=403)
+    call(server, "start")
+    call(server, "status", auth=token(project="elsewhere"), status=403)
+    call(server, "status", auth=token("other"), status=400)
+    call(server, "status", session="b" * 32, status=403)
+    call(server, "status", study="fi27", status=400)
+    call(server, "observe", url="https://x.com/messages", context="feed", status=400)
+    call(server, "observe", url=URL, context="feed", raw="x" * 33000, status=413)
+    call(server, "observe", url=URL, context="feed", headers={}, status=400)
+    bad = token()
+    server.manual_capture.revoked.add(token_id_of(bad))
+    call(server, "stop", auth=bad, status=403)
+    server.time += timedelta(hours=13)
+    call(server, "status", status=403)
+    call(server, "stop", auth=token(now=server.time), status=400)
+    assert not server.manual_capture.db.collection_jobs.find_one()
 
-    status, payload = _start(server)
-    assert status == 200 and payload["tour_paused"] is True
 
-    paused = _get(server, "/tour")
-    assert paused["paused"] is True
-    assert paused["accounts"] == []  # no auto-navigation during manual mode
-
-    session_id = payload["session_id"]
-    status, _ = _call(server, "/ethnography/discard", {"session_id": session_id})
-    assert status == 200
-    assert _get(server, "/tour")["paused"] is False
+def test_empty_session(server):
+    call(server, "start")
+    server.time += timedelta(seconds=3)
+    manifest = call(server, "stop")["manifest"]
+    call(server, "submit", manifest=manifest, report=REPORT, status=400)
+    call(server, "discard")
+    assert not server.manual_capture.db.collection_jobs.find_one()
 
 
-def test_observations_are_held_until_a_report_is_submitted(server):
-    _, started = _start(server)
-    sid = started["session_id"]
+def test_membership_revocation_and_note_identity(server):
+    service = server.manual_capture
+    call(server, "start")
+    item = call(server, "observe", url=URL, context="profile")["items"][0]
+    call(server, "note", kind="account", text="private", observation=item["id"])
+    assert not service.reviewed_account_notes(token(), "x", "stable")
+    service.db.manual_account_notes.update_one({}, {"$set": {"review": "accepted"}})
+    renamed = "https://x.com/renamed/status/456"
+    service.approved[renamed] = ("x", "456", "stable")
+    call(server, "observe", url=renamed, context="profile")
+    assert len(service.reviewed_account_notes(token(), "x", service.approved[renamed][2])) == 1
+    assert not service.reviewed_account_notes(token(), "instagram", "stable")
+    assert not service.reviewed_account_notes(token(), "x", "renamed")
+    service.memberships.clear()
+    call(server, "status", status=403)
 
-    for index in (0, 1):
-        status, payload = _call(server, "/ethnography/observation", {"session_id": sid, **_observation(index)})
-        assert status == 200 and payload["observations"] == index + 1
 
-    # A renamed account is the same target, not a new observation.
-    status, payload = _call(
-        server,
-        "/ethnography/observation",
-        {"session_id": sid, **_observation(2, stable_id="synthetic-0", label="@renamed_handle")},
+def test_navigation_is_inert_even_if_hold_starts_during_a_tour():
+    import shutil
+    import subprocess
+
+    if not shutil.which("node"):
+        pytest.skip("Node is optional")
+    nav = Path(__file__).resolve().parents[1] / "browser/firefox/navigation.js"
+    subprocess.run(
+        [
+            "node",
+            "-e",
+            """
+const assert = require("node:assert/strict");
+let next, moves = 0, requests = 0;
+global.setInterval = fn => { next = fn; };
+global.browser = { tabs: {
+  query: async () => [{id:1, url:"https://example.org/"}],
+  update: async () => { moves++; },
+  sendMessage: async () => { moves++; }
+}};
+global.LaclauGPTBackend = { request: async () => {
+  requests++;
+  global.manualHold = true;
+  return {ok:true,json:async()=>({active:true,accounts:[{url:"https://example.org/post"}]})};
+}};
+require(process.argv[1]);
+(async () => {
+  global.manualHold = true;
+  await next();
+  assert.equal(requests,0);
+  global.manualHold = false;
+  await next();
+  assert.equal(requests,1);
+  assert.equal(moves,0);
+})().catch(err=>{console.error(err); process.exitCode=1;});
+""",
+            str(nav),
+        ],
+        check=True,
     )
-    assert status == 200 and payload["duplicates_ignored"] == 1
-
-    # Nothing is eligible before submit.
-    assert _get(server, f"/ethnography/status?session_id={sid}")["released"] is False
-    assert _call(server, "/ethnography/report", {"session_id": sid, "report": _report()})[0] == 409
-
-    status, stopped = _call(server, "/ethnography/stop", {"session_id": sid})
-    assert status == 200 and stopped["state"] == "stopped_awaiting_report"
-
-    status, receipt = _call(server, "/ethnography/report", {"session_id": sid, "report": _report()})
-    assert status == 200 and receipt["state"] == "submitted"
-    assert receipt["eligible_observations"] == 2
-    assert receipt["already_released"] is False
-
-    status = _get(server, f"/ethnography/status?session_id={sid}")
-    assert status["state"] == "submitted"
-    # The endpoint issues the release authorization; enqueueing itself is the existing
-    # Collection handoff's job, so `released` stays false until that consumer marks it.
-    assert status["released"] is False
-    assert status["handoff_key"] == receipt["handoff_key"]
-
-
-def test_lost_acknowledgement_retry_is_idempotent(server):
-    _, started = _start(server)
-    sid = started["session_id"]
-    _call(server, "/ethnography/observation", {"session_id": sid, **_observation(0)})
-    _call(server, "/ethnography/stop", {"session_id": sid})
-
-    first = _call(server, "/ethnography/report", {"session_id": sid, "report": _report()})[1]
-    second = _call(server, "/ethnography/report", {"session_id": sid, "report": _report()})[1]
-    assert second["already_released"] is True
-    assert second["handoff_key"] == first["handoff_key"]
-    assert second["report_id"] == first["report_id"]
-
-
-def test_cross_project_and_wrong_study_are_refused(server):
-    status, _ = _start(server, project="other-project")
-    assert status == 409
-
-    _, started = _start(server)
-    sid = started["session_id"]
-    _call(server, "/ethnography/stop", {"session_id": sid})
-    status, _ = _call(server, "/ethnography/report", {"session_id": sid, "report": _report(session_study="fi27")})
-    assert status == 409
-
-
-def test_expired_session_discards_and_refuses_actions(server):
-    _, started = _start(server, ttl_hours=0.0)
-    sid = started["session_id"]
-    status, payload = _call(server, "/ethnography/observation", {"session_id": sid, **_observation(0)})
-    assert status == 409 and "expired" in payload["error"]
-    assert server.sessions[sid].state.value == "discarded"
-
-
-def test_malformed_and_oversized_bodies_are_rejected(server):
-    url = f"http://127.0.0.1:{server.server_address[1]}/ethnography/session"
-    request = urllib.request.Request(url, data=b"{not json", method="POST")
-    request.add_header("Content-Type", "application/json")
-    request.add_header("X-LaclauGPT-Session-Token", TOKEN)
-    try:
-        urllib.request.urlopen(request, timeout=10)
-        raise AssertionError("expected 400")
-    except urllib.error.HTTPError as exc:
-        assert exc.code == 400
-
-    oversized = json.dumps({"session_id": "ab" * 16, "pad": "x" * 300_000}).encode()
-    request = urllib.request.Request(url, data=oversized, method="POST")
-    request.add_header("Content-Type", "application/json")
-    request.add_header("X-LaclauGPT-Session-Token", TOKEN)
-    try:
-        urllib.request.urlopen(request, timeout=10)
-        raise AssertionError("expected 413")
-    except urllib.error.HTTPError as exc:
-        assert exc.code == 413
-
-
-def test_empty_session_can_submit_and_releases_nothing(server):
-    _, started = _start(server)
-    sid = started["session_id"]
-    _call(server, "/ethnography/stop", {"session_id": sid})
-    status, receipt = _call(server, "/ethnography/report", {"session_id": sid, "report": _report()})
-    assert status == 200
-    assert receipt["eligible_observations"] == 0
-    assert receipt["already_released"] is False

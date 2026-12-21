@@ -1,175 +1,87 @@
-/**
- * LaclauGPT Collector — researcher session sidebar (#772).
- *
- * Drives the session hold through the local capture server's /ethnography/*
- * endpoints. The sidebar never decides eligibility: opening a session pauses
- * the automated tour server-side, stopping freezes the observation set, and
- * only a validated, human-written field report releases it through the
- * existing collection handoff.
- *
- * The session token is pasted by the researcher and kept in extension storage;
- * it is never baked into the add-on and never logged.
- */
-
-(() => {
-  "use strict";
-
-  const BASE = "http://127.0.0.1:8765";
-  const STORE_KEY = "laclaugpt.ethnography.session";
-
-  const el = (id) => document.getElementById(id);
-  const statusLine = el("status");
-  const receipt = el("receipt");
-
-  const show = (text, error) => {
-    statusLine.textContent = text;
-    statusLine.className = error ? "error" : "muted";
-  };
-
-  const sessionId = () => {
-    const bytes = new Uint8Array(16);
-    crypto.getRandomValues(bytes);
-    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
-  };
-
-  const loadState = async () => {
-    try {
-      return await browser.storage.local.get(STORE_KEY);
-    } catch {
-      return {};
-    }
-  };
-
-  const saveState = async (state) => {
-    try {
-      await browser.storage.local.set({ [STORE_KEY]: state });
-    } catch (err) {
-      show(`storage unavailable: ${err}`, true);
-    }
-  };
-
-  const call = async (path, body) => {
-    const token = el("token").value.trim();
-    const response = await fetch(`${BASE}${path}`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-LaclauGPT-Session-Token": token,
-      },
-      body: JSON.stringify(body),
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || `HTTP ${response.status}`);
-    return payload;
-  };
-
-  const refresh = async () => {
-    const state = await loadState();
-    const current = state[STORE_KEY];
-    if (!current?.session_id) {
-      show("no session");
-      return;
-    }
-    const response = await fetch(
-      `${BASE}/ethnography/status?session_id=${encodeURIComponent(current.session_id)}`
-    );
-    if (!response.ok) {
-      show("session not known to the server");
-      return;
-    }
-    const payload = await response.json();
-    show(
-      `${payload.state} · ${payload.observations} captured · ${payload.duplicates_ignored} repeat(s) ignored` +
-        (payload.tour_paused ? " · tour paused" : "")
-    );
-  };
-
-  el("start").addEventListener("click", async () => {
-    try {
-      const id = sessionId();
-      const payload = await call("/ethnography/session", {
-        session_id: id,
-        project: el("project").value.trim(),
-        dataset: el("dataset").value.trim(),
-        researcher: el("researcher").value.trim(),
-        study: el("study").value,
-      });
-      await saveState({ [STORE_KEY]: { session_id: payload.session_id, study: el("study").value } });
-      receipt.textContent = "";
-      await refresh();
-    } catch (err) {
-      show(`start failed: ${err.message}`, true);
-    }
+"use strict";
+const el = id => document.getElementById(id);
+let frozen, running = false;
+const hold = session => browser.runtime.sendMessage({type:"manualHold", session});
+const saved = async () => (await browser.storage.local.get("manualSession")).manualSession;
+function showPair(pair) {
+  for (const id of ["session", "origin", "study"]) {
+    if (pair && !pair.unpaired) el(id).value = pair[id];
+    el(id).disabled = !!pair && !pair.unpaired;
+  }
+}
+saved().then(showPair);
+async function run(action) {
+  if (action === "reset") {
+    if (!confirm("Only reset a failed pairing. No remote observations will be released. Automatic collection stays paused until you pair again.")) return;
+    await browser.storage.local.set({manualSession:{unpaired:true}});
+    showPair(null);
+    el("token").value = "";
+    el("status").textContent = "Paused. Enter the correct pairing details.";
+    return;
+  }
+  const origin = new URL(el("origin").value);
+  if (origin.protocol !== "https:" || origin.href !== origin.origin + "/" ||
+      origin.username || origin.password) throw Error("Enter a trusted HTTPS origin.");
+  const session = el("session").value.trim(), study = el("study").value;
+  const token = el("token").value.trim();
+  if (!token || !/^[a-f0-9]{32}$/.test(session)) throw Error("Enter your pairing details.");
+  if (action === "start" && !await browser.permissions.request({origins:[origin.origin+"/*"]}))
+    throw Error("Permission denied.");
+  let pair = await saved();
+  const [tab] = await browser.tabs.query({active:true,currentWindow:true});
+  if ((!pair || pair.unpaired) && action === "start") {
+    pair = {origin:origin.origin, session, study, tab:tab.id};
+    if (!await hold(pair)) throw Error("Could not pause capture.");
+    showPair(pair);
+  }
+  if (!pair || pair.session !== session || pair.origin !== origin.origin || pair.study !== study)
+    throw Error("Reconnect to your original study.");
+  const body = {action, session, study};
+  if (action === "observe") {
+    if (tab.id !== pair.tab || tab.incognito || !tab.active ||
+        !(await browser.windows.get(tab.windowId)).focused) throw Error("Use the original visible tab.");
+    const url = new URL(tab.url);
+    if (url.protocol !== "https:" || url.username || url.password ||
+        !/^(?:www\.)?(?:x\.com|twitter\.com|instagram\.com|tiktok\.com)$/.test(url.hostname) ||
+        !/^\/(?:[\w]+\/status\/\d+|(?:p|reel)\/[\w-]+|@[\w.]+\/video\/\d+)\/?$/.test(url.pathname))
+      throw Error("Open an approved public post.");
+    body.url = url.origin + url.pathname;
+    body.context = el("contextChoice").value;
+  }
+  if (action === "note") Object.assign(body, {text: el("text").value, kind: el("kind").value,
+    observation: el("items").value});
+  if (action === "submit") {
+    if (!frozen || !el("ack").checked) throw Error("Review the frozen list first.");
+    body.report = Object.fromEntries(new FormData(el("report")));
+    body.manifest = frozen;
+  }
+  if (action === "discard" && !confirm("Discard without releasing any observations?")) return;
+  const response = await fetch(pair.origin+"/ethnography/session", {
+    method:"POST", credentials:"omit", cache:"no-store", redirect:"error",
+    referrerPolicy:"no-referrer", signal:AbortSignal.timeout(15000),
+    headers:{"Content-Type":"application/json",Authorization:"Bearer "+token}, body:JSON.stringify(body)
   });
-
-  el("stop").addEventListener("click", async () => {
-    try {
-      const state = await loadState();
-      const current = state[STORE_KEY];
-      if (!current?.session_id) throw new Error("no session");
-      await call("/ethnography/stop", { session_id: current.session_id });
-      await refresh();
-    } catch (err) {
-      show(`stop failed: ${err.message}`, true);
-    }
-  });
-
-  el("discard").addEventListener("click", async () => {
-    try {
-      const state = await loadState();
-      const current = state[STORE_KEY];
-      if (!current?.session_id) throw new Error("no session");
-      await call("/ethnography/discard", {
-        session_id: current.session_id,
-        reason: "researcher discarded from the sidebar",
-      });
-      await saveState({ [STORE_KEY]: undefined });
-      receipt.textContent = "";
-      await refresh();
-    } catch (err) {
-      show(`discard failed: ${err.message}`, true);
-    }
-  });
-
-  el("submit").addEventListener("click", async () => {
-    try {
-      const state = await loadState();
-      const current = state[STORE_KEY];
-      if (!current?.session_id) throw new Error("no session");
-      const narrative = el("report").value.trim();
-      if (!narrative) throw new Error("the field report is written by the researcher");
-      const now = new Date();
-      const start = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-      const payload = await call("/ethnography/report", {
-        session_id: current.session_id,
-        report: {
-          task_id: `ethnography-${current.session_id.slice(0, 12)}`,
-          report_date: now.toISOString().slice(0, 10),
-          window_start: start.toISOString(),
-          window_end: now.toISOString(),
-          author: { type: "human", reference: el("researcher").value.trim() || "researcher" },
-          studies: [current.study],
-          research_questions: [],
-          methods: "browser ethnography session",
-          observations: [
-            {
-              study: current.study,
-              interpretation: narrative,
-              evidence_urls: [],
-              finding: "abstain",
-            },
-          ],
-          limitations: ["single researcher session"],
-        },
-      });
-      receipt.textContent =
-        `submitted · report ${payload.report_id}\n` +
-        `handoff ${payload.handoff_key} · ${payload.eligible_observations} observation(s)`;
-      await refresh();
-    } catch (err) {
-      show(`submit failed: ${err.message}`, true);
-    }
-  });
-
-  refresh();
-})();
+  const result = await response.json();
+  if (!response.ok) throw Error(result.error || "Retry the same request.");
+  el("items").replaceChildren(...result.items.map(item => new Option(item.url,item.id)));
+  el("items").selectedIndex = result.items.length-1;
+  if (action === "note") el("text").value = "";
+  frozen = result.manifest;
+  el("ack").checked = false;
+  el("ack").disabled = result.state !== "stopped_awaiting_report";
+  el("status").textContent = result.state + " · " + result.items.length + " captured " +
+    (result.receipt ? " · Receipt " + result.receipt : "");
+  if (result.receipt || result.state === "discarded") {
+    await hold(null);
+    showPair(null);
+    el("token").value = el("text").value = "";
+    el("report").reset();
+  }
+}
+for (const button of document.querySelectorAll("button")) button.onclick = async () => {
+  if (running) return;
+  running = true;
+  try { await run(button.id); }
+  catch (err) { el("status").textContent = "Capture error · " + err.message; }
+  finally { running = false; }
+};
