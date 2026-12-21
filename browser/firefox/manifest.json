@@ -56,5 +56,10 @@
   },
   "browser_action": {
     "default_title": "LaclauGPT capture status"
+  },
+  "sidebar_action": {
+    "default_title": "LaclauGPT researcher session",
+    "default_panel": "sidebar.html",
+    "open_at_install": false
   }
 }
