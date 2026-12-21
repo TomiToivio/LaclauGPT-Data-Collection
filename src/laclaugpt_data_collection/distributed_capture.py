@@ -96,6 +96,7 @@ class DistributedCaptureSink:
             settings.mongodb_database,
             collection=namespace.mongo_collection("records"),
             project_id=settings.project_id,
+            **({"source_contract": True} if settings.mongodb_source_contract else {}),
         )
         self.objects = (
             S3ObjectStore(

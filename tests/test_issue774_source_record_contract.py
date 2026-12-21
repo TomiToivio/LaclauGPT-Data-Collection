@@ -172,3 +172,43 @@ def test_import_refuses_a_missing_identity_or_date():
     broken["source_date"] = None
     with pytest.raises(SourceRecordContractError):
         from_source_record(broken)
+
+
+def test_mongo_contract_ingest_and_replay():
+    import mongomock
+
+    from laclaugpt_data_collection.storage.mongodb import MongoRecordStore
+
+    store = MongoRecordStore("mongodb://localhost", "test", "records", "sample",
+                             client_factory=mongomock.MongoClient, source_contract=True)
+    record = _record()
+    assert store.upsert(record)
+    collection = store._collection
+    first = collection.find_one()
+    collection.update_one({}, {"$set": {"source_researcher_note": "keep", "analysis.x": 1,
+                                         "review.status": "checked"}})
+    store.upsert_many([record, record])
+    row = collection.find_one()
+    assert collection.count_documents({}) == 1
+    assert row["source_added_date"] == first["source_added_date"]
+    assert row["source_researcher_note"] == "keep"
+    assert row["source_json"] == record.raw_capture.payload
+    assert row["source_id"] == "881122"
+    assert from_source_record(row).source_url == record.source_url
+    restored = store.from_document(row)
+    assert restored.analysis["x"] == 1 and restored.review["status"] == "checked"
+    for missing in ({"source_native_ids": {}}, {"raw_capture": {}},
+                    {"source": {"collected_at": "2026-01-01T10:00:00Z"}}):
+        with pytest.raises(SourceRecordContractError):
+            store.upsert(_record(**missing))
+    assert collection.count_documents({}) == 1
+
+
+def test_analysis_export_keeps_collection_extensions():
+    from laclaugpt_data_collection.storage.mongodb import MongoRecordStore
+
+    record = _record()
+    data = MongoRecordStore.analysis_document(record.model_dump(mode="json"))
+    assert "created_at_iso" not in data["source"]
+    assert data["legacy"]["collection_extensions"]["created_at_iso"] == record.source.created_at_iso
+    assert data["raw_capture"]["payload"] == record.raw_capture.payload
