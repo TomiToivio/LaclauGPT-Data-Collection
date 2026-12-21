@@ -102,6 +102,7 @@ class Settings(BaseSettings):
     mongodb_collection: str = ""
     mongodb_connect_timeout_ms: int = 2000
     mongodb_graph_max_depth: int = 3
+    mongodb_source_contract: bool = False
 
     redis_url: str = ""
     redis_key_prefix: str = "laclaugpt"

@@ -427,6 +427,7 @@ def _news_collection_options(
         settings.mongodb_database,
         collection=settings.distributed_namespace.mongo_collection("records"),
         project_id=settings.project_id,
+        **({"source_contract": True} if settings.mongodb_source_contract else {}),
     )
 
     def already_collected(url: str) -> bool:

@@ -6,6 +6,11 @@ from typing import Any
 
 from ..handoff import build_handoff
 from ..models import CanonicalRecord, canonicalize_source_url
+from ..source_record_compat import (
+    SOURCE_RECORD_REQUIRED,
+    SourceRecordContractError,
+    to_source_record,
+)
 from .remote import _carry_forward_media_state, _routing_metadata, _run_id
 
 
@@ -28,6 +33,7 @@ class MongoRecordStore:
         graph_max_depth: int = 3,
         client_factory: Any | None = None,
         machine: str = "",
+        source_contract: bool = False,
     ) -> None:
         if not uri:
             raise RuntimeError("MongoDB URI is required")
@@ -39,6 +45,7 @@ class MongoRecordStore:
                     "Install laclaugpt-data-collection[distributed] for MongoDB"
                 ) from exc
             client_factory = MongoClient
+        self.source_contract = source_contract
         self.project_id = project_id
         self.graph_max_depth = max(0, graph_max_depth)
         self._machine = machine
@@ -135,10 +142,33 @@ class MongoRecordStore:
         payload = self._payload(record)
         if existing:
             _carry_forward_media_state(payload, existing)
+        if self.source_contract:
+            # Add the interchange fields alongside the canonical sections. Never replace
+            # downstream analysis, human notes or first insertion time on re-collection.
+            if not (record.source.created_at_iso or record.source.created_at):
+                raise SourceRecordContractError("post timestamp required for source storage")
+            source = to_source_record(CanonicalRecord.model_validate({
+                **record.model_dump(), "content": payload["content"]
+            }), project=self.project_id)
+            if not source["source_json"] or not source["source_id"]:
+                raise SourceRecordContractError("raw JSON and a platform ID are required")
+            payload.update(source)
+            initial = {k: payload.pop(k) for k in (
+                "analysis", "review", "source_added_date", "source_researcher_note"
+            )}
+            initial["source_added_date"] = source["source_updated_date"]
+            result = self._collection.update_one(
+                self._query(record), {"$set": payload, "$setOnInsert": initial}, upsert=True
+            )
+            return result.upserted_id is not None
         self._collection.replace_one(self._query(record), payload, upsert=True)
         return existing is None
 
     def upsert_many(self, records: Iterable[CanonicalRecord]) -> None:
+        if self.source_contract:
+            for record in records:
+                self.upsert(record)
+            return
         try:
             from pymongo import ReplaceOne
         except ImportError as exc:  # pragma: no cover
@@ -189,6 +219,26 @@ class MongoRecordStore:
             {
                 key: value
                 for key, value in document.items()
-                if key not in {"_id", "project_id", "collection_id", "arena", "handoff"}
+                if key not in set(SOURCE_RECORD_REQUIRED) - {"source_url"}
+                and key not in {"_id", "project_id", "collection_id", "arena", "handoff"}
             }
         )
+
+    @staticmethod
+    def analysis_document(document: dict[str, Any]) -> dict[str, Any]:
+        """Export the Analysis 1.2 shape, retaining Collection-only evidence in legacy."""
+        data = MongoRecordStore.from_document(document).model_dump(mode="json")
+        extension = {
+            field: data.pop(field) for field in
+            ("fixture_version", "source_units", "alignments", "tags", "tag_evidence")
+            if field in data
+        }
+        created = data["source"].pop("created_at_iso", None)
+        if created:
+            extension["created_at_iso"] = created
+            if not data["source"].get("created_at"):
+                data["source"]["created_at"] = created
+        if "collection_extensions" in data["legacy"]:
+            raise SourceRecordContractError("reserved extension namespace already present")
+        data["legacy"]["collection_extensions"] = extension
+        return data
