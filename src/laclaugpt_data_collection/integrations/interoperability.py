@@ -25,6 +25,45 @@ from ..models import (
 ADAPTER_VERSION = "1.0.0"
 ExternalTool = Literal["4cat", "zeeschuimer", "dats"]
 
+#: Documented native vs projected field map per external tool. "Native" fields
+#: land in a canonical section; "projected" fields have no canonical slot and
+#: survive only in the lossless ``raw_capture.payload`` (or are hoisted into
+#: provenance metadata when they are collection context, e.g. sampling).
+FIELD_MAPPINGS: dict[str, dict[str, str]] = {
+    "zeeschuimer": {
+        "id/post_id/pk/rest_id": "source_native_ids['zeeschuimer_id'] (native)",
+        "url/permalink/web_url": "source_url (native identity)",
+        "created_at/timestamp": "source.created_at (native)",
+        "timestamp_collected/captured_at": "source.collected_at + raw_capture.captured_at (native)",
+        "username/user/handle/screen_name": "source.author (native)",
+        "text/body/content/caption": "content.text (native)",
+        "title/name": "content.title (native)",
+        "language/lang": "language (native, flattened to source/content)",
+        "media/attachments/media_urls": "content.media_references (native, normalized)",
+        "query/seed/search_terms/tab_url": "provenance.metadata.sampling (projected from envelope)",
+        "complete envelope": "raw_capture.payload (lossless native container)",
+        "any other/unknown field": "raw_capture.payload only (projected: kept raw, no canonical home)",
+    },
+    "4cat": {
+        "id/post_id/item_id/document_id": "source_native_ids['4cat_id'] (native)",
+        "url/link/source_url": "source_url (native identity)",
+        "author/username/user/screen_name": "source.author (native)",
+        "timestamp/created_at/date": "source.created_at (native)",
+        "collected_at/retrieved_at/capture_time": "source.collected_at (native)",
+        "text/body/content/message": "content.text (native)",
+        "title/name": "content.title (native)",
+        "language/lang": "language (native, flattened to source/content)",
+        "media/attachments/images/videos": "content.media_references (native, normalized)",
+        "sampling/collection/query_metadata": "provenance.metadata.sampling (projected)",
+        "bare query column in a CSV row": "raw_capture.payload only (projected, not hoisted)",
+        "dataset/parameters header of a dataset export": (
+            "provenance.metadata (projected: dataset_key + merged sampling)"
+        ),
+        "complete source row": "raw_capture.payload (lossless native container)",
+        "any other/unknown field": "raw_capture.payload only (projected: kept raw, no canonical home)",
+    },
+}
+
 
 def _first(mapping: Mapping[str, Any], *keys: str, default: Any = None) -> Any:
     for key in keys:
@@ -145,7 +184,10 @@ def import_4cat_record(row: Mapping[str, Any]) -> CanonicalRecord:
     """Convert one 4CAT dataset row to a canonical record.
 
     4CAT datasource processors expose source-specific columns, so this adapter accepts a
-    conservative set of common aliases and retains the complete row losslessly.
+    conservative set of common aliases and retains the complete row losslessly. Native
+    vs projected fields are documented in ``FIELD_MAPPINGS['4cat']``; the only lossy
+    surface is the deliberately flat ``export_4cat_projection``, never the canonical
+    record itself.
     """
     data = dict(row)
     external_id = _text(_first(data, "id", "post_id", "item_id", "document_id"))
@@ -202,6 +244,51 @@ def import_4cat_record(row: Mapping[str, Any]) -> CanonicalRecord:
     return record
 
 
+def import_4cat_dataset(document: Mapping[str, Any]) -> list[CanonicalRecord]:
+    """Convert one 4CAT JSON dataset export into a list of canonical records.
+
+    A 4CAT dataset export wraps per-item rows in a dataset envelope whose
+    ``dataset``/``parameters`` header is collection metadata, not item content.
+    That dataset-level provenance (dataset key, query, parameters) is merged into
+    every record's ``CollectionProvenance.metadata`` so the originating dataset
+    stays auditable after the nested envelope is gone. Item-level sampling values
+    win over dataset-level defaults on key conflicts.
+
+    Each item is mapped by :func:`import_4cat_record`; see
+    ``FIELD_MAPPINGS['4cat']`` for the native vs projected field documentation.
+    """
+    data = dict(document)
+    dataset_meta = _mapping(_first(data, "dataset", "metadata"))
+    dataset_key = _text(_first(dataset_meta, "key", "dataset_id", "id"))
+    create_date = _iso_timestamp(_first(dataset_meta, "create_date", "date"))
+    sampling: dict[str, Any] = dict(
+        _mapping(_first(dataset_meta, "parameters", "query_metadata", "collection"))
+    )
+    dataset_query = _first(dataset_meta, "query", "queries")
+    if dataset_query not in (None, "", [], {}):
+        sampling["query"] = (
+            dataset_query if isinstance(dataset_query, str) else list(dataset_query)
+        )
+
+    items = _list(_first(data, "items", "results", "documents", "data"))
+    records = [import_4cat_record(_mapping(item)) for item in items]
+    for record in records:
+        provenance = record.provenance[0]
+        item_sampling = _mapping(provenance.metadata.get("sampling"))
+        merged = dict(sampling)
+        merged.update(item_sampling)  # item-level facts win over dataset defaults
+        if merged:
+            provenance.metadata["sampling"] = merged
+        if dataset_key:
+            provenance.metadata["dataset_key"] = dataset_key
+        if dataset_key or create_date:
+            record.source.raw_metadata["dataset"] = {
+                "dataset_key": dataset_key,
+                "create_date": create_date,
+            }
+    return records
+
+
 def export_4cat_projection(record: CanonicalRecord) -> dict[str, Any]:
     """Return a safe flat projection suitable for tabular 4CAT-style interchange."""
     provenance = record.provenance[-1] if record.provenance else None
@@ -225,7 +312,11 @@ def export_4cat_projection(record: CanonicalRecord) -> dict[str, Any]:
 
 
 def import_zeeschuimer_record(payload: Mapping[str, Any]) -> CanonicalRecord:
-    """Convert a Zeeschuimer NDJSON/JSON item into a canonical record."""
+    """Convert one Zeeschuimer NDJSON/JSON item into a canonical record.
+
+    Native vs projected fields are documented in ``FIELD_MAPPINGS['zeeschuimer']``;
+    the complete capture envelope always survives losslessly in ``raw_capture.payload``.
+    """
     envelope = dict(payload)
     nested = _mapping(_first(envelope, "data", "payload", "item"))
     data = {**envelope, **nested}
