@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>LaclauGPT researcher session</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body { font: 13px/1.4 system-ui, sans-serif; margin: 0; padding: 12px; }
+    h1 { font-size: 14px; margin: 0 0 8px; }
+    section { border: 1px solid #8884; border-radius: 6px; padding: 8px; margin-bottom: 10px; }
+    label { display: block; margin: 6px 0 2px; font-weight: 600; }
+    input, textarea, select { width: 100%; box-sizing: border-box; padding: 4px 6px; }
+    textarea { min-height: 64px; resize: vertical; }
+    button { margin: 8px 6px 0 0; padding: 4px 10px; }
+    #status { font-variant-numeric: tabular-nums; }
+    .muted { color: #8889; }
+    .error { color: #c33; }
+    #receipt { white-space: pre-wrap; word-break: break-all; font-family: ui-monospace, monospace; }
+  </style>
+</head>
+<body>
+  <h1>Researcher session</h1>
+
+  <section id="session-panel">
+    <div id="status" class="muted">no session</div>
+    <label for="token">Session token</label>
+    <input id="token" type="password" autocomplete="off" placeholder="pasted by the researcher">
+    <label for="project">Project</label>
+    <input id="project" value="ai26">
+    <label for="dataset">Dataset</label>
+    <input id="dataset" placeholder="cohort / dataset id">
+    <label for="researcher">Researcher</label>
+    <input id="researcher" placeholder="name or initials">
+    <label for="study">Study</label>
+    <select id="study"><option>ai26</option><option>fi27</option></select>
+    <button id="start">Start</button>
+    <button id="stop">Stop</button>
+    <button id="discard">Discard</button>
+  </section>
+
+  <section id="notes-panel">
+    <label for="account-note">Account note</label>
+    <textarea id="account-note" placeholder="context of this account, kept separate from post notes"></textarea>
+    <label for="post-note">Post note</label>
+    <textarea id="post-note" placeholder="context of the post currently open"></textarea>
+    <div class="muted">Notes stay local until the report is submitted.</div>
+  </section>
+
+  <section id="report-panel">
+    <label for="report">Field report (human-written)</label>
+    <textarea id="report" placeholder="objective and observational context; platform/feed selection; notable items; interpretation/reflexivity; exclusions and limitations"></textarea>
+    <button id="submit">Submit report</button>
+    <div id="receipt" class="muted"></div>
+  </section>
+
+  <script src="sidebar.js"></script>
+</body>
+</html>

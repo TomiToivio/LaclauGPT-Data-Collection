@@ -76,6 +76,8 @@
 
     const tour = await fetchTour();
     const accounts = Array.isArray(tour?.accounts) ? tour.accounts : [];
+    // #772: a researcher-driven session pauses the tour — manual mode must never navigate the tab.
+    if (tour?.paused) return;
     if (!tour?.active || accounts.length === 0) return;
 
     const item = accounts[nextIndex % accounts.length];
