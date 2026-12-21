@@ -239,3 +239,13 @@ def test_malformed_and_oversized_bodies_are_rejected(server):
         raise AssertionError("expected 413")
     except urllib.error.HTTPError as exc:
         assert exc.code == 413
+
+
+def test_empty_session_can_submit_and_releases_nothing(server):
+    _, started = _start(server)
+    sid = started["session_id"]
+    _call(server, "/ethnography/stop", {"session_id": sid})
+    status, receipt = _call(server, "/ethnography/report", {"session_id": sid, "report": _report()})
+    assert status == 200
+    assert receipt["eligible_observations"] == 0
+    assert receipt["already_released"] is False
