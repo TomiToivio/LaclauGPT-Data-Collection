@@ -16,7 +16,6 @@ from laclaugpt_data_collection.integrations.interoperability import (
     write_records,
 )
 from laclaugpt_data_collection.storage.local import SQLiteRecordStore
-
 from tests.fixtures import fourcat_import_v1 as fourcat_fixture
 from tests.fixtures import zeeschuimer_import_v1 as zeeschuimer_fixture
 
