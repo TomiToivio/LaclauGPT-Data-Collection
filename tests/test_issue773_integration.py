@@ -14,8 +14,6 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-import pytest
-
 from laclaugpt_data_collection.promotion import (
     CsvArchive,
     MemoryDestination,

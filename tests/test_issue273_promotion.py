@@ -194,3 +194,79 @@ class NoRefetchTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_mongo_race_restart_scope_expiry_and_verified_archive(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from unittest.mock import patch
+
+    import mongomock
+    import pytest
+
+    from laclaugpt_data_collection.promotion import IncomingUrls, verify_archive
+
+    db = mongomock.MongoClient(tz_aware=True).test
+    def queue(project="one"):
+        return IncomingUrls(db, project, tmp_path, allowed=lambda u: u.startswith("https://example.org/"))
+
+    live = queue()
+    with ThreadPoolExecutor(8) as pool:
+        leases = list(pool.map(lambda _: live.reserve(URL, now=NOW), range(16)))
+    assert sum(x.may_fetch for x in leases) == 1
+    assert queue("two").reserve(URL, now=NOW).may_fetch
+    with pytest.raises(ValueError):
+        live.reserve("https://example.net/private", now=NOW)
+    later = NOW + timedelta(hours=1)
+    replacement = live.reserve(URL, now=later)
+    assert not live.complete(next(x for x in leases if x.may_fetch), ref="old", now=later)
+    assert live.complete(replacement, ref="held", now=later)
+    assert not queue().reserve(URL, now=later).may_fetch
+    for i, age in enumerate([168, 1, 169, -0.01, None]):
+        url = URL + str(i)
+        date = later - timedelta(hours=age) if age is not None else None
+        lease = live.reserve(url, now=later, published_at=date)
+        assert live.complete(lease, ref=str(i), now=later)
+        live.registry.set_approval(url, status=Status.APPROVED, now=later)
+    assert [row["source_ref"] for row in queue().ready(later)] == ["1", "0"]
+    with patch.object(db.jobs, "update_one", side_effect=OSError("interrupted")), pytest.raises(OSError):
+        live.dispatch(db.jobs, now=later)
+    assert queue().dispatch(db.jobs, now=later) == 2
+    assert queue().dispatch(db.jobs, now=later) == 0
+    assert db.jobs.count_documents({}) == 2
+    assert queue().handoff({"source_url": URL+"1"}, now=later)
+    with pytest.raises(ValueError):
+        queue().handoff({"source_url": URL+"1"}, now=later+timedelta(days=8))
+    assert queue().expire_held(now=later+timedelta(days=3)) == 0
+    assert queue().expire_held(now=later+timedelta(days=3), ttl_days=1) == 1
+    paths = list(tmp_path.rglob("*.csv"))
+    assert len(paths) == 3
+    assert all(len(verify_archive(path)) == 1 for path in paths)
+    paths[0].write_bytes(b"damaged")
+    with pytest.raises(OSError):
+        verify_archive(paths[0])
+
+
+def test_shared_hook_and_approval_race(tmp_path):
+    import mongomock
+    import pytest
+
+    from laclaugpt_data_collection.promotion import IncomingUrls, verify_archive
+
+    db = mongomock.MongoClient().test
+    queue = IncomingUrls(db, "study", tmp_path, allowed=lambda _: True)
+    with pytest.raises(ValueError):
+        queue.reserve(URL + "?access_token=synthetic", now=NOW)
+    def failed(_):
+        raise OSError("interruption")
+    with pytest.raises(OSError):
+        queue.collect(URL, clock=lambda: NOW, fetch=failed)
+    assert queue.collect(URL, clock=lambda: NOW, fetch=lambda _: ("reference", NOW), source="browser")
+    assert not queue.collect(URL, clock=lambda: NOW, fetch=failed, source="feed")
+    assert len(verify_archive(Path(queue.snapshot(now=NOW).path))) == 1
+    write = queue.archive.write
+    def approve(event, *, now):
+        queue.registry.set_approval(URL, status=Status.APPROVED, now=now)
+        return write(event, now=now)
+    queue.archive.write = approve
+    assert queue.expire_held(now=NOW+timedelta(days=2), ttl_days=1) == 0
+    assert queue.registry.entry(URL)["status"] == "approved"
