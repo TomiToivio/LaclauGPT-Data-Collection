@@ -258,7 +258,9 @@ class CaptureServer(ThreadingHTTPServer):
         machine: str | None = None,
         media_backend: Any | None = None,
         collection_id: str = "",
+        manual_capture: Any | None = None,
     ) -> None:
+        self.manual_capture = manual_capture
         # Loopback is the contract; a WSL2 guest talking to a Windows browser is the one case where
         # the two loopbacks are different machines, and the operator has to ask for that explicitly.
         if host not in {"127.0.0.1", "localhost", "::1"} and not allow_bridge:
@@ -363,6 +365,35 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):  # noqa: N802
         path = self.path.split("?", 1)[0]
+        if path == "/ethnography/session":
+            from .de_access import AccessDenied, TokenError
+            from .ethnography_session import SessionHoldError
+
+            service = getattr(self.server, "manual_capture", None)
+            if service is None:
+                self._json(404, {"error": "manual sessions disabled"})
+                return
+            try:
+                size = int(self.headers.get("Content-Length", "0"))
+                if not 0 < size <= 32768:
+                    self._json(413, {"error": "invalid size"})
+                    return
+                auth = self.headers.get("Authorization", "")
+                if not auth.startswith("Bearer "):
+                    raise AccessDenied("missing bearer")
+                body = json.loads(self.rfile.read(size))
+                if not isinstance(body, dict):
+                    raise ValueError
+                result = service.request(auth[7:], body)
+            except (AccessDenied, TokenError):
+                self._json(403, {"error": "pairing denied"})
+            except (ValueError, KeyError, TypeError, AttributeError, SessionHoldError, RecursionError):
+                self._json(400, {"error": "invalid or expired session request"})
+            except Exception:
+                self._json(503, {"error": "private store unavailable, retry"})
+            else:
+                self._json(200, result)
+            return
         length = int(self.headers.get("Content-Length") or 0)
         if path == "/media-capture":
             self._capture_media(length)
@@ -461,13 +492,16 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path == "/tour":
             cfg = self.server.cfg
+            service = getattr(self.server, "manual_capture", None)
+            paused = bool(service and service.paused())
             self._json(
                 200,
                 {
                     "active": self.server.active(),
                     "date": str(self.server.local_today()),
                     "study": cfg.study,
-                    "accounts": self.server.tour_accounts(),
+                    "paused": paused,
+                    "accounts": [] if paused else self.server.tour_accounts(),
                     "window": {"start": str(cfg.start), "end": str(cfg.end)},
                     "timezone": cfg.timezone,
                 },

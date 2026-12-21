@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Field observations</title>
+<style>
+body{font:14px system-ui;margin:1em;color:#182336;background:#f8fafc}
+h2{font-size:17px}label{display:block;margin:10px 0}
+input:not([type=checkbox]),textarea,select{width:100%;padding:6px;box-sizing:border-box}
+button{background:#163965;color:white;border:0;border-radius:4px;padding:8px;margin:3px 0}
+[role=status]{position:sticky;top:0;background:#ffedbb;padding:8px;overflow-wrap:anywhere}
+</style>
+<h2>Field observations</h2>
+<p role="status" id="status">Pair with your study to start.</p>
+<label>Trusted HTTPS server origin<input id="origin" type="url"></label>
+<label>Session ID from researcher pairing<input id="session" maxlength="32"></label>
+<label>Study<select id="study"><option>ai26</option><option>fi27</option></select></label>
+<label>Short-lived token<input id="token" type="password" autocomplete="off"></label>
+<button id="start">Start / reconnect</button>
+<button id="discard">Discard session</button>
+<button id="reset">Forget failed pairing</button>
+<p>Only mark approved public posts visible in the original tab. Automatic capture pauses for this profile.</p>
+<label>Encountered in<select id="contextChoice"><option>feed</option><option>search</option><option>profile</option><option>other</option></select></label>
+<button id="observe">Collect This</button>
+<label>Observed posts<select id="items" size="4"></select></label>
+<label>Attach to<select id="kind"><option>post</option><option>account</option></select></label>
+<label>Private note<textarea id="text" maxlength="2000"></textarea></label>
+<button id="note">Attach note</button>
+<button id="stop">Stop and freeze observations</button>
+<h2>Researcher’s field report</h2>
+<p>Keep this sidebar open while drafting. Drafts stay in this form.</p>
+<form id="report">
+<label>Objective<textarea name="objective"></textarea></label>
+<label>Observational context<textarea name="context"></textarea></label>
+<label>Platform and feed selection<textarea name="selection"></textarea></label>
+<label>Observations and notable items<textarea name="observations"></textarea></label>
+<label>Interpretation and reflexivity<textarea name="interpretation"></textarea></label>
+<label>Exclusions<textarea name="exclusions"></textarea></label>
+<label>Limitations<textarea name="limitations"></textarea></label>
+<label><input type="checkbox" id="ack" disabled>I reviewed the frozen observations and wrote this report.</label>
+<button type="button" id="submit">Submit and release</button>
+</form>
+<script src="sidebar.js"></script></html>

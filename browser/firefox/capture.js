@@ -68,6 +68,7 @@
 
   // Opt-in only: raw response files can contain personal data before server-side redaction.
   async function fileDropCapture(payload) {
+    if (globalThis.manualHold) return;
     if (!captureFileFallbackEnabled) return;
     const serialized = JSON.stringify(payload);
     if (new TextEncoder().encode(serialized).length > MAX_FALLBACK_BYTES) {
@@ -89,6 +90,7 @@
   }
 
   async function postToBackend(payload) {
+    if (globalThis.manualHold) return;
     // When AI26 fallback is enabled, probe both known loopback ports; never
     // submit AI26 records to a Brazil26 server merely because it answers.
     const candidates = captureFileFallbackEnabled
@@ -104,6 +106,7 @@
           });
           if (!status.ok || (await status.json()).study !== "ai26") continue;
         }
+        if (globalThis.manualHold) return;
         const response = await fetch(`${candidate}/capture`, {
           method: "POST",
           credentials: "omit",
@@ -190,6 +193,7 @@
   }
 
   async function postMediaToBackend(details, mimeType, chunks, byteSize) {
+    if (globalThis.manualHold) return;
     const metadata = new TextEncoder().encode(JSON.stringify({
       url: details.url,
       // The page the media request came from. TikTok signs its play address per page
@@ -228,6 +232,7 @@
     }
   }
   function listener(details) {
+    if (globalThis.manualHold) return;
     const platform = platformFor(details.url);
     const mediaCapture = isTikTokMedia(details);
     if (!platform && !mediaCapture) return;
@@ -319,6 +324,7 @@
   // envelope aligned so those captures reach the same canonical Python path
   // as intercepted API/GraphQL responses.
   browser.runtime.onMessage.addListener((message, sender) => {
+    if (globalThis.manualHold) return;
     if (message?.type !== "embedded" || !Array.isArray(message.payloads)) {
       return undefined;
     }

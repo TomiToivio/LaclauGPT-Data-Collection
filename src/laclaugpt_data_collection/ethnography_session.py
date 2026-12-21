@@ -341,3 +341,330 @@ def load_session(collection: Any, session_id: str) -> EthnographySession:
         raise SessionHoldError(f"unknown session {session_id!r}")
     payload = {key: value for key, value in document.items() if key not in STORAGE_MANAGED_FIELDS}
     return EthnographySession.model_validate(payload)
+
+
+class ManualCapture:
+    """Opt-in private, single-study service for the existing Firefox capture handler.
+
+    approved maps exact public permalinks to (platform, native post ID, account ID).
+    The operator owns that mapping, live membership and revocation lists. No browser
+    text or credentials enter the automatic collector or the release queue.
+    """
+
+    def __init__(
+        self,
+        database,
+        *,
+        project,
+        dataset,
+        study,
+        secret,
+        memberships,
+        revoked,
+        approved,
+        clock=_now,
+    ):
+        from .distributed_jobs import JobLeaseStore
+
+        self.db = database
+        self.project, self.dataset, self.study = project, dataset, study
+        self.secret, self.memberships, self.revoked = secret, memberships, revoked
+        self.approved, self.clock = approved, clock
+        self.jobs = JobLeaseStore(database.collection_jobs, clock=clock)
+
+    def paused(self):
+        return (
+            self.db.manual_sessions.find_one(
+                {
+                    "data.project": self.project,
+                    "data.dataset": self.dataset,
+                    "data.state": {"$in": ["open", "stopped_awaiting_report"]},
+                    "data.expires_at": {"$gt": self.clock().isoformat().replace("+00:00", "Z")},
+                }
+            )
+            is not None
+        )
+
+    def reviewed_account_notes(self, token, platform, account_id):
+        from .de_access import verify_token
+
+        grant = verify_token(
+            token,
+            secret=self.secret,
+            now=self.clock(),
+            memberships=self.memberships,
+            revoked=self.revoked,
+        )
+        if (
+            not isinstance(account_id, str)
+            or not account_id
+            or platform not in ("tiktok", "x", "instagram")
+            or grant.project != self.project
+            or grant.dataset != self.dataset
+        ):
+            raise SessionHoldError("invalid scope")
+        return list(
+            self.db.manual_account_notes.find(
+                {
+                    "project": self.project,
+                    "dataset": self.dataset,
+                    "study": self.study,
+                    "platform": platform,
+                    "target": account_id,
+                    "review": "accepted",
+                    "author": grant.researcher,
+                }
+            )
+        )
+
+    def request(self, token, body):
+        if self.memberships is None or not token:
+            raise SessionHoldError("membership required")
+        import json
+        from urllib.parse import urlsplit
+
+        from .de_access import verify_token
+        from .field_reports import compute_report_id
+
+        now = self.clock()
+        grant = verify_token(
+            token, secret=self.secret, now=now, memberships=self.memberships, revoked=self.revoked
+        )
+        sid = body["session"]
+        grant.require_scope(project=self.project, dataset=self.dataset, session_id=sid)
+        if not isinstance(sid, str) or len(sid) != 32:
+            raise SessionHoldError("bad session")
+        if body.get("study") != self.study:
+            raise SessionHoldError("study mismatch")
+        action = body["action"]
+        keys = {"session", "action", "study"}
+        extra = {
+            "observe": {"url", "context"},
+            "note": {"observation", "kind", "text"},
+            "submit": {"manifest", "report"},
+        }
+        if set(body) != keys | extra.get(action, set()):
+            raise SessionHoldError("unexpected fields")
+        limit = self.db.manual_limits.find_one_and_update(
+            {"_id": sid + now.strftime("-%Y%m%d%H%M")},
+            {"$inc": {"count": 1}},
+            upsert=True,
+            return_document=True,
+        )
+        if limit["count"] > 60:
+            raise SessionHoldError("request limit")
+        sessions = self.db.manual_sessions
+        if action == "start":
+            session = new_session(
+                session_id=sid,
+                project=self.project,
+                dataset=self.dataset,
+                researcher=grant.researcher,
+                study=self.study,
+                started_at=now,
+            )
+            sessions.update_one(
+                {"_id": sid},
+                {
+                    "$setOnInsert": {
+                        "data": session.model_dump(mode="json"),
+                        "revision": 0,
+                        "accounts": {},
+                    }
+                },
+                upsert=True,
+            )
+        row = sessions.find_one({"_id": sid})
+        if not row:
+            raise SessionHoldError("unknown session")
+        session = EthnographySession.model_validate(row["data"])
+        session.require_scope(project=self.project, dataset=self.dataset)
+        if session.researcher != grant.researcher or session.study != self.study:
+            raise SessionHoldError("wrong owner")
+        if action == "discard" and session.state == SessionState.DISCARDED:
+            return {"state": "discarded", "items": [], "receipt": None, "manifest": None}
+        if action != "discard" and session.expire(now=now).state == SessionState.DISCARDED:
+            raise SessionHoldError("discarded or expired")
+        before = session
+        updates = {}
+        scope = {
+            "project": self.project,
+            "dataset": self.dataset,
+            "study": self.study,
+            "author": grant.researcher,
+            "session": sid,
+        }
+        obs = session.observations
+        manifest = hashlib.sha256(
+            json.dumps(
+                [sid, row["data"]["observations"], row.get("contexts", {})], sort_keys=True
+            ).encode()
+        ).hexdigest()
+        if action == "observe":
+            url = body["url"]
+            parsed = urlsplit(url)
+            if (
+                parsed.scheme != "https"
+                or parsed.query
+                or parsed.fragment
+                or url not in self.approved
+                or body["context"] not in ("feed", "search", "profile", "other")
+            ):
+                raise SessionHoldError("unapproved observation")
+            platform, post, account = self.approved[url]
+            oid = observation_id(
+                session_id=sid, platform=platform, stable_id=post, encounter_index=len(obs)
+            )
+            session = session.capture(
+                Observation(
+                    observation_id=oid,
+                    platform=platform,
+                    source_url=url,
+                    target=Target(kind="post", stable_id=post),
+                    encounter_index=len(obs),
+                    encountered_at=now,
+                    relevant=True,
+                )
+            )
+            if len(session.observations) > len(obs):
+                updates["accounts." + oid] = account
+                updates["contexts." + oid] = body["context"]
+        elif action == "note":
+            if session.state != SessionState.OPEN:
+                raise SessionHoldError("notes frozen")
+            item = next((o for o in obs if o.observation_id == body["observation"]), None)
+            kind = body["kind"]
+            note = body["text"].strip()
+            if not item or kind not in ("post", "account") or not 1 <= len(note) <= 2000:
+                raise SessionHoldError("invalid note")
+            target = (
+                row["accounts"][item.observation_id] if kind == "account" else item.target.stable_id
+            )
+            if not target:
+                raise SessionHoldError("no stable identity")
+            key = hashlib.sha256(f"{sid}|{kind}|{item.observation_id}|{note}".encode()).hexdigest()
+            self.db[f"manual_{kind}_notes"].update_one(
+                {"_id": key},
+                {
+                    "$setOnInsert": {
+                        **scope,
+                        "target": target,
+                        "platform": item.platform,
+                        "text": note,
+                        "observation": item.observation_id,
+                        "review": "pending",
+                        "revision": 1,
+                    }
+                },
+                upsert=True,
+            )
+        elif action == "stop" and session.state == SessionState.OPEN:
+            session = session.stop(at=now)
+        elif action == "discard":
+            session = session.discard()
+        elif action == "submit":
+            fields = body["report"]
+            if (
+                not isinstance(fields, dict)
+                or not obs
+                or not session.stopped_at
+                or body["manifest"] != manifest
+                or set(fields)
+                != {
+                    "objective",
+                    "context",
+                    "selection",
+                    "observations",
+                    "interpretation",
+                    "exclusions",
+                    "limitations",
+                }
+                or not all(
+                    isinstance(v, str) and 1 <= len(v.strip()) <= 2000 for v in fields.values()
+                )
+            ):
+                raise SessionHoldError("report or acknowledgement incomplete")
+            date = session.started_at.date()
+            rid = compute_report_id(
+                task_id=sid, report_date=date, author_type="human", studies=[self.study]
+            )
+            report = FieldReport.model_validate(
+                dict(
+                    report_id=rid,
+                    task_id=sid,
+                    report_date=date,
+                    window_start=session.started_at,
+                    window_end=session.stopped_at,
+                    author={"type": "human", "reference": grant.researcher},
+                    studies=[self.study],
+                    research_questions=[fields["objective"]],
+                    methods=fields["selection"],
+                    limitations=[fields["limitations"]],
+                    coverage_gaps=[fields["exclusions"]],
+                    provenance={
+                        "context": fields["context"],
+                        "observations": fields["observations"],
+                        "manifest": manifest,
+                    },
+                    observations=[
+                        {"study": self.study, "interpretation": fields["interpretation"]}
+                    ],
+                )
+            )
+            if session.state == SessionState.SUBMITTED:
+                if row["report"] != report.model_dump(mode="json"):
+                    raise SessionHoldError("changed retry")
+            else:
+                session = session.submit(report, at=now)
+                updates["report"] = report.model_dump(mode="json")
+        elif action not in ("start", "status", "stop"):
+            raise SessionHoldError("unknown action")
+
+        # Compare-and-set before external writes. A restart can finish the same immutable
+        # report and replay job IDs. No unsubmitted session is a work source.
+        if session != before:
+            updates["data"] = session.model_dump(mode="json")
+            if not sessions.update_one(
+                {"_id": sid, "revision": row["revision"]},
+                {"$set": updates, "$inc": {"revision": 1}},
+            ).matched_count:
+                raise SessionHoldError("refresh session")
+        receipt = None
+        if session.state == SessionState.SUBMITTED:
+            decision = session.release()
+            if not decision.already_released:
+                document = updates.get("report") or row["report"]
+                self.db.manual_reports.update_one(
+                    {"_id": session.report_id},
+                    {
+                        "$setOnInsert": {
+                            **scope,
+                            "document": document,
+                            "review": "submitted",
+                            "revision": 1,
+                        }
+                    },
+                    upsert=True,
+                )
+                self.jobs.enqueue(
+                    [
+                        {
+                            "kind": "ethnography",
+                            "job_id": decision.handoff_key + "-" + o.observation_id,
+                            "session": sid,
+                            "observation": o.observation_id,
+                            "source_url": o.source_url,
+                            "project": self.project,
+                            "dataset": self.dataset,
+                        }
+                        for o in decision.observations
+                    ]
+                )
+                sessions.update_one({"_id": sid}, {"$set": {"data.released": True}})
+            receipt = decision.handoff_key
+        return {
+            "state": session.state.value,
+            "receipt": receipt,
+            "manifest": manifest if session.stopped_at else None,
+            "items": [{"id": o.observation_id, "url": o.source_url} for o in session.observations],
+        }

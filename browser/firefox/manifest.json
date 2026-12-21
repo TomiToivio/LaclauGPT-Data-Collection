@@ -5,6 +5,7 @@
   "description": "Public social-media API response capture for LaclauGPT research. Sends captures to a local collector backend. Academic research use only.",
   "author": "Tomi Toivio / LaclauGPT",
   "homepage_url": "https://github.com/TomiToivio/LaclauGPT-Data-Collection",
+  "optional_permissions": ["https://*/*"],
   "permissions": [
     "storage",
     "webRequest",
@@ -27,6 +28,7 @@
   "background": {
     "scripts": [
       "background.js",
+      "manual.js",
       "capture.js",
       "publisher.js",
       "navigation.js"
@@ -56,5 +58,10 @@
   },
   "browser_action": {
     "default_title": "LaclauGPT capture status"
+  },
+  "sidebar_action": {
+    "default_title": "LaclauGPT researcher session",
+    "default_panel": "sidebar.html",
+    "open_at_install": false
   }
 }
