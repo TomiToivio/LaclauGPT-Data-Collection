@@ -1292,6 +1292,7 @@ priority = "P2"
 # a declared-scope language, and only 2 are Finnish) ----
 [[feed]]
 name = "vihreat_press_releases"
+aliases = ["fi27_party_vihreat"]  # former name, kept so a rename is not read as a source swap (#363)
 feed_url = "https://www.vihreat.fi/feed/"
 homepage = "https://www.vihreat.fi/"
 arena = "parliamentary"
@@ -1321,6 +1322,7 @@ priority = "P2"
 # sample frame. ----
 [[feed]]
 name = "kokoomus_press_releases"
+aliases = ["fi27_party_kokoomus"]  # former name, kept so a rename is not read as a source swap (#363)
 feed_url = "https://www.kokoomus.fi/feed/"
 homepage = "https://www.kokoomus.fi/"
 arena = "parliamentary"
@@ -1334,6 +1336,7 @@ priority = "P2"
 # sample frame. ----
 [[feed]]
 name = "sdp_press_releases"
+aliases = ["fi27_party_sdp"]  # former name, kept so a rename is not read as a source swap (#363)
 feed_url = "https://sdp.fi/feed/"
 homepage = "https://sdp.fi/"
 arena = "parliamentary"
@@ -1349,6 +1352,7 @@ language = "fi"
 
 [[feed]]
 name = "vasemmistoliitto_press_releases"
+aliases = ["fi27_party_vasemmisto"]  # former name, kept so a rename is not read as a source swap (#363)
 feed_url = "https://vasemmisto.fi/feed/"
 homepage = "https://vasemmisto.fi/"
 arena = "parliamentary"
@@ -1377,6 +1381,7 @@ priority = "P2"
 # sample frame. ----
 [[feed]]
 name = "perussuomalaiset_press_releases"
+aliases = ["fi27_party_perussuomalaiset"]  # former name, kept so a rename is not read as a source swap (#363)
 feed_url = "https://www.perussuomalaiset.fi/feed/"
 homepage = "https://www.perussuomalaiset.fi/"
 arena = "parliamentary"
@@ -1392,6 +1397,7 @@ language = "fi"
 
 [[feed]]
 name = "keskusta_press_releases"
+aliases = ["fi27_party_keskusta"]  # former name, kept so a rename is not read as a source swap (#363)
 feed_url = "https://keskusta.fi/feed/"
 homepage = "https://keskusta.fi/"
 arena = "parliamentary"
@@ -1407,6 +1413,7 @@ language = "fi"
 
 [[feed]]
 name = "kd_press_releases"
+aliases = ["fi27_party_kd"]  # former name, kept so a rename is not read as a source swap (#363)
 feed_url = "https://www.kd.fi/feed/"
 homepage = "https://www.kd.fi/"
 arena = "parliamentary"
@@ -1669,6 +1676,7 @@ last_verified = "2026-11-30"
 
 [[feed]]
 name = "yle_ai"
+aliases = ["fi27_yle_tuoreimmat"]  # former name, kept so a rename is not read as a source swap (#363)
 feed_url = "https://yle.fi/rss/uutiset/tuoreimmat"
 news_profile = "yle_fi"
 poll_interval_seconds = 7200
@@ -1680,6 +1688,7 @@ priority = "P1"
 
 [[feed]]
 name = "svenska_yle_ai"
+aliases = ["fi27_svenska_yle"]  # former name, kept so a rename is not read as a source swap (#363)
 feed_url = "https://svenska.yle.fi/rss/senaste-nytt"
 news_profile = "yle_sv"
 poll_interval_seconds = 7200
@@ -1691,6 +1700,7 @@ priority = "P1"
 
 [[feed]]
 name = "hs_ai"
+aliases = ["fi27_hs_tuoreimmat"]  # former name, kept so a rename is not read as a source swap (#363)
 feed_url = "https://www.hs.fi/rss/tuoreimmat.xml"
 news_profile = "hs"
 poll_interval_seconds = 7200
@@ -1702,6 +1712,7 @@ priority = "P1"
 
 [[feed]]
 name = "iltalehti_ai"
+aliases = ["fi27_iltalehti"]  # former name, kept so a rename is not read as a source swap (#363)
 feed_url = "https://www.iltalehti.fi/rss/rss.xml"
 news_profile = "iltalehti"
 poll_interval_seconds = 7200
@@ -1713,6 +1724,7 @@ priority = "P1"
 
 [[feed]]
 name = "ilta_sanomat_ai"
+aliases = ["fi27_ilta_sanomat"]  # former name, kept so a rename is not read as a source swap (#363)
 feed_url = "https://www.is.fi/rss/tuoreimmat.xml"
 news_profile = "ilta_sanomat"
 poll_interval_seconds = 7200
@@ -1733,6 +1745,13 @@ arena = "parliamentary"
 source_family = "Finnish legislature / plenary speech"
 sampling_rationale = "Keyword-selected legislative debate; not a census or ideological classification."
 priority = "P1"
+# Verification 2026-12-21 (#363): the legislature is collected by the dedicated ai26-eduskunta
+# service/timer, which reads the Eduskunta API directly. This row documents the parliamentary
+# arena's legislative layer; it is not an RSS manifest row and the deployed manifest does not
+# carry it, so it is recorded inactive rather than omitted.
+active = false
+enabled = false
+inactive_reason = "Collected by the dedicated ai26-eduskunta service, not by the manifest-driven RSS collector; the deployed manifest carries no web_source row for it (#363)."
 
 # ---------------------------------------------------------------------------
 # Former FI27 declarations absorbed by the merge (#614, #651)
@@ -1776,6 +1795,13 @@ language = "fi"
 source_family = "Finnish government"
 sampling_rationale = "Official government and ministry releases: the government's own voice, not media framing. Verified live 2026-12-08: HTTP 200, 100 items, newest 2026-12-08T15:33Z, dated pubDates. Enabled on that evidence; the earlier note 'awaiting runtime XML validation' was written before the check."
 priority = "P1"
+# Verification 2026-12-21 (#363): declared here, but the deployed production manifest does
+# not carry this row. The feed itself is live (verified 2026-12-08: HTTP 200, 100 items), so
+# this is a coverage decision, not a broken URL. Recorded inactive rather than omitted: the
+# study's declared intention stays visible and activating it is one reviewed deploy step.
+active = false
+enabled = false
+inactive_reason = "Declared for the parliamentary arena; not present in the deployed AI26 manifest on 2026-12-21, so it is not collecting. Activation is a sampling decision for the study owner, not an agent fix (#363)."
 
 [[feed]]
 name = "yle_politics_topic"

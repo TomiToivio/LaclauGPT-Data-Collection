@@ -92,7 +92,15 @@ def _load_structured(path: Path) -> object | None:
 
 
 def _identities(document: object) -> dict[str, dict[str, object]] | None:
-    """Map ``kind:name`` to the entry, for every list of named records in a config document."""
+    """Map ``kind:name`` to the entry, for every list of named records in a config document.
+
+    A source also answers to its recorded former names. The manifest that FI27 was merged into
+    renames rows as it absorbs them (``hs_ai`` -> ``fi27_hs_tuoreimmat``) and keeps the old
+    identity in ``legacy_source_id``; comparing by current name alone reported every rename as
+    one source removed plus one added, so the drift flag was permanently true and carried no
+    information (#363). Aliases are *additional* keys, never replacements: a name that exists
+    in neither file still reads as a change.
+    """
     if not isinstance(document, dict):
         return None
     found: dict[str, dict[str, object]] = {}
@@ -100,9 +108,46 @@ def _identities(document: object) -> dict[str, dict[str, object]] | None:
         if not isinstance(value, list):
             continue
         for entry in value:
-            if isinstance(entry, dict) and isinstance(entry.get("name"), str):
-                found[f"{key}:{entry['name']}"] = entry
+            if not (isinstance(entry, dict) and isinstance(entry.get("name"), str)):
+                continue
+            found[f"{key}:{entry['name']}"] = entry
+            aliases = [entry.get("legacy_source_id")]
+            extra = entry.get("aliases")
+            if isinstance(extra, str):
+                aliases.append(extra)
+            elif isinstance(extra, list):
+                aliases.extend(extra)
+            for alias in aliases:
+                if isinstance(alias, str) and alias and alias != entry["name"]:
+                    found.setdefault(f"{key}:{alias}", entry)
     return found or None
+
+
+def _alias_keys(kind: str, entry: dict[str, object]) -> set[str]:
+    """Every identity a row answers to: its current name plus recorded former names."""
+    keys = {f"{kind}:{entry['name']}"}
+    aliases = [entry.get("legacy_source_id")]
+    extra = entry.get("aliases")
+    if isinstance(extra, str):
+        aliases.append(extra)
+    elif isinstance(extra, list):
+        aliases.extend(extra)
+    for alias in aliases:
+        if isinstance(alias, str) and alias:
+            keys.add(f"{kind}:{alias}")
+    return keys
+
+
+def _is_explicitly_inactive(entry: dict[str, object]) -> bool:
+    """A row the manifest declares but does not collect.
+
+    ``active = false`` and ``enabled = false`` are how this project records a documented
+    intention that is deliberately not polled (a superseded feed, a source whose URL is
+    awaiting verification). Such a row missing from the deployed copy is not lost coverage,
+    and treating it as a removal kept the drift flag on for a decision that had already been
+    made in the repository (#363).
+    """
+    return entry.get("active") is False or entry.get("enabled") is False
 
 
 def semantic_drift(tracked: Path, deployed: Path) -> tuple[list[str], list[str], list[str]] | None:
@@ -116,7 +161,16 @@ def semantic_drift(tracked: Path, deployed: Path) -> tuple[list[str], list[str],
     if left is None or right is None:
         return None
     added = sorted(set(right) - set(left))
-    removed = sorted(set(left) - set(right))
+    # A row is present in production when *any* of its identities is: a rename that records its
+    # former name must not read as one removal plus one addition (#363). A row the tracked
+    # manifest declares explicitly inactive is documented intent, not a coverage loss; an active
+    # row that vanished is still reported.
+    removed = sorted(
+        key
+        for key in set(left) - set(right)
+        if not _is_explicitly_inactive(left[key])
+        and not (_alias_keys(key.rsplit(":", 1)[0], left[key]) & set(right))
+    )
     changed = sorted(
         key for key in set(left) & set(right)
         if left[key] != right[key]
