@@ -32,6 +32,6 @@ def test_ai26_submit_passes_the_guard():
 
 def test_collection_health_points_at_the_ai26_env():
     text = (ROOT / "tools" / "collection_health.py").read_text()
-    line = next(l for l in text.splitlines() if l.startswith("ENV_FILE"))
+    line = next(x for x in text.splitlines() if x.startswith("ENV_FILE"))
     assert "ai26-localhost.env" in line
     assert "fi27-noopunk.env" not in line
