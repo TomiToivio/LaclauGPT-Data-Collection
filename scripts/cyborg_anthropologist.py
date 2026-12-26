@@ -122,6 +122,19 @@ def _fetch(url: str, workdir: Path) -> dict[str, Any]:
     return builder.extract(url, workdir)
 
 
+RETIRED_PROJECTS = {"fi27"}
+
+
+def _refuse_retired_project(project_id: str) -> None:
+    """Issue #542: refuse to write an agent submission into a retired project."""
+    if project_id in RETIRED_PROJECTS:
+        raise SystemExit(
+            "refusing to submit: LACLAUGPT_PROJECT_ID=" + project_id + " writes to the retired "
+            + project_id + "__records collection (AI26 replaced FI27 on 2026-12-08).  Source the "
+            "AI26 env instead:  set -a; . data/config/ai26-localhost.env; set +a  (#542)"
+        )
+
+
 def _cmd_submit(args: argparse.Namespace) -> int:
     builder = _statement_builder()
     store = None
@@ -129,7 +142,9 @@ def _cmd_submit(args: argparse.Namespace) -> int:
         from laclaugpt_data_collection.config import Settings
         from laclaugpt_data_collection.factory import build_record_store
 
-        store = build_record_store(Settings())
+        settings = Settings()
+        _refuse_retired_project(settings.project_id)
+        store = build_record_store(settings)
     workdir = Path(args.workdir or (ROOT / "data" / "ai26" / "statements"))
     workdir.mkdir(parents=True, exist_ok=True)
 

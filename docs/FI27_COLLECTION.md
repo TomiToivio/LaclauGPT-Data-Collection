@@ -1,3 +1,8 @@
+> **RETIRED (2026-12-26, issue #542).** FI27 was merged into AI26 on 2026-12-08; the
+> `data/config/fi27-noopunk.env` runtime env is retired (renamed `.retired-*`).
+> New collection uses the AI26 env (`data/config/ai26-localhost.env`); the submit
+> CLI now refuses `LACLAUGPT_PROJECT_ID=fi27` instead of writing to `fi27__records`.
+
 # FI27 collection on NooPunk (#614)
 
 FI27 is the **permanent Finnish political-communication collection**. It is not a

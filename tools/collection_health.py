@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
-ENV_FILE = REPO / "data" / "config" / "fi27-noopunk.env"  # same shared sink as AI26
+ENV_FILE = REPO / "data" / "config" / "ai26-localhost.env"  # AI26 sink (issue #542: fi27 retired)
 # Private study configs live outside the public tree and must not be hardcoded:
 # the public-tree policy rejects machine-specific personal paths. Resolve them
 # from LACLAUGPT_PRIVATE_ROOT (the same variable the production units use) or
