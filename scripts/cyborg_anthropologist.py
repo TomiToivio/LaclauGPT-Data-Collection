@@ -56,6 +56,27 @@ DEFAULT_INVENTORY = Path(
 )
 FIELD_REPORTS = "ai26__field_reports"
 
+#: The only study the canonical submit path may write into. FI27 was retired into AI26 on
+#: 2026-12-08 (owner decision #614; #651/#629). A shell that still sources an FI27 env file
+#: would otherwise write agent submissions into the retired ``fi27__records`` namespace
+#: silently (#542): the CLI printed ``inserted`` with no indication of the project.
+ACTIVE_STUDY = "ai26"
+
+
+def _active_study_settings() -> Any:
+    """Settings for a canonical write, refusing a retired or unknown study (#542)."""
+    from laclaugpt_data_collection.config import Settings
+
+    settings = Settings()
+    project = str(getattr(settings, "project_id", "") or "")
+    if project != ACTIVE_STUDY:
+        raise SystemExit(
+            f"refused: canonical submit targets project {project!r}; only {ACTIVE_STUDY!r} "
+            "is an active collection (FI27 was retired on 2026-12-08). Source the AI26 env "
+            "file (e.g. data/config/ai26-localhost.env) and retry."
+        )
+    return settings
+
 
 def _db() -> Any:
     from pymongo import MongoClient
@@ -126,10 +147,9 @@ def _cmd_submit(args: argparse.Namespace) -> int:
     builder = _statement_builder()
     store = None
     if args.apply:
-        from laclaugpt_data_collection.config import Settings
         from laclaugpt_data_collection.factory import build_record_store
 
-        store = build_record_store(Settings())
+        store = build_record_store(_active_study_settings())
     workdir = Path(args.workdir or (ROOT / "data" / "ai26" / "statements"))
     workdir.mkdir(parents=True, exist_ok=True)
 
@@ -286,10 +306,9 @@ def _cmd_daily(args: argparse.Namespace) -> int:
         outcomes: list[dict[str, Any]] = []
         store = None
         if args.apply:
-            from laclaugpt_data_collection.config import Settings
             from laclaugpt_data_collection.factory import build_record_store
 
-            store = build_record_store(Settings())
+            store = build_record_store(_active_study_settings())
         workdir = Path(args.workdir or (ROOT / "data" / "ai26" / "statements"))
         workdir.mkdir(parents=True, exist_ok=True)
         for candidate in candidates[: args.max_submit]:

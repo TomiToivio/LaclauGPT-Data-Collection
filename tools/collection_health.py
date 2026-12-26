@@ -32,7 +32,26 @@ from pathlib import Path
 from typing import Any
 
 REPO = Path(__file__).resolve().parent.parent
-ENV_FILE = REPO / "data" / "config" / "fi27-noopunk.env"  # same shared sink as AI26
+
+
+def resolve_env_file() -> Path:
+    """The deployment env file this report reads for the shared MongoDB URI (#542).
+
+    The active study is AI26, so ``data/config/ai26-localhost.env`` is the canonical
+    default; ``LACLAUGPT_ENV_FILE`` overrides it. The retired FI27 env file is kept only
+    as a fallback for hosts that have not migrated it yet.
+    """
+    override = os.environ.get("LACLAUGPT_ENV_FILE")
+    if override:
+        return Path(override)
+    for name in ("ai26-localhost.env", "ai26-noopunk.env", "fi27-noopunk.env"):
+        candidate = REPO / "data" / "config" / name
+        if candidate.is_file():
+            return candidate
+    return REPO / "data" / "config" / "ai26-localhost.env"
+
+
+ENV_FILE = resolve_env_file()
 # Private study configs live outside the public tree and must not be hardcoded:
 # the public-tree policy rejects machine-specific personal paths. Resolve them
 # from LACLAUGPT_PRIVATE_ROOT (the same variable the production units use) or
