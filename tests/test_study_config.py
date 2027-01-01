@@ -38,6 +38,25 @@ def test_study_config_rejects_empty_handles(tmp_path) -> None:
         load_config(path)
 
 
+def test_open_ended_window_has_no_end_date(tmp_path) -> None:
+    """Config without end date should accept any today >= start (Tomi directive 'continue forever')."""
+    config = {
+        "study": "forever",
+        "window": {"start": "2026-01-01"},  # no 'end' key
+        "timezone": "UTC",
+        "platforms": {"tiktok": {"enabled": True}},
+        "groups": [{"id": "g", "name": "G", "accounts": {"tiktok": ["handle"]}}],
+    }
+    path = tmp_path / "forever.yaml"
+    path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    cfg = load_config(path)
+    assert cfg.end is None
+    # Should be in window for any date >= start
+    assert cfg.in_window()  # uses local_today; this passes because 2027 > 2026-01-01
+    from datetime import date
+    assert cfg.in_window(date(2030, 6, 15))
+
+
 def test_normalise_raises_without_id() -> None:
     with pytest.raises(ValueError):
         normalise("tiktok", {"author": "x"})

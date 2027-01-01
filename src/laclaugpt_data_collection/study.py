@@ -22,7 +22,8 @@ class StudyConfig:
         self.source = source
         window = data.get("window") or {}
         self.start: date = _date(window.get("start"))
-        self.end: date = _date(window.get("end"))
+        self_end_raw = window.get("end")
+        self.end: date | None = _date(self_end_raw) if self_end_raw is not None else None
         self.timezone = data.get("timezone", "UTC")
         self.collection_policy: dict[str, Any] = dict(data.get("collection_policy") or {})
         platforms = data.get("platforms") or {}
@@ -121,7 +122,10 @@ class StudyConfig:
         return datetime.now(tz).date()
 
     def in_window(self, today: date | None = None) -> bool:
-        return self.start <= (today or self.local_today()) <= self.end
+        check = today or self.local_today()
+        if self.end is None:
+            return self.start <= check
+        return self.start <= check <= self.end
 
     def missing_candidates(self) -> list[str]:
         if self.expected_candidates <= 0:
