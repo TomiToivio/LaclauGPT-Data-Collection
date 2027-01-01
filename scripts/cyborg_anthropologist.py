@@ -417,6 +417,20 @@ def _cmd_daily(args: argparse.Namespace) -> int:
     return 0 if result.status in {"done", "deferred"} else 1
 
 
+class _StoreBatchMetadataOnce(argparse.Action):
+    """Reject repeated scalar options rather than silently using the final value."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        seen = getattr(namespace, "_batch_metadata_seen", frozenset())
+        if self.dest in seen:
+            parser.error(
+                f"{option_string} may only be specified once; all URLs share the "
+                "same metadata. Submit separate batches for different metadata."
+            )
+        setattr(namespace, "_batch_metadata_seen", seen | {self.dest})
+        setattr(namespace, self.dest, values)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -436,13 +450,20 @@ def main(argv: list[str] | None = None) -> int:
     p_submit = sub.add_parser("submit", help="ingest specific URLs into the canonical corpus")
     p_submit.add_argument("--url", action="append", required=True)
     p_submit.add_argument(
-        "--arena", default="", choices=["", "elites", "grassroots", "parliamentary"]
+        "--arena",
+        action=_StoreBatchMetadataOnce,
+        default="",
+        choices=["", "elites", "grassroots", "parliamentary"],
     )
-    p_submit.add_argument("--region", default="")
-    p_submit.add_argument("--lang", default="")
-    p_submit.add_argument("--kind", default="web_page")
-    p_submit.add_argument("--earliest", default="", help="AI26 date boundary, ISO date")
-    p_submit.add_argument("--discovered-by", default="cyborg_anthropologist")
+    p_submit.add_argument("--region", action=_StoreBatchMetadataOnce, default="")
+    p_submit.add_argument("--lang", action=_StoreBatchMetadataOnce, default="")
+    p_submit.add_argument("--kind", action=_StoreBatchMetadataOnce, default="web_page")
+    p_submit.add_argument(
+        "--earliest", action=_StoreBatchMetadataOnce, default="", help="Earliest accepted date (ISO format)"
+    )
+    p_submit.add_argument(
+        "--discovered-by", action=_StoreBatchMetadataOnce, default="cyborg_anthropologist"
+    )
     p_submit.add_argument("--workdir", default="")
     p_submit.add_argument("--apply", action="store_true")
     p_submit.set_defaults(func=_cmd_submit)
