@@ -130,3 +130,38 @@ def test_blocked_alone_does_not_fail_the_run(monkeypatch, tmp_path, capsys):
     assert code == 0, "only BLOCKED, nothing failed"
     assert payload["summary"]["blocked"] == 1
     assert payload["summary"]["fail"] == 0
+
+
+def test_the_runtime_networking_mode_is_read_from_wslinfo(monkeypatch, tmp_path):
+    """`/etc/wsl.conf` carries no networkingMode key; the runtime answer is authoritative."""
+    module = _module()
+    monkeypatch.setattr(module.shutil, "which", lambda name: "/usr/bin/wslinfo")
+
+    class _Result:
+        stdout = "mirrored\n"
+
+    monkeypatch.setattr(module.subprocess, "run", lambda *args, **kwargs: _Result())
+    conf = tmp_path / "wsl.conf"
+    conf.write_text("[boot]\nsystemd=true\n", encoding="utf-8")
+    monkeypatch.setattr(module, "WSL_CONF", conf)
+    assert module.wsl_networking_mode() == "mirrored"
+
+
+def test_networking_mode_falls_back_to_wslconfig(monkeypatch, tmp_path):
+    module = _module()
+    monkeypatch.setattr(module.shutil, "which", lambda name: None)
+    conf = tmp_path / "wsl.conf"
+    conf.write_text("[boot]\nsystemd=true\n", encoding="utf-8")
+    monkeypatch.setattr(module, "WSL_CONF", conf)
+    monkeypatch.setattr(module, "_wslconfig_mode", lambda: "mirrored")
+    assert module.wsl_networking_mode() == "mirrored"
+
+
+def test_networking_mode_is_nat_when_nothing_reports_it(monkeypatch, tmp_path):
+    module = _module()
+    monkeypatch.setattr(module.shutil, "which", lambda name: None)
+    conf = tmp_path / "wsl.conf"
+    conf.write_text("[boot]\nsystemd=true\n", encoding="utf-8")
+    monkeypatch.setattr(module, "WSL_CONF", conf)
+    monkeypatch.setattr(module, "_wslconfig_mode", lambda: "")
+    assert module.wsl_networking_mode() == "nat"

@@ -51,6 +51,9 @@ WINDOWS_PROFILE_GLOB = "/mnt/c/Users/*/AppData/Roaming/Mozilla/Firefox/Profiles/
 #: The capture backend refuses to bind anything but loopback, so Windows reaches it only when WSL
 #: shares the host network stack. Default NAT puts the two 127.0.0.1s on different machines.
 WSL_CONF = Path("/etc/wsl.conf")
+#: The setting itself is written in `[wsl2] networkingMode=` in `%USERPROFILE%\.wslconfig`;
+#: `/etc/wsl.conf` has no networkingMode key, so it is only a last-resort fallback (#494).
+WSL_CONFIG_GLOB = "/mnt/c/Users/*/.wslconfig"
 
 
 def windows_firefox_profiles() -> list[Path]:
@@ -61,17 +64,56 @@ def windows_firefox_profiles() -> list[Path]:
         return []
 
 
-def wsl_networking_mode() -> str:
-    """`mirrored` when Windows and WSL share loopback, otherwise the default `nat`."""
-    try:
-        text = WSL_CONF.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return "nat"
+def _networking_mode_in(text: str) -> str:
     for line in text.splitlines():
         stripped = line.strip()
         if stripped.lower().startswith("networkingmode="):
             return stripped.split("=", 1)[1].strip().lower() or "nat"
-    return "nat"
+    return ""
+
+
+def _wslconfig_mode() -> str:
+    """`networkingMode=` from a Windows `%USERPROFILE%\\.wslconfig`, if one is readable."""
+    try:
+        paths = sorted(Path("/").glob(WSL_CONFIG_GLOB.lstrip("/")))
+    except OSError:
+        return ""
+    for path in paths:
+        try:
+            mode = _networking_mode_in(path.read_text(encoding="utf-8", errors="replace"))
+        except OSError:
+            continue
+        if mode:
+            return mode
+    return ""
+
+
+def wsl_networking_mode() -> str:
+    """`mirrored` when Windows and WSL share loopback, otherwise the default `nat`.
+
+    The runtime answer (``wslinfo --networking-mode``) wins; the setting is then read from
+    ``.wslconfig`` where it is written. ``/etc/wsl.conf`` carries no ``networkingMode`` key, so
+    reading only that file reported ``nat`` even after the change had taken effect (#494).
+    """
+    wslinfo = shutil.which("wslinfo")
+    if wslinfo:
+        try:
+            result = subprocess.run([wslinfo, "--networking-mode"], capture_output=True,
+                                    text=True, timeout=5, check=False)
+        except (OSError, subprocess.SubprocessError):
+            result = None
+        if result is not None:
+            mode = (result.stdout or "").strip().lower()
+            if mode in {"mirrored", "nat"}:
+                return mode
+    mode = _wslconfig_mode()
+    if mode:
+        return mode
+    try:
+        text = WSL_CONF.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return "nat"
+    return _networking_mode_in(text) or "nat"
 
 
 def check(name: str, status: str, detail: str) -> dict[str, Any]:
