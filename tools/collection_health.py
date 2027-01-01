@@ -176,6 +176,14 @@ def arena_coverage(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "fi_language_last_24h": 0,
             "sv_language_records": 0,
             "sv_language_last_24h": 0,
+            # Document language (`content.language`): the language of the text as recorded on the
+            # content section — a separate measure from `source.language` (the source's own
+            # language stamp), never a replacement for it and never geography (#350).
+            "doc_language_known_records": 0,
+            "fi_doc_language_records": 0,
+            "fi_doc_language_last_24h": 0,
+            "sv_doc_language_records": 0,
+            "sv_doc_language_last_24h": 0,
         }
         for arena in ARENAS
     ]
@@ -202,6 +210,15 @@ def arena_coverage(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         elif language in SWEDISH_LANGUAGE_CODES:
             target["sv_language_records"] += count
             target["sv_language_last_24h"] += recent
+        doc_language = str(key.get("doc_language") or "").strip().casefold()
+        if doc_language:
+            target["doc_language_known_records"] += count
+        if doc_language in FINNISH_LANGUAGE_CODES:
+            target["fi_doc_language_records"] += count
+            target["fi_doc_language_last_24h"] += recent
+        elif doc_language in SWEDISH_LANGUAGE_CODES:
+            target["sv_doc_language_records"] += count
+            target["sv_doc_language_last_24h"] += recent
     for row in result:
         recorded = row["global_records"]
         row["country_coverage_pct"] = (
@@ -282,6 +299,7 @@ def measure_arena_coverage(coll: Any, capture: dict[str, Any], cutoff: datetime)
                             "arena": arena,
                             "country": "$source.country",
                             "language": "$source.language",
+                            "doc_language": "$content.language",
                             "source_type": "$source.source_type",
                         },
                         "records": {"$sum": 1},
@@ -716,8 +734,8 @@ def render_markdown(report: dict[str, Any]) -> str:
         lines += [
             "",
             "| arena | global | Finland | unknown country | fi lang | sv lang | global 24h "
-            "| Finland 24h | fi 24h |",
-            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+            "| Finland 24h | fi 24h | doc fi | doc sv |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
         ]
         for row in arena["arenas"]:
             finland = row["finland_records"]
@@ -727,7 +745,8 @@ def render_markdown(report: dict[str, Any]) -> str:
                 f"| {row['arena']} | {row['global_records']} | {finland} | "
                 f"{row['unknown_country_records']} | {row['fi_language_records']} | "
                 f"{row['sv_language_records']} | {row['global_last_24h']} | "
-                f"{row['finland_last_24h']} | {row['fi_language_last_24h']} |"
+                f"{row['finland_last_24h']} | {row['fi_language_last_24h']} | "
+                f"{row['fi_doc_language_records']} | {row['sv_doc_language_records']} |"
             )
         # An arena with no records is absent, not misleading: only an arena that has something to count
         # can be marked unverified (#738).
