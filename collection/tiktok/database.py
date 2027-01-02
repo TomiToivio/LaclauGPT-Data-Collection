@@ -47,6 +47,23 @@ def ensure_indexes(collection: Any) -> list[str]:
     return sorted(collection.index_information())
 
 
+def source_identity(value: Any) -> str:
+    """Return a record's ``source_url`` as a plain, non-empty string.
+
+    MongoDB treats a document *value* as data, but a ``dict`` or ``list`` placed where a
+    scalar belongs is read as a nested query and can carry operators such as ``$ne``
+    (CodeQL ``py/nosql-injection``). The collector's identity is always a string, so
+    refuse containers here rather than handing the driver something it will interpret.
+    Every query in this module goes through this function.
+    """
+    if isinstance(value, (Mapping, list, tuple, set, frozenset)):
+        raise ValueError("source_url must be a string, not a document or sequence")
+    identity = str(value or "").strip()
+    if not identity:
+        raise ValueError("source_url must not be empty")
+    return identity
+
+
 def upsert(collection: Any, record: Mapping[str, Any]) -> str:
     """Insert a new record or merge a re-discovered one. Returns ``"inserted"`` or ``"updated"``.
 
@@ -67,8 +84,9 @@ def upsert(collection: Any, record: Mapping[str, Any]) -> str:
         },
         "$addToSet": {"source_project": {"$each": clean["source_project"]}},
     }
-    existing = collection.find_one({"source_url": clean["source_url"]}, {"_id": 1})
-    collection.update_one({"source_url": clean["source_url"]}, update, upsert=True)
+    identity = source_identity(clean["source_url"])
+    existing = collection.find_one({"source_url": identity}, {"_id": 1})
+    collection.update_one({"source_url": identity}, update, upsert=True)
     return "updated" if existing else "inserted"
 
 
