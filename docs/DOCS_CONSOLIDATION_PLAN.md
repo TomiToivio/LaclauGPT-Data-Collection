@@ -63,3 +63,9 @@ docs/
 ├── theory/           # Discourse theory, ontology, methodology (mostly belongs in main hub)
 └── README.md         # Top-level navigation index
 ```
+
+---
+
+This document is edited collaboratively by the collective intelligence: an assemblage of Tomi Toivio (tomi.toivio@helsinki.fi) + LaclauGPT + Language + Internet.
+
+AI (愛) - Don't Collapse The Wave Function!

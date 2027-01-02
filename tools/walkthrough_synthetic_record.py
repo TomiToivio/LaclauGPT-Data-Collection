@@ -285,19 +285,22 @@ def main() -> None:
     print(f"  Analysis eligible:   {result['handoff_ready']}")
     print(f"  Schema version:      {SCHEMA_VERSION}")
     
-    # Write output JSON
-    output_path = Path(__file__).parent / "walkthrough_output.json"
+    # Write output JSON below the ignored data boundary, never in tools/.
+    output_path = Path(__file__).resolve().parents[1] / "data" / "walkthrough_output.json"
     export = {
         "pipeline": "synthetic_walkthrough",
         "schema_version": SCHEMA_VERSION,
         "timestamp": datetime.now(UTC).isoformat(),
         "summary": {k: v for k, v in result.items() if k != "records"},
     }
-    
-    with open(output_path, "w") as f:
-        json.dump(export, f, indent=2, default=str)
-    
-    print(f"\nFull record data written to: {output_path}")
+
+    if dry_run:
+        print(f"\nDRY-RUN: output not written (would be {output_path})")
+    else:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        with open(output_path, "w") as f:
+            json.dump(export, f, indent=2, default=str)
+        print(f"\nFull record data written to: {output_path}")
     print("=" * 60)
 
 
