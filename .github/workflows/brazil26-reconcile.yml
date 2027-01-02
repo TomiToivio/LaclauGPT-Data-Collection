@@ -10,6 +10,8 @@ on:
       - 'scripts/brazil26_reconcile_offline.py'
       - 'tests/test_issue_373_brazil26_reconciliation.py'
       - '.github/workflows/brazil26-reconcile.yml'
+permissions:
+  contents: read
 jobs:
   reconcile:
     runs-on: ubuntu-latest

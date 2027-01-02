@@ -16,6 +16,7 @@ from __future__ import annotations
 import inspect
 import tomllib
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from laclaugpt_data_collection import ai26_laskin_runner as runner
 
@@ -85,7 +86,7 @@ class TestTheAggregatorRowAndItsCaveatTravelTogether:
         return [
             row
             for row in _manifest().get("feed", [])
-            if "news.google.com" in str(row.get("feed_url", ""))
+            if urlsplit(str(row.get("feed_url", ""))).hostname == "news.google.com"
         ]
 
     def test_the_aggregator_row_is_still_declared_active_or_not(self) -> None:
@@ -119,7 +120,7 @@ class TestTheAggregatorRowAndItsCaveatTravelTogether:
 
     def test_a_publisher_feed_carries_no_aggregator_declaration(self) -> None:
         for row in _manifest().get("feed", []):
-            if "news.google.com" in str(row.get("feed_url", "")):
+            if urlsplit(str(row.get("feed_url", ""))).hostname == "news.google.com":
                 continue
             assert not row.get("source_identity"), (
                 f"{row.get('name')} is a publisher feed; the marker must stay meaningful"

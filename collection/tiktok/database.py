@@ -47,6 +47,13 @@ def ensure_indexes(collection: Any) -> list[str]:
     return sorted(collection.index_information())
 
 
+def source_filter(value: object) -> dict[str, str]:
+    """Only a nonempty string can identify a post in a database query."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("source_url must be a nonempty string")
+    return {"source_url": str(value)}
+
+
 def upsert(collection: Any, record: Mapping[str, Any]) -> str:
     """Insert a new record or merge a re-discovered one. Returns ``"inserted"`` or ``"updated"``.
 
@@ -67,8 +74,9 @@ def upsert(collection: Any, record: Mapping[str, Any]) -> str:
         },
         "$addToSet": {"source_project": {"$each": clean["source_project"]}},
     }
-    existing = collection.find_one({"source_url": clean["source_url"]}, {"_id": 1})
-    collection.update_one({"source_url": clean["source_url"]}, update, upsert=True)
+    query = source_filter(clean["source_url"])
+    existing = collection.find_one(query, {"_id": 1})
+    collection.update_one(query, update, upsert=True)
     return "updated" if existing else "inserted"
 
 
@@ -77,7 +85,7 @@ def mark_downloaded(collection: Any, source_url: str, *, allas_uri: str, now: st
     if not allas_uri:
         raise ValueError("mark_downloaded requires a verified Allas reference")
     collection.update_one(
-        {"source_url": source_url},
+        source_filter(source_url),
         {"$set": {"source_downloaded": True, "source_allas": allas_uri, "source_update": now}},
     )
 
@@ -85,7 +93,7 @@ def mark_downloaded(collection: Any, source_url: str, *, allas_uri: str, now: st
 def mark_processing(collection: Any, source_url: str, *, now: str) -> None:
     """The only place ``source_processing`` becomes true, and only after the copy was acknowledged."""
     collection.update_one(
-        {"source_url": source_url}, {"$set": {"source_processing": True, "source_update": now}}
+        source_filter(source_url), {"$set": {"source_processing": True, "source_update": now}}
     )
 
 

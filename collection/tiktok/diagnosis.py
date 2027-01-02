@@ -39,16 +39,20 @@ def _scope(payload: Any) -> dict[str, Any]:
         return (
             payload.get("__DEFAULT_SCOPE__") or payload.get("props", {}).get("pageProps") or payload
         )
-    match = re.search(
-        r'id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', str(payload), re.S
-    )
-    if not match:
+    # Find each delimiter once, even when a large capture ends mid-script.
+    _, marker, tail = str(payload).partition('id="__UNIVERSAL_DATA_FOR_REHYDRATION__"')
+    if not marker:
+        return {}
+    _, opening, tail = tail.partition(">")
+    body, closing, _ = tail.partition("</script>")
+    if not opening or not closing:
         return {}
     try:
-        data = json.loads(match.group(1))
+        data = json.loads(body)
     except json.JSONDecodeError:
         return {}
-    return data.get("__DEFAULT_SCOPE__") or {}
+    scope = data.get("__DEFAULT_SCOPE__") if isinstance(data, dict) else None
+    return scope if isinstance(scope, dict) else {}
 
 
 def video_count(payload: Any) -> int | None:
