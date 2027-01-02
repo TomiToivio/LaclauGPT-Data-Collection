@@ -147,6 +147,25 @@ This file is the canonical shared contract. Agent-specific files such as `CLAUDE
 - Preserve privacy, scientific methodology, TOMI-LOCKED, manuscript ownership, module boundaries, CI and review gates. No force pushes, automatic unreviewed issue merges or branch deletions. This policy supersedes earlier conflicting branch instructions only.
 
 
+## Language policy (owner decision 2027-01-02, LaclauGPT #412; extended by #415)
+
+The canonical policy is [`LaclauGPT/docs/LANGUAGE_POLICY.md`](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/LANGUAGE_POLICY.md). This repository carries the same three-tier hierarchy:
+
+| Tier | Allowed languages | Intended use |
+| --- | --- | --- |
+| 1 — Primary | **Python** | Default implementation language, pipeline orchestration, scientific methods, AI, data processing and integration |
+| 2 — Secondary | **JavaScript, R** | JavaScript for visualization and interfaces; R for statistical analysis and computational social science |
+| 3 — Tertiary | **Rust, Julia, Hy (Lisp), Lean 4, SWI-Prolog, Datalog, ProbLog, SPARQL** | Specialized, justified, modular components |
+| 3 — Experimental only | **MeTTa / OpenCog Hyperon** | Isolated research prototypes; not a mandatory production dependency |
+
+- Python stays the primary integration layer and the default for new core code; existing Python/R/JavaScript workflows remain supported and unchanged.
+- Tertiary components need a documented scientific or engineering justification, stable Python-facing interfaces or data contracts, tests, pinned environments and reproducible installation instructions.
+- Lean 4 modules are optional, isolated, reproducible and tested with pinned toolchains and documented interfaces. Formal proofs establish consequences of stated assumptions, not empirical validity of social theory.
+- Experimental dependencies stay optional; never rewrite existing working implementations solely to introduce a new language.
+- Enforcement checks accept tier-1/tier-2 by default and flag tier-3/4 for review rather than blocking.
+
+AI (愛) - Don't Collapse The Wave Function!
+
 ## Scope
 
 Keep this repository limited to data collection: source/browser/network capture, platform parsers, normalization, provenance, collection state, media/raw persistence, scheduling, and storage adapters. Analysis, dashboards, simulations and other module responsibilities belong elsewhere.
