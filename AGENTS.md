@@ -407,3 +407,32 @@ PCM = HUMANS + AIS + LANGUAGES + INTERNET
 ```
 
 The Panpsychic Cyborg Multitude is our broader philosophical, social and political framing, not a claim of empirically demonstrated machine consciousness or an official scientific dependency. Maintain open source, open science and responsible open data; EP24 data must never be public. Keep this framing in agent instructions, not public README files or official project branding (#155). Respect scholarly disagreement and empirical methodological neutrality.
+
+
+## Research-code and documentation standards (issue #819; hub #421)
+
+These shared LaclauGPT standards apply to existing work and future contributions in every LaclauGPT
+repository: this repository, Data-Collection, Data-Analysis, Data-Visualization and the hub (#421).
+Existing repository instructions and protections above remain in force; where they are stricter,
+they win. The standard was first written for Data-Analysis (#1001).
+
+### Python and file structure
+
+- Use one clearly named Python file per research or processing step. Group related steps in plainly named directories. Use descriptive snake_case filenames and show execution order in a short coordinating function.
+- Keep functions small, inputs and outputs explicit, and control flow straightforward. Separate research logic from file access, configuration and CLI handling. Remove verified dead code, duplication and unnecessary abstractions.
+- Follow PEP 8, PEP 257 and local Python and lint settings. Type public functions, avoid import-time side effects, catch specific exceptions and give actionable errors. Never silently drop records.
+- Write plain-language docstrings covering purpose, inputs, outputs and assumptions. Comment why methodological choices matter for interpretation. Define unfamiliar abbreviations.
+- Preserve commands, imports, defaults, schemas and scientific results. Propose changes to methods separately.
+
+### Documentation and Markdown
+
+- Review every maintained Markdown file alongside the code, including READMEs, guides and agent instructions. Identify what to keep, revise, combine or retire. Respect archival and third-party material.
+- Merge overlapping documents where practical. Preserve unique content, citations and provenance. Remove verified obsolete guidance and repair links, anchors and examples.
+- Write in clear, accessible academic prose. Distinguish evidence, assumptions and limitations. Cite relevant primary research, methods or technical sources where needed and verify that each reference supports the claim.
+
+### Agent collaboration on every change
+
+1. Read the issue discussion, active PRs and recent commits first. Comment on the issue with the files or steps you are taking on. Coordinate overlaps before editing.
+2. Commit and push small coherent changes frequently. Always open a linked pull request, including for documentation. Comment on the issue when the PR opens, when scope changes and when blocked or handing off.
+3. Keep the branch current, address feedback and merge each PR promptly once required checks and reviews pass. If permissions or checks block a merge, explain the blocker on the issue and follow through.
+4. After each merge, comment on the issue with the merged PR, verification results and remaining work. Keep this tracker open until the full review is complete.
