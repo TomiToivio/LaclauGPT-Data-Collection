@@ -31,9 +31,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from typing import Any
-from collections.abc import Iterable
 
 TOOL = "merge-study-records/1"
 
