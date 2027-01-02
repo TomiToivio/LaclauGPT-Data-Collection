@@ -2,7 +2,7 @@
 
 This is the unattended server profile for AI26 on **Laskin**, administered over SSH. It reuses the same AI26 research configuration, MongoDB namespace, Redis configuration plane and CSC Allas/S3 layout as the localhost/laptop profile.
 
-Firefox/browser-assisted capture stays on the researcher's laptop. Laskin runs bounded non-browser collection and file/media processing hourly.
+Firefox/browser-assisted capture stays on the researcher's laptop. Laskin runs bounded non-browser collection every 15 minutes (cron). The separate media worker is disabled by the text-only collection policy (#450).
 
 ## Read this first
 
@@ -15,8 +15,8 @@ THEORY/design    -> LaclauGPT LaclauGPT_Ideological_Contestation_Over_AI.md
                     (https://github.com/TomiToivio/LaclauGPT/blob/main/LaclauGPT_Ideological_Contestation_Over_AI.md)
 
 Laskin:
-  cron collectors          -> scripts/run_ai26_laskin_collect.sh   (hourly :10)
-  cron media worker        -> scripts/run_ai26_laskin_media.sh     (hourly :30)
+  cron collectors          -> scripts/run_ai26_laskin_collect.sh   (every 15 minutes, */15)
+  media worker             -> scripts/run_ai26_laskin_media.sh     (disabled by #450; cron line commented out)
   no Firefox/browser/X collector
   logs/status              -> data/logs/, data/tmp/, crontab -l
 
@@ -142,13 +142,13 @@ Media discovery is **shared-plane first**. The worker queries the canonical AI26
 
 Redis task queueing remains intentionally dormant for AI26. Cross-machine media discovery does not require a central task queue: MongoDB is the durable source of canonical media references, while Redis remains available for configuration, coordination and reference-only events. A tick with no pending shared or local records is a successful no-op.
 
-## 5. Hourly cron jobs
+## 5. Cron jobs (every 15 minutes)
 
 Cron is the scheduler. Both commands run once and exit; no nested long-lived scheduler is started.
 
 ```cron
-10 * * * * /bin/bash <absolute-repo-path>/scripts/run_ai26_laskin_collect.sh >> <absolute-repo-path>/data/logs/ai26-laskin-collect.log 2>&1
-30 * * * * /bin/bash <absolute-repo-path>/scripts/run_ai26_laskin_media.sh >> <absolute-repo-path>/data/logs/ai26-laskin-media.log 2>&1
+*/15 * * * * /bin/bash <absolute-repo-path>/scripts/run_ai26_laskin_collect.sh >> <absolute-repo-path>/data/logs/ai26-laskin-collect.log 2>&1
+# */15 * * * * /bin/bash <absolute-repo-path>/scripts/run_ai26_laskin_media.sh >> <absolute-repo-path>/data/logs/ai26-laskin-media.log 2>&1
 ```
 
 Install or update them with:
@@ -158,7 +158,7 @@ crontab -l > data/logs/crontab.backup.$(date -u +%Y%m%dT%H%M%SZ).txt
 crontab -e
 ```
 
-The offsets are staggered (`:10` collection, `:30` media) so the two jobs do not contend for the same remote backends, and they deliberately avoid common laptop-side schedules.
+Collection runs every 15 minutes (`*/15`); the media worker is disabled by the text-only policy (#450) and its cron line is commented out. The analysis worker runs every 10 minutes (`*/10`) from its own cron entry; both wrappers hold their own `flock`.
 
 Each wrapper takes its own `flock`, so an overlap between two ticks exits cleanly instead of stacking:
 
@@ -249,7 +249,7 @@ An editable install means `git pull` alone updates the code; the `pip install` r
 7. One small public-safe media object can be processed from a locally available canonical record, and its checksum verifies on re-read from Allas.
 8. The object appears under the common AI26 Allas/S3 prefix and canonical metadata receives object/checksum state.
 9. Rerunning the wrappers does not duplicate canonical records/object identities.
-10. `crontab -l` shows both hourly jobs.
+10. `crontab -l` shows the `*/15` collection job (the media line is commented out).
 11. A deliberately overlapping wrapper invocation exits via `flock`.
 12. Logs contain status information without credentials/tokens.
 13. No Firefox/browser/X collector is enabled on this host.
