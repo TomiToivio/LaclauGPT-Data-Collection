@@ -7,6 +7,9 @@ description. Nothing here is a framework concept: it is the actual path a record
 For where every module lives, see the [source-to-collector map](../README.md#where-the-code-lives) in
 the README, which is generated from the code and checked in CI.
 
+To run the same path offline, see the [synthetic walkthrough](../examples/synthetic_walkthrough/README.md):
+one invented RSS item through mapping, deduplication, the local store and the handoff.
+
 ## 0. The decision comes before the code
 
 What to collect is a **sampling decision**, recorded as configuration and provenance, not as a

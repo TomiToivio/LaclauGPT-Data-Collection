@@ -236,6 +236,10 @@ Start with the implementation file, not the scheduler. The table maps implemente
 
 The simple source files are the readability target; keep scheduling, retries, distributed storage and compatibility boundaries separate. Historical identifiers and adapters are not new deployment targets.
 
+Run one invented RSS item through these same functions offline — map and validate, deduplicate,
+store in SQLite and build the Analysis handoff, plus one excluded item:
+[`examples/synthetic_walkthrough/`](examples/synthetic_walkthrough/README.md).
+
 ## Privacy and public-repo rules
 
 Read [`docs/PRIVACY.md`](docs/PRIVACY.md) before adding any source, configuration or fixture. The repository is intended to remain public-safe at every commit.
