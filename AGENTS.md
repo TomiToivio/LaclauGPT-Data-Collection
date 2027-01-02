@@ -376,7 +376,7 @@ The canonical policy is [`LaclauGPT/docs/LANGUAGE_POLICY.md`](https://github.com
 | --- | --- | --- |
 | 1 — Primary | **Python** | Default implementation language, pipeline orchestration, scientific methods, AI, data processing and integration |
 | 2 — Secondary | **JavaScript, R** | JavaScript for visualization and interfaces; R for statistical analysis and computational social science |
-| 3 — Tertiary | **Rust, Julia, Hy (Lisp), SWI-Prolog, Datalog, ProbLog, SPARQL** | Specialized, justified, modular components |
+| 3 — Tertiary | **Rust, Julia, Hy (Lisp), SWI-Prolog, Datalog, ProbLog, SPARQL, Lean 4** | Specialized, justified, modular components |
 | 3 — Experimental only | **MeTTa / OpenCog Hyperon** | Isolated research prototypes; not a mandatory production dependency |
 
 - Python stays the primary integration layer and the default for new core code; existing Python/R/JavaScript workflows remain supported and unchanged.
