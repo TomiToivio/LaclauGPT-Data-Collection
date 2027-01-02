@@ -51,7 +51,7 @@ The paper credits researchers from [CO3](https://www.co3socialcontract.eu/), [PL
 [Helka record](https://helka.helsinki.fi/permalink/358UOH_INST/1ict7no/cdi_crossref_primary_10_20901_an_23_06).
 <!-- shared-description:end -->
 
-**Programming-language policy** (owner decision 2027-01-02): the Python-first three-tier hierarchy in [docs/LANGUAGE_POLICY.md](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/LANGUAGE_POLICY.md); the same hierarchy is carried in this repository's [AGENTS.md](AGENTS.md).
+**Programming-language policy** (owner decision 2027-01-02; #415): the Python-first three-tier hierarchy in [docs/LANGUAGE_POLICY.md](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/LANGUAGE_POLICY.md); the same hierarchy is carried in this repository's [AGENTS.md](AGENTS.md).
 
 
 ## Research projects
