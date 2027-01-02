@@ -39,13 +39,20 @@ def _scope(payload: Any) -> dict[str, Any]:
         return (
             payload.get("__DEFAULT_SCOPE__") or payload.get("props", {}).get("pageProps") or payload
         )
-    match = re.search(
-        r'id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>(.*?)</script>', str(payload), re.S
-    )
-    if not match:
+    # Delimited extraction, not a regex: ``.*?`` across a multi-megabyte page is the
+    # textbook quadratic backtracking case (CodeQL py/polynomial-redos), and the marker
+    # is a fixed literal, so three ``str.find`` calls answer the same question in O(n).
+    text = str(payload)
+    marker = 'id="__UNIVERSAL_DATA_FOR_REHYDRATION__"'
+    start = text.find(marker)
+    if start < 0:
+        return {}
+    tag_end = text.find(">", start + len(marker))
+    script_end = text.find("</script>", tag_end + 1) if tag_end >= 0 else -1
+    if tag_end < 0 or script_end < 0:
         return {}
     try:
-        data = json.loads(match.group(1))
+        data = json.loads(text[tag_end + 1 : script_end])
     except json.JSONDecodeError:
         return {}
     return data.get("__DEFAULT_SCOPE__") or {}
