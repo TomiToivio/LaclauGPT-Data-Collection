@@ -30,6 +30,7 @@ Usage::
     ./.venv/bin/python tools/verify_contracts.py
     ./.venv/bin/python tools/verify_contracts.py --fixture /path/to/canonical_parity_v1.json
 """
+
 from __future__ import annotations
 
 import argparse
@@ -309,7 +310,6 @@ def ambient_configuration_note() -> str | None:
     return None
 
 
-
 def check_ai26_phase1_handoff() -> None:
     """Pin the Collection -> Analysis AI26 Phase 1 boundary."""
 
@@ -324,15 +324,23 @@ def check_ai26_phase1_handoff() -> None:
     record = CanonicalRecord.model_validate(payload)
 
     _require(record.schema_version == SCHEMA_VERSION == "1.1.0", "AI26 schema version drifted")
-    _require(record.source_url == "https://example.invalid/ai26/post/001", "AI26 source identity was lost")
+    _require(
+        record.source_url == "https://example.invalid/ai26/post/001",
+        "AI26 source identity was lost",
+    )
     _require(
         record.source_native_ids.get("platform_post_id") == "ai26-post-001",
         "AI26 native post id was lost",
     )
     _require(record.source.created_at == "2026-09-18T09:00:00Z", "AI26 source timestamp was lost")
-    _require(record.source.collected_at == "2026-09-18T09:00:05Z", "AI26 collection timestamp was lost")
+    _require(
+        record.source.collected_at == "2026-09-18T09:00:05Z", "AI26 collection timestamp was lost"
+    )
     _require(record.content.text.startswith("Synthetic AI26 source text"), "AI26 text was lost")
-    _require(record.source.language == "en" and record.content.language == "en", "AI26 language metadata was lost")
+    _require(
+        record.source.language == "en" and record.content.language == "en",
+        "AI26 language metadata was lost",
+    )
     _require(
         record.content.media_references[0].ref == "fixture://ai26-phase1/media/video-001",
         "AI26 media reference was lost",
@@ -345,7 +353,10 @@ def check_ai26_phase1_handoff() -> None:
         record.provenance[0].metadata.get("contract_version") == contract_version,
         "AI26 handoff provenance was lost",
     )
-    _require(record.analysis == {} and record.evidence == [], "Collection fixture must remain analysis-neutral")
+    _require(
+        record.analysis == {} and record.evidence == [],
+        "Collection fixture must remain analysis-neutral",
+    )
 
 
 def check_public_tree_policy() -> None:
@@ -368,9 +379,7 @@ def check_public_tree_policy() -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Offline Collection contract-conformance check."
-    )
+    parser = argparse.ArgumentParser(description="Offline Collection contract-conformance check.")
     parser.add_argument(
         "--fixture",
         type=Path,
@@ -385,8 +394,26 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ERROR interpreter: {interpreter_problem}")
         return INTERPRETER_EXIT_STATUS
 
-    payload = _load_fixture(args.fixture)
-    record = _record_from_fixture(payload)
+    # Explain input errors before running checks that assume a complete record.
+    try:
+        payload = _load_fixture(args.fixture)
+        _require(
+            isinstance(payload.get("source_url"), str) and payload["source_url"].strip() != "",
+            "expected a non-empty source_url identifying the synthetic record",
+        )
+        record = _record_from_fixture(payload)
+    except json.JSONDecodeError as exc:
+        print(f"FAIL  fixture: invalid JSON at line {exc.lineno}, column {exc.colno}")
+        return 1
+    except CheckFailure as exc:
+        print(f"FAIL  fixture: {exc}")
+        return 1
+    except (OSError, ValueError, KeyError) as exc:
+        # Validation errors may contain verbatim input. Keep records out of logs.
+        print(
+            f"FAIL  fixture: check file access, UTF-8 encoding and record fields ({type(exc).__name__})"
+        )
+        return 1
 
     checks: list[tuple[str, Any]] = [
         ("fixture construction", lambda: check_fixture_construction(payload, record)),

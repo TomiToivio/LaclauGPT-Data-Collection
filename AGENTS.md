@@ -283,6 +283,38 @@ Hermes and other agents must use the same collection behavior and data contracts
 
 Agent-triggered runs must identify their caller in provenance/execution metadata, normally `hermes-agent`. Agent inspection must redact credentials and private source lists. Dry-run and environment-validation operations must remain offline where practical.
 
+## Agent coding and documentation standards (issue #819)
+
+These apply to future changes to the collection pipeline and its documentation, alongside the
+directives above. Where the two differ for new pipeline code, this is the standard.
+
+- **One collection step per Python file.** One clearly named file per research or processing
+  step (for example acquisition, validation, deduplication, storage), grouped in plainly named
+  directories with descriptive snake_case filenames and the execution order visible in a short
+  coordinating function.
+- **Make the research logic easy to read.** Keep functions small, inputs and outputs explicit,
+  and control flow straightforward. Separate research logic from file access, configuration and
+  CLI handling. Remove verified dead code, duplication and unnecessary abstractions. Never
+  silently drop records: a retry, a missing field or an exclusion must be recorded.
+- **Follow Python best practices.** PEP 8, PEP 257 and the repository's Python 3.11 and Ruff
+  settings. Type public functions, avoid import-time side effects, catch specific exceptions and
+  give actionable errors.
+- **Write for researchers.** A plain-language docstring states the purpose, inputs, outputs and
+  assumptions; comments explain why provenance, retries, missing fields, thresholds or exclusions
+  matter for interpretation. Define unfamiliar abbreviations.
+- **Preserve reproducibility.** Keep public imports, CLI commands, defaults, schemas and collected
+  results stable; propose methodological changes separately; respect archival and third-party
+  material. Tests use synthetic fixtures only and never contact live services.
+- **Review the Markdown with the code.** Maintained guides are reviewed with the code they
+  describe; merge overlaps, keep unique content and provenance, repair links and examples. The
+  README map ("Where to read the Python code", "Follow one record") and
+  `docs/RESEARCHER_WALKTHROUGH.md` are the researcher path and stay in sync.
+- **Agent collaboration.** Read the issue discussion, active PRs and recent commits first; comment
+  what you are taking on before editing; commit and push small coherent changes; open a linked PR
+  and comment when it opens, when scope changes, and when blocked; after merge report the PR,
+  verification results and remaining work. Keep this tracker open until the full review is
+  complete.
+
 ## Agent roles
 
 Agent-assisted work in this repository falls into three roles. The same canonical API, record contract and privacy boundary apply to all of them; only the output differs.
