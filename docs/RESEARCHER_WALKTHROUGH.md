@@ -48,6 +48,16 @@ record belongs to a study is decided in Analysis Step 0, per study, with evidenc
 Rate limits and retries live with the adapter that has the limits, not in a shared scheduler: what
 counts as "too fast" for the Eduskunta API differs from an RSS feed.
 
+Where retry is bounded by orchestration, the budget is declared rather than guessed. On the AI26
+Laskin scholarly path, `collector_defaults.retry` in the study config sets `max_attempts`,
+`initial_backoff_seconds` and `max_backoff_seconds` (`ai26_laskin_runner.load_collector_retry_policy`;
+the `RetryPolicy` defaults are 3 attempts, 1 s base delay and a 30 s cap). Only HTTP 429, 500, 502,
+503 and 504 are treated as transient, and the delay is capped exponential backoff
+(`ai26_laskin_runner._call_with_retry`, `plugins.RetryPolicy.delay_for`). When the budget is
+exhausted the error is re-raised, so the tick records a source failure instead of quietly returning
+partial results. A retry does not create a second record: identity is decided downstream by the
+dedup key and the canonical `source_url` described in §4.
+
 ## 3. Parsing: a response becomes structured data
 
 `collectors/ingest.py` turns one captured response body into normalized records and decides the
