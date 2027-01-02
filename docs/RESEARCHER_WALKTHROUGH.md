@@ -81,6 +81,28 @@ explicit:
 - **original fields are preserved** (`interchange.py`): the raw payload stays next to the normalized
   values.
 
+### What provenance actually records
+
+Every canonical record carries a `provenance` list of `CollectionProvenance` events
+(`models.py`); the latest event is the `collection_provenance` property. One event names what
+produced the record, when and from what:
+
+- **who/what:** `collector`, `collector_version`, `stage`, `module`, `module_version`, `method`,
+  `run_id`, `capture_id`, `git_commit`;
+- **where:** `visited_url` (the page the researcher actually sampled) and `api_url` (the API
+  endpoint, when one was called); a source identity that differs from these is recorded in
+  `metadata`;
+- **how the bytes became fields:** `transformations` (for example `nested-speech-map`), plus
+  `metadata` for rule-specific evidence such as `date_source`, `text_completeness`, or a
+  revision hash;
+- **when:** `captured_at` is when the collector took the payload; `created_at` and the source's
+  own publication time are separate fields and are never substituted for one another.
+
+The raw payload is kept beside the normalized values (`interchange.py`; `RawCaptureSection`
+in `models.py`), with a checksum and content type when available. A second discovery of the
+same identity adds another provenance event to the same record — it does not overwrite the
+first event (see §5).
+
 ## 5. Deduplication: one post, one identity
 
 `canonicalize_source_url` folds host families and drops share parameters, so two discoveries of the
