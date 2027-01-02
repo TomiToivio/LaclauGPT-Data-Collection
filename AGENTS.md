@@ -1,3 +1,17 @@
+## Language policy (owner decision 2027-01-02, LaclauGPT #412)
+
+Code in this repository follows the canonical three-tier language policy in
+[`LaclauGPT/docs/LANGUAGE_POLICY.md`](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/LANGUAGE_POLICY.md).
+
+- **Primary — Python**: default for new code, pipeline orchestration, scientific methods and integration.
+- **Secondary — JavaScript, R**: visualization and interfaces (JavaScript); statistical analysis and computational social science (R).
+- **Tertiary — Rust, Julia, Hy (Lisp), SWI-Prolog, Datalog, ProbLog, SPARQL**: specialized, justified, modular components (documented scientific/engineering justification, profiling or benchmark, stable Python-facing interface or data contract, tests, pinned environment, reproducible install).
+- **Experimental only — MeTTa / OpenCog Hyperon**: isolated research prototypes, never a required dependency.
+
+Tertiary and experimental languages are allowed where justified; they are never required, and existing working implementations are not rewritten merely to introduce a language.
+
+AI (愛) - Don't Collapse The Wave Function!
+
 ## Owner directive 2026-12-17 — public open source only (mandatory preflight)
 
 Before every issue, PR, comment, commit, attachment, status report or automated GitHub write, verify the destination and content. Public repositories contain only reusable open-source work that outside contributors can reproduce using public documentation and invented/synthetic fixtures. University project work, real research data/results, study-specific code and configurations, host/provider state, operational alerts (including freshness, counts, timing, failures and deployment evidence), and coordination belong exclusively in LaclauGPT-Private or authorized restricted storage. This applies even to redacted operational details and automated jobs; never fall back to a public repo if private access fails. Report the failure privately or keep a restricted local receipt.
