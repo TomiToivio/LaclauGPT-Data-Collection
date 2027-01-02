@@ -159,6 +159,16 @@ priority = "P1"
 active = true
 last_verified = "2026-09-11"
 [[feed]]
+name = "metr_newsletter"
+arena = "elites"
+feed_url = "https://metr.substack.com/feed"
+homepage = "https://metr.substack.com"
+source_family = "x-risk / evaluations"
+sampling_rationale = "METR's Substack newsletter: research notes and updates from the evaluations nonprofit, separate from the metr.org website feed. Verified live 2026-12-23 (HTTP 200, 20 items, newest 2026-12-22); carries newsletter-only research notes."
+priority = "P1"
+active = true
+last_verified = "2026-12-23"
+[[feed]]
 name = "interconnects"
 arena = "elites"
 feed_url = "https://www.interconnects.ai/feed"
@@ -178,6 +188,16 @@ sampling_rationale = "Jack Clark (Anthropic co-founder): weekly industry-safety-
 priority = "P1"
 active = true
 last_verified = "2026-09-11"
+[[feed]]
+name = "alansass_ai_briefing"
+arena = "elites"
+feed_url = "https://alansass.com/feed.xml"
+homepage = "https://alansass.com/"
+source_family = "AI industry briefing / analyst newsletter"
+sampling_rationale = "Alan Sass's daily AI briefing and live AI-industry map: daily news items and entity-activity notes on frontier labs, founders and investors. Verified live 2026-12-23 (HTTP 200, 28 items, newest 2026-12-23); subscribed to the email briefing with the agent address the same day."
+priority = "P2"
+active = true
+last_verified = "2026-12-23"
 [[feed]]
 name = "cset_georgetown"
 arena = "elites"
