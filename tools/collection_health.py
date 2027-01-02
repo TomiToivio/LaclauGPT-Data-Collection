@@ -578,6 +578,15 @@ def window_section(warnings: list[str]) -> dict[str, Any]:
             data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
             window = data.get("window") or {}
             end = window.get("end")
+            if end is None or str(end).strip().lower() in {"none", "null", ""}:
+                # An open-ended window is the intended production state: there is no
+                # expiry date to count down to and no expiry warning to emit.
+                out[project] = {
+                    "start": str(window.get("start")),
+                    "end": "open-ended",
+                    "days_remaining": None,
+                }
+                continue
             end_date = end if isinstance(end, date) else date.fromisoformat(str(end))
             out[project] = {
                 "start": str(window.get("start")),
@@ -798,9 +807,12 @@ def render_markdown(report: dict[str, Any]) -> str:
     if windows:
         lines += ["", "| study window | start | end | days left |", "| --- | --- | --- | --- |"]
         for project, window in windows.items():
+            days_left = window.get("days_remaining", "?")
+            if days_left is None:
+                days_left = "—"
             lines.append(
                 f"| {project} | {window.get('start', '?')} | {window.get('end', '?')} | "
-                f"{window.get('days_remaining', '?')} |"
+                f"{days_left} |"
             )
     laskin = report["laskin"]
     if laskin:
