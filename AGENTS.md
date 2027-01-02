@@ -283,38 +283,6 @@ Hermes and other agents must use the same collection behavior and data contracts
 
 Agent-triggered runs must identify their caller in provenance/execution metadata, normally `hermes-agent`. Agent inspection must redact credentials and private source lists. Dry-run and environment-validation operations must remain offline where practical.
 
-## Agent coding and documentation standards (issue #819)
-
-These apply to future changes to the collection pipeline and its documentation, alongside the
-directives above. Where the two differ for new pipeline code, this is the standard.
-
-- **One collection step per Python file.** One clearly named file per research or processing
-  step (for example acquisition, validation, deduplication, storage), grouped in plainly named
-  directories with descriptive snake_case filenames and the execution order visible in a short
-  coordinating function.
-- **Make the research logic easy to read.** Keep functions small, inputs and outputs explicit,
-  and control flow straightforward. Separate research logic from file access, configuration and
-  CLI handling. Remove verified dead code, duplication and unnecessary abstractions. Never
-  silently drop records: a retry, a missing field or an exclusion must be recorded.
-- **Follow Python best practices.** PEP 8, PEP 257 and the repository's Python 3.11 and Ruff
-  settings. Type public functions, avoid import-time side effects, catch specific exceptions and
-  give actionable errors.
-- **Write for researchers.** A plain-language docstring states the purpose, inputs, outputs and
-  assumptions; comments explain why provenance, retries, missing fields, thresholds or exclusions
-  matter for interpretation. Define unfamiliar abbreviations.
-- **Preserve reproducibility.** Keep public imports, CLI commands, defaults, schemas and collected
-  results stable; propose methodological changes separately; respect archival and third-party
-  material. Tests use synthetic fixtures only and never contact live services.
-- **Review the Markdown with the code.** Maintained guides are reviewed with the code they
-  describe; merge overlaps, keep unique content and provenance, repair links and examples. The
-  README map ("Where to read the Python code", "Follow one record") and
-  `docs/RESEARCHER_WALKTHROUGH.md` are the researcher path and stay in sync.
-- **Agent collaboration.** Read the issue discussion, active PRs and recent commits first; comment
-  what you are taking on before editing; commit and push small coherent changes; open a linked PR
-  and comment when it opens, when scope changes, and when blocked; after merge report the PR,
-  verification results and remaining work. Keep this tracker open until the full review is
-  complete.
-
 ## Agent roles
 
 Agent-assisted work in this repository falls into three roles. The same canonical API, record contract and privacy boundary apply to all of them; only the output differs.
@@ -452,7 +420,7 @@ they win. The standard was first written for Data-Analysis (#1001).
 
 - Use one clearly named Python file per research or processing step. Group related steps in plainly named directories. Use descriptive snake_case filenames and show execution order in a short coordinating function.
 - Keep functions small, inputs and outputs explicit, and control flow straightforward. Separate research logic from file access, configuration and CLI handling. Remove verified dead code, duplication and unnecessary abstractions.
-- Follow PEP 8, PEP 257 and local Python and lint settings. Type public functions, avoid import-time side effects, catch specific exceptions and give actionable errors. Never silently drop records.
+- Follow PEP 8, PEP 257 and local Python and lint settings. Type public functions, avoid import-time side effects, catch specific exceptions and give actionable errors. Never silently drop records: a retry, a missing field or an exclusion must be recorded.
 - Write plain-language docstrings covering purpose, inputs, outputs and assumptions. Comment why methodological choices matter for interpretation. Define unfamiliar abbreviations.
 - Preserve commands, imports, defaults, schemas and scientific results. Propose changes to methods separately.
 
@@ -461,6 +429,7 @@ they win. The standard was first written for Data-Analysis (#1001).
 - Review every maintained Markdown file alongside the code, including READMEs, guides and agent instructions. Identify what to keep, revise, combine or retire. Respect archival and third-party material.
 - Merge overlapping documents where practical. Preserve unique content, citations and provenance. Remove verified obsolete guidance and repair links, anchors and examples.
 - Write in clear, accessible academic prose. Distinguish evidence, assumptions and limitations. Cite relevant primary research, methods or technical sources where needed and verify that each reference supports the claim.
+- Keep the researcher path in sync: the README map ("Where to read the Python code", "Follow one record") and `docs/RESEARCHER_WALKTHROUGH.md`, with `examples/synthetic_walkthrough/` as the runnable offline companion.
 
 ### Agent collaboration on every change
 

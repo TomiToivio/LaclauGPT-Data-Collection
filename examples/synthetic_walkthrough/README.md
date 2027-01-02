@@ -21,10 +21,10 @@ excluded: status=excluded reason=missing_source_publication_time
 
 What each line shows:
 
-- **acquired** — `collectors/rss.py::_entry_to_record` maps the entry; language is detected from the text, not guessed from the feed.
+- **acquired** — `collectors/rss.py::_entry_to_record` maps the entry; this example supplies `language='en'`, so the record reports `language_method=source_metadata`, not language inferred from the text.
 - **completeness** — the feed carries only a summary, so the record is marked `feed_excerpt`, never full text (#450).
 - **timestamp** — the publisher's date is parsed; the missing-date twin in the same script is *not* given a collection time instead.
-- **dedup_key** — `normalize.py::dedup_key` is `(platform, document_id)`; a repeated capture has the same key.
-- **storage** — `storage/local.py::SQLiteRecordStore.upsert` inserts once and refuses the duplicate: one row.
+- **dedup_key** — `normalize.py::dedup_key` is the `(platform, document_id)` compatibility key; a repeated capture has the same key. It is not the same identity as the SQLite store's canonical `source_url` primary key.
+- **storage** — `storage/local.py::SQLiteRecordStore.upsert` inserts one row and updates its payload on re-ingest, returning `False` because this is not a new identity. This local SQLite example does not establish that every prior provenance event survives; the one-row test measures identity reuse, not rejection or accumulation of history.
 - **handoff** — `handoff.py::build_handoff` returns `ready` with a `published_at` for the dated item.
 - **excluded** — the undated item is `excluded` with `missing_source_publication_time` instead of silently disappearing.
