@@ -23,6 +23,11 @@ _FIELD_PREFIX = re.compile(
 )
 
 
+def _safe_str(obj: Any, attr: str) -> str:
+    """Return ``obj.attr`` as string, defaulting to empty string."""
+    return str(getattr(obj, attr, "") or "")
+
+
 def _paper_snapshot(paper: Any) -> dict[str, Any]:
     """Return a deterministic, JSON-safe bibliographic snapshot for raw preservation."""
     authors = [str(getattr(author, "name", author)) for author in (getattr(paper, "authors", None) or [])]
@@ -30,15 +35,15 @@ def _paper_snapshot(paper: Any) -> dict[str, Any]:
     published = getattr(paper, "published", None)
     updated = getattr(paper, "updated", None)
     return {
-        "entry_id": str(getattr(paper, "entry_id", "") or ""),
-        "title": str(getattr(paper, "title", "") or ""),
-        "summary": str(getattr(paper, "summary", "") or ""),
+        "entry_id": _safe_str(paper, "entry_id"),
+        "title": _safe_str(paper, "title"),
+        "summary": _safe_str(paper, "summary"),
         "authors": authors,
         "categories": categories,
-        "primary_category": str(getattr(paper, "primary_category", "") or ""),
+        "primary_category": _safe_str(paper, "primary_category"),
         "published": published.isoformat() if hasattr(published, "isoformat") else str(published or ""),
         "updated": updated.isoformat() if hasattr(updated, "isoformat") else str(updated or ""),
-        "pdf_url": str(getattr(paper, "pdf_url", "") or ""),
+        "pdf_url": _safe_str(paper, "pdf_url"),
     }
 
 
