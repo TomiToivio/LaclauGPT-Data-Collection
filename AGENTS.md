@@ -368,7 +368,7 @@ The marker is intentionally grep-friendly:
 grep -R "TOMI-LOCKED" .
 ```
 
-## Language policy (owner decision 2027-01-02, LaclauGPT #412)
+## Language policy (owner decision 2027-01-02, LaclauGPT #412; #415)
 
 The canonical policy is [`LaclauGPT/docs/LANGUAGE_POLICY.md`](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/LANGUAGE_POLICY.md). This repository carries the same three-tier hierarchy:
 
@@ -376,7 +376,7 @@ The canonical policy is [`LaclauGPT/docs/LANGUAGE_POLICY.md`](https://github.com
 | --- | --- | --- |
 | 1 — Primary | **Python** | Default implementation language, pipeline orchestration, scientific methods, AI, data processing and integration |
 | 2 — Secondary | **JavaScript, R** | JavaScript for visualization and interfaces; R for statistical analysis and computational social science |
-| 3 — Tertiary | **Rust, Julia, Hy (Lisp), SWI-Prolog, Datalog, ProbLog, SPARQL** | Specialized, justified, modular components |
+| 3 — Tertiary | **Rust, Julia, Hy (Lisp), SWI-Prolog, Datalog, ProbLog, SPARQL, Lean 4** | Specialized, justified, modular components |
 | 3 — Experimental only | **MeTTa / OpenCog Hyperon** | Isolated research prototypes; not a mandatory production dependency |
 
 - Python stays the primary integration layer and the default for new core code; existing Python/R/JavaScript workflows remain supported and unchanged.
