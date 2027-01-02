@@ -141,7 +141,7 @@ def store(
     for record in records:
         identity = database.source_identity(record["source_url"])
         if (
-            not collection.find_one({"source_url": identity})
+            not collection.find_one({"source_url": {"$eq": identity}})
             and collection.count_documents({}) >= settings.max_videos
         ):
             continue
@@ -150,7 +150,7 @@ def store(
         updated += action == "updated"
 
         stored = collection.find_one(
-            {"source_url": identity},
+            {"source_url": {"$eq": identity}},
             {"source_downloaded": 1, "source_allas": 1, "source_file": 1},
         )
         if not stored or not stored.get("source_file") or stored.get("source_downloaded"):
