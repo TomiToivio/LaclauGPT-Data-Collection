@@ -87,6 +87,39 @@ class TestSourceIdentityIsAPlainString:
         assert collection.find_one({})["source_url"] == record()["source_url"]
 
 
+    def test_every_source_url_lookup_uses_the_equality_operator(self):
+        """The pinned query shape: ``{"source_url": {"$eq": value}}``.
+
+        A bare value in a Mongo filter is read as data only when it is a scalar; the
+        explicit ``$eq`` form is the shape CodeQL recognises as safe against a nested
+        query document (and the same match in MongoDB).
+        """
+        import mongomock
+
+        seen = []
+
+        class Recording:
+            def __init__(self, inner):
+                self._inner = inner
+
+            def find_one(self, query, *args, **kwargs):
+                seen.append(query)
+                return self._inner.find_one(query, *args, **kwargs)
+
+            def __getattr__(self, name):
+                return getattr(self._inner, name)
+
+        collection = Recording(mongomock.MongoClient().db.records)
+        ingest.store([record()], settings=settings(), collection=collection)
+        filters = [
+            query["source_url"]
+            for query in seen
+            if isinstance(query, dict) and "source_url" in query
+        ]
+        assert filters, "expected source_url lookups"
+        assert all(value == {"$eq": record()["source_url"]} for value in filters)
+
+
 class TestUniversalDataExtraction:
     PAGE = (
         "<html><head></head><body>"

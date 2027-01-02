@@ -93,8 +93,8 @@ def upsert(collection: Any, record: Mapping[str, Any]) -> str:
         "$addToSet": {"source_project": {"$each": clean["source_project"]}},
     }
     identity = source_identity(clean["source_url"])
-    existing = collection.find_one({"source_url": identity}, {"_id": 1})
-    collection.update_one({"source_url": identity}, update, upsert=True)
+    existing = collection.find_one({"source_url": {"$eq": identity}}, {"_id": 1})
+    collection.update_one({"source_url": {"$eq": identity}}, update, upsert=True)
     return "updated" if existing else "inserted"
 
 
