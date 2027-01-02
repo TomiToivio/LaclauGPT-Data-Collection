@@ -22,7 +22,8 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Mapping, Sequence
+from typing import Any
+from collections.abc import Callable, Mapping, Sequence
 
 DAILY_RUN_VERSION = "1.0.0"
 #: How long to wait before retrying a deferred run, per the issue's fallback policy.

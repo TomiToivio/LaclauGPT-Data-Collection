@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 
 from .ai26_source_frame import MIRI_WRONG_ACCOUNT_REASON, is_wrong_miri_account
 from .realtime import (

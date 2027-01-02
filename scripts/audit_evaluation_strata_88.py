@@ -29,7 +29,8 @@ import json
 import os
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any
+from collections.abc import Iterable, Mapping, Sequence
 
 DEFAULT_WINDOW_START = "2026-09-01T00:00:00+00:00"
 DEFAULT_WINDOW_END = "2026-12-31T23:59:59+00:00"

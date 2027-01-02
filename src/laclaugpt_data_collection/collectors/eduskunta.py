@@ -5,7 +5,8 @@ import hashlib
 import json
 import time
 from datetime import UTC, datetime
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
 from urllib.parse import quote
 
 import httpx

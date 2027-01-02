@@ -15,7 +15,8 @@ job would re-download media that is already archived, and if it could write
 from __future__ import annotations
 
 import re
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 
 from .schema import FIELDS, utc_now, validate
 

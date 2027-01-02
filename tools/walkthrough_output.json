@@ -1,0 +1,11 @@
+{
+  "pipeline": "synthetic_walkthrough",
+  "schema_version": "1.1.0",
+  "timestamp": "2027-01-02T12:42:20.730456+00:00",
+  "summary": {
+    "total_collected": 3,
+    "total_deduped": 3,
+    "total_duplicates": 0,
+    "handoff_ready": 3
+  }
+}

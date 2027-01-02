@@ -22,7 +22,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Iterable, Protocol
+from typing import Any, Protocol
+from collections.abc import Callable, Iterable
 
 #: Statuses that expiry may act on. Everything else is somebody else's decision.
 EXPIRABLE_STATUSES = frozenset({"pending", "hold"})

@@ -32,7 +32,8 @@ import argparse
 import json
 import os
 from datetime import UTC, datetime
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 
 TOOL = "merge-study-records/1"
 

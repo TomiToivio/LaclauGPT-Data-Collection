@@ -28,7 +28,8 @@ import queue
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import Iterable, Protocol
+from typing import Protocol
+from collections.abc import Iterable
 
 from .media import CaptureTimeMediaHandoff, MediaDownloader, MediaJob
 

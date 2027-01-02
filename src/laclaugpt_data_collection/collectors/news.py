@@ -8,7 +8,8 @@ import subprocess
 import sys
 from datetime import UTC, datetime
 from functools import partial
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
 from urllib.parse import urlsplit
 
 from ..browser_fetch import firefox_fetch

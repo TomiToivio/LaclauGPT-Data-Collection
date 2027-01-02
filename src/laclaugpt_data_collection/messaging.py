@@ -12,7 +12,8 @@ import os
 import uuid
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Literal, Mapping, Protocol
+from typing import Any, Literal, Protocol
+from collections.abc import Mapping
 
 from .distributed import ProjectNamespace
 

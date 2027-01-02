@@ -25,7 +25,8 @@ import sys
 import tomllib
 from dataclasses import asdict, dataclass
 from datetime import datetime
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 
 from laclaugpt_data_collection.models import canonicalize_source_url
 from laclaugpt_data_collection.realtime import source_publication_time

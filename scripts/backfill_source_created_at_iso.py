@@ -28,7 +28,8 @@ import argparse
 import json
 import sys
 from dataclasses import dataclass
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 
 from laclaugpt_data_collection.realtime import parse_source_time
 

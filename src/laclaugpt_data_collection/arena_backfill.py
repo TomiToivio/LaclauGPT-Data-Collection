@@ -10,7 +10,8 @@ The I/O half lives in ``scripts/backfill_ai26_arena.py``, which is dry-run by de
 """
 from __future__ import annotations
 
-from typing import Any, Iterable, Mapping
+from typing import Any
+from collections.abc import Iterable, Mapping
 from urllib.parse import urlsplit
 
 from .attribution import match_account

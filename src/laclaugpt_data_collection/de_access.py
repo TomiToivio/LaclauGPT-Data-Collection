@@ -32,7 +32,8 @@ import json
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Iterable, Mapping
+from typing import Any
+from collections.abc import Iterable, Mapping
 
 #: Version prefix. A token that does not start with it is refused, not parsed.
 TOKEN_VERSION = "de1"

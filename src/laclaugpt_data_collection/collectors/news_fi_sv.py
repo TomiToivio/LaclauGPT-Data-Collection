@@ -25,7 +25,8 @@ import re
 from dataclasses import dataclass, field
 from html import unescape
 from html.parser import HTMLParser
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 
 from .news_sources import ALIASES, NEWS_SOURCES
 

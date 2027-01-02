@@ -31,7 +31,8 @@ Design rules, so a number from here can be trusted:
 from __future__ import annotations
 
 from collections import Counter
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 
 #: The arenas the paper declares, in a stable reporting order. A record whose
 #: arena is none of these is reported under "unknown" rather than dropped.

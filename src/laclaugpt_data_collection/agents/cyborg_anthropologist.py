@@ -30,7 +30,8 @@ import tomllib
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any
+from collections.abc import Iterable, Mapping, Sequence
 from urllib.parse import urldefrag, urlparse
 
 AGENT_NAME = "cyborg_anthropologist"

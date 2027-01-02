@@ -39,7 +39,7 @@ import difflib
 import re
 import unicodedata
 from dataclasses import dataclass, field
-from typing import Iterable, Sequence
+from collections.abc import Iterable, Sequence
 
 #: Below this the answer is "no suggestion" rather than a weak guess.
 DEFAULT_THRESHOLD = 0.82

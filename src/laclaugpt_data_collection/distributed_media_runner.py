@@ -7,7 +7,8 @@ import json
 import os
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
+from collections.abc import Iterator
 
 from .config import Settings
 from .distributed_capture import DistributedCaptureSink
