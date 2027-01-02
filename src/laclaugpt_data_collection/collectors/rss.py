@@ -11,6 +11,11 @@ from ..models import CollectionProvenance, NormalizedRecord
 from .base import CollectionResult
 
 
+def _safe_str(obj: Any, attr: str) -> str:
+    """Return ``obj.attr`` as string, defaulting to empty string."""
+    return str(getattr(obj, attr, "") or "")
+
+
 class _FeedTimeout(BaseHandler):
     """Apply a socket timeout to each request made by feedparser's own opener."""
 
@@ -118,9 +123,9 @@ def _feed_language(parsed: Any) -> str:
 
 def _entry_to_record(feed_url: str, entry: Any, *, feed_language: str = "") -> NormalizedRecord | None:
     """Map one nonempty entry without guessing missing publication times or full text."""
-    link = str(getattr(entry, "link", "") or "")
-    title = str(getattr(entry, "title", "") or "")
-    summary = str(getattr(entry, "summary", "") or "")
+    link = _safe_str(entry, "link")
+    title = _safe_str(entry, "title")
+    summary = _safe_str(entry, "summary")
     # Preserve a genuinely missing publication time as missing. Collection time
     # must never masquerade as source publication time in realtime scheduling.
     published = str(getattr(entry, "published", "") or getattr(entry, "updated", "") or "")
@@ -128,7 +133,7 @@ def _entry_to_record(feed_url: str, entry: Any, *, feed_language: str = "") -> N
     document_id = hashlib.sha256(source_id.encode("utf-8")).hexdigest()
     if not (link or title or summary):
         return None
-    author = str(getattr(entry, "author", "") or "")
+    author = _safe_str(entry, "author")
     raw_entry = dict(entry) if hasattr(entry, "items") else {"value": str(entry)}
     # #296: an aggregator item (Google News and friends) carries the publisher in
     # the entry's `source` element, and its own link is the aggregator's opaque
