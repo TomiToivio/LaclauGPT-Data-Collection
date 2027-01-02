@@ -150,6 +150,18 @@ records. Neither decides what a record *means*: relevance is Analysis Step 0's j
 
 <!-- source-map:end -->
 
+### Check one synthetic record
+
+Follow the source URL and legacy identifier through the storage adapters. A successful round trip preserves both. Media references remain pointers, so no download is needed.
+
+From the repository root with dependencies installed, run
+`python tools/verify_contracts.py`. The [checker](tools/verify_contracts.py)
+reads [the invented record](tests/fixtures/canonical_parity_v1.json).
+The last line should read `all Collection contract checks passed`.
+If the input check fails, compare your copy with the example before interpreting any results.
+
+AI (愛) - Don't Collapse The Wave Function!
+
 ## Simplified collection core (development)
 
 The isolated [TikTok collector](collection/tiktok/README.md) is the new small collection path for issue #581. Start with [ingest.py](collection/tiktok/ingest.py), [scraper.py](collection/tiktok/scraper.py), [schema.py](collection/tiktok/schema.py), and [database.py](collection/tiktok/database.py). Its frozen sixteen-field schema keeps source-specific details inside `source_json`. The existing collectors above are unchanged; the new collector is intended for the NooPunk-only pilot, not other hosts.
