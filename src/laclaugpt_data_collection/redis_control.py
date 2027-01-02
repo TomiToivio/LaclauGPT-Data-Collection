@@ -7,11 +7,11 @@ must be persisted elsewhere before Redis messages/tasks are acknowledged.
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Protocol
-from collections.abc import Mapping
 
 from .distributed import ProjectNamespace
 from .effective_config import EffectiveCollectionConfig

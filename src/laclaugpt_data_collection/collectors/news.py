@@ -6,10 +6,10 @@ import hashlib
 import json
 import subprocess
 import sys
+from collections.abc import Callable
 from datetime import UTC, datetime
 from functools import partial
 from typing import Any
-from collections.abc import Callable
 from urllib.parse import urlsplit
 
 from ..browser_fetch import firefox_fetch

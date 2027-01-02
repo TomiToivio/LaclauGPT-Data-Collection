@@ -30,10 +30,10 @@ import argparse
 import collections
 import sys
 import tomllib
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from collections.abc import Iterable, Sequence
 from urllib.parse import urlsplit
 
 import yaml

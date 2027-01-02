@@ -6,9 +6,9 @@ They never infer ideology, discourse, frames, actors' motives, or missing proven
 """
 from __future__ import annotations
 
+from collections.abc import Mapping
 from copy import deepcopy
 from typing import Any
-from collections.abc import Mapping
 
 from .models import (
     CanonicalRecord,

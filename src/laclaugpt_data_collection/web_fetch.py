@@ -13,10 +13,10 @@ import socket
 import subprocess
 import time
 import zlib
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from html import unescape
-from collections.abc import Callable
 from urllib.parse import urljoin, urlsplit
 
 import httpx

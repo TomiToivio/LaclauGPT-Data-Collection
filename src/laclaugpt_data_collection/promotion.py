@@ -18,12 +18,12 @@ import io
 import json
 import os
 import tempfile
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from enum import StrEnum
 from pathlib import Path
 from typing import Any, Protocol
-from collections.abc import Iterable
 from urllib.parse import parse_qsl, urlsplit
 
 from .url_registry import (

@@ -23,11 +23,11 @@ import json
 import shutil
 import subprocess
 import tempfile
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from collections.abc import Iterable, Sequence
 from urllib.parse import urldefrag, urlparse
 
 BACKEND_NAME = "minet"

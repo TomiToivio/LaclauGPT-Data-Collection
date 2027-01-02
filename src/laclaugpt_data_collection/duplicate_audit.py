@@ -21,8 +21,8 @@ import json
 import re
 import sys
 from collections import Counter, defaultdict
-from typing import Any
 from collections.abc import Iterable, Mapping
+from typing import Any
 from urllib.parse import urlsplit
 
 from .models import canonicalize_source_url

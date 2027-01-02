@@ -26,11 +26,11 @@ collection methods the field-report store already uses.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from enum import StrEnum
 from typing import Any, Literal
-from collections.abc import Iterable
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 

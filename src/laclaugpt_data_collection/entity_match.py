@@ -38,8 +38,8 @@ from __future__ import annotations
 import difflib
 import re
 import unicodedata
-from dataclasses import dataclass, field
 from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
 
 #: Below this the answer is "no suggestion" rather than a weak guess.
 DEFAULT_THRESHOLD = 0.82

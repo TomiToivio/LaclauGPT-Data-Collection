@@ -32,11 +32,11 @@ Design rules:
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from collections.abc import Callable, Iterable
 
 
 def utc_day(moment: datetime | None = None) -> str:

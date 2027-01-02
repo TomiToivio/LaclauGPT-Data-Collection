@@ -4,9 +4,9 @@ from __future__ import annotations
 import hashlib
 import json
 import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
-from collections.abc import Callable
 from urllib.parse import quote
 
 import httpx

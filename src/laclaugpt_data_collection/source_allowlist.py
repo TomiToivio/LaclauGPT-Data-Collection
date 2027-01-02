@@ -25,9 +25,9 @@ from __future__ import annotations
 
 import sys
 import tomllib
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
-from collections.abc import Iterable, Mapping
 
 #: The source families the Brazil26 deployment is allowed to collect from.
 BRAZIL26_PLATFORMS: tuple[str, ...] = ("x", "instagram", "tiktok")

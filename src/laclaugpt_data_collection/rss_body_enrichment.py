@@ -23,10 +23,10 @@ Two decisions worth stating:
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
-from collections.abc import Callable, Iterable, Mapping, Sequence
 from urllib.parse import urlsplit
 
 #: The threshold the #416 measurement used: below this, a "text" is a headline.

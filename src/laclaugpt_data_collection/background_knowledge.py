@@ -34,12 +34,12 @@ import json
 import os
 import re
 import sys
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
-from collections.abc import Iterable
 
 #: Sources this module is allowed to read. A URL outside the set is refused rather
 #: than fetched: an allowlist that lives in code cannot be widened by a config typo.

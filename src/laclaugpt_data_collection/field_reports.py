@@ -23,9 +23,9 @@ Offline: no network, no database. ``save_field_report`` takes any object with ``
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Sequence
 from datetime import date, datetime, timezone
 from typing import Any, Literal
-from collections.abc import Sequence
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator

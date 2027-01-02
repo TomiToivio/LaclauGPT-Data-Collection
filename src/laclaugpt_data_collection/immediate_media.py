@@ -27,9 +27,9 @@ from __future__ import annotations
 import queue
 import threading
 import time
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Protocol
-from collections.abc import Iterable
 
 from .media import CaptureTimeMediaHandoff, MediaDownloader, MediaJob
 

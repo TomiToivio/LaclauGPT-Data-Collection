@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from collections.abc import Iterator
+from pathlib import Path
 
 
 def iter_warc_payloads(path: str | Path) -> Iterator[tuple[str, bytes]]:

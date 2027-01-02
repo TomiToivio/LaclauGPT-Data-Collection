@@ -17,10 +17,10 @@ selection is a claim about the source's public role, and an unlabelled source ha
 """
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from collections.abc import Iterable, Mapping
 
 import yaml
 
