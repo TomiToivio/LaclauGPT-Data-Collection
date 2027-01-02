@@ -1,5 +1,7 @@
 # Four-layer research record in Data Collection
 
+Related: [Canonical Collection Record](CANONICAL_RECORD.md) is the envelope contract these four layers fill.
+
 Collection is the preservation boundary for LaclauGPT research data.
 
 Every new record uses schema `1.1.0` and carries `raw_capture`, `source`, `content`, `intermediate`, `analysis`, `human_readable`, provenance/review state and `legacy` compatibility data.
@@ -14,3 +16,9 @@ Every new record uses schema `1.1.0` and carries `raw_capture`, `source`, `conte
 6. MongoDB/JSONL persist the complete four-layer document. S3/Allas may hold large raw/media material referenced by the record. Redis remains coordination/control infrastructure rather than the sole research-data store.
 
 Legacy 1.0 records are migrated explicitly. If the original source payload is unavailable, migration marks that limitation in `raw_capture.metadata` instead of pretending a normalized reconstruction is the original response.
+
+---
+
+Edited collaboratively by the collective intelligence: an assemblage of Tomi Toivio (tomi.toivio@helsinki.fi) + LaclauGPT + Language + Internet.
+
+AI (愛) - Don't Collapse The Wave Function!
