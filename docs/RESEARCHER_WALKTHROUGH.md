@@ -107,6 +107,28 @@ at the boundary instead of making Analysis carry every historical shape.
 The handoff is deliberately boring. If a step needs explaining at this point, it belongs earlier in
 this document.
 
+## Exclusions, missing fields and the three handoff states
+
+Missing information is kept as a fact, not repaired:
+
+- **Publication time** (`realtime.source_publication_time`) reads only canonical source
+  publication fields. Collection time is never substituted. A record with no parseable source
+  time stays in the store and the handoff declares `excluded` with
+  `missing_source_publication_time`.
+- **Other AI26 exclusions** are named reasons returned by `realtime.analysis_eligibility`:
+  `undeclared_x_account` (a browser capture for a handle outside the declared study accounts;
+  the record is kept for audit), `before_publication_date_floor`, and
+  `future_source_publication_time` (more than 24 hours ahead, allowing for date-only stamps).
+  `handoff.py` adds the wrong-Miri-account reason before these checks.
+- **Missing fields at parse time** are not turned into half-filled records: `map_*` functions
+  raise on a non-matching shape (see §3), and language is recorded as declared
+  (`language_method: source_metadata`), detected, or unknown rather than guessed.
+- **The handoff has three states** (`handoff.build_handoff`): `ready` with
+  `source_ready` or a text-only reason (`ai26_text_only`, `ai26_x_text_only`),
+  `waiting_media` while a required media reference has not completed, and `excluded` with
+  the reason named above. A `waiting_media` record is not lost; it becomes eligible once the
+  reference completes.
+
 ## The five rules that make this readable
 
 1. **One module per source family**, and the map in the README is generated from them.
