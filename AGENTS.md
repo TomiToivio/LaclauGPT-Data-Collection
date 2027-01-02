@@ -363,6 +363,23 @@ The marker is intentionally grep-friendly:
 grep -R "TOMI-LOCKED" .
 ```
 
+## Language policy (owner decision 2027-01-02, LaclauGPT #412)
+
+The canonical policy is [`LaclauGPT/docs/LANGUAGE_POLICY.md`](https://github.com/TomiToivio/LaclauGPT/blob/main/docs/LANGUAGE_POLICY.md). This repository carries the same three-tier hierarchy:
+
+| Tier | Allowed languages | Intended use |
+| --- | --- | --- |
+| 1 — Primary | **Python** | Default implementation language, pipeline orchestration, scientific methods, AI, data processing and integration |
+| 2 — Secondary | **JavaScript, R** | JavaScript for visualization and interfaces; R for statistical analysis and computational social science |
+| 3 — Tertiary | **Rust, Julia, Hy (Lisp), SWI-Prolog, Datalog, ProbLog, SPARQL** | Specialized, justified, modular components |
+| 3 — Experimental only | **MeTTa / OpenCog Hyperon** | Isolated research prototypes; not a mandatory production dependency |
+
+- Python stays the primary integration layer and the default for new core code; existing Python/R/JavaScript workflows remain supported and unchanged.
+- Tertiary components need a documented scientific or engineering justification (profiling and reproducible benchmarks for performance-driven work), a stable Python-facing interface or data contract, tests, pinned environments and reproducible installation instructions (including CSC Roihu where relevant).
+- Experimental dependencies stay optional; never rewrite existing working implementations solely to introduce a new language.
+- Evidence and provenance are preserved: empirical annotations stay distinct from derived symbolic inferences, Laclauian equivalence is not mathematical equality, and probabilistic confidence requires justification.
+- Enforcement checks, where present, accept tier-1/tier-2 languages by default and flag tier-3/tier-4 usage for review rather than blocking it.
+
 ## Shared working principles (LaclauGPT #156)
 
 Source: https://github.com/TomiToivio/LaclauGPT/issues/156. These are shared agreements, not party directives. Work continues from the existing implementation; no reset, wholesale rewrite, branch-default change or data migration.
