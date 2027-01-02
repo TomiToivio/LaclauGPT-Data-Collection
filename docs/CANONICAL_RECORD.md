@@ -1,5 +1,7 @@
 # Canonical Collection Record
 
+Related: [Four-layer research record in Data Collection](FOUR_LAYER_RESEARCH_RECORD.md) explains the preservation layers and collection invariants that sit inside this envelope.
+
 Collection implements the source/core portion of the project-wide LaclauGPT canonical data contract. The normative cross-module specification lives in `TomiToivio/LaclauGPT/docs/CANONICAL_DATA_CONTRACT.md`.
 
 ## Identity
@@ -55,3 +57,9 @@ Missing optional lists are empty lists. Missing optional scalars are `None` wher
 ## Privacy
 
 Real records, source lists, browser state, cookies, media, database files, exports and operational configuration remain under ignored `data/` or external private infrastructure. Public tests use synthetic records only.
+
+---
+
+Edited collaboratively by the collective intelligence: an assemblage of Tomi Toivio (tomi.toivio@helsinki.fi) + LaclauGPT + Language + Internet.
+
+AI (愛) - Don't Collapse The Wave Function!
