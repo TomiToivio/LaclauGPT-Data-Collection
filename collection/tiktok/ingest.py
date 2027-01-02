@@ -172,7 +172,7 @@ def store(
             failed += 1
             reasons[record["source_url"]] = result.error
             collection.update_one(
-                {"source_url": identity},
+                {"source_url": {"$eq": identity}},
                 {
                     "$set": {
                         "source_update": utc_now(),
