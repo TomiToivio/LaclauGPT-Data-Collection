@@ -14,6 +14,7 @@ job would re-download media that is already archived, and if it could write
 
 from __future__ import annotations
 
+import re
 from typing import Any, Mapping
 
 from .schema import FIELDS, utc_now, validate
@@ -47,6 +48,11 @@ def ensure_indexes(collection: Any) -> list[str]:
     return sorted(collection.index_information())
 
 
+#: A collected page or post URL, and nothing that could be read as a query document:
+#: printable ASCII, no whitespace, a plain http(s) scheme, bounded length.
+_PROFILE_URL = re.compile(r"https?://[!-~]{1,2048}")
+
+
 def source_identity(value: Any) -> str:
     """Return a record's ``source_url`` as a plain, non-empty string.
 
@@ -58,9 +64,11 @@ def source_identity(value: Any) -> str:
     """
     if isinstance(value, (Mapping, list, tuple, set, frozenset)):
         raise ValueError("source_url must be a string, not a document or sequence")
-    identity = str(value or "").strip()
-    if not identity:
-        raise ValueError("source_url must not be empty")
+    if not isinstance(value, str):
+        raise ValueError("source_url must be a string")
+    identity = value.strip()
+    if not identity or not _PROFILE_URL.fullmatch(identity):
+        raise ValueError("source_url must be a plain http(s) profile or post URL")
     return identity
 
 
@@ -95,7 +103,7 @@ def mark_downloaded(collection: Any, source_url: str, *, allas_uri: str, now: st
     if not allas_uri:
         raise ValueError("mark_downloaded requires a verified Allas reference")
     collection.update_one(
-        {"source_url": source_url},
+        {"source_url": source_identity(source_url)},
         {"$set": {"source_downloaded": True, "source_allas": allas_uri, "source_update": now}},
     )
 
@@ -103,7 +111,7 @@ def mark_downloaded(collection: Any, source_url: str, *, allas_uri: str, now: st
 def mark_processing(collection: Any, source_url: str, *, now: str) -> None:
     """The only place ``source_processing`` becomes true, and only after the copy was acknowledged."""
     collection.update_one(
-        {"source_url": source_url}, {"$set": {"source_processing": True, "source_update": now}}
+        {"source_url": source_identity(source_url)}, {"$set": {"source_processing": True, "source_update": now}}
     )
 
 

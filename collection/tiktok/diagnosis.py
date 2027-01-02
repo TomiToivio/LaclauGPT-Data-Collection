@@ -55,7 +55,8 @@ def _scope(payload: Any) -> dict[str, Any]:
         data = json.loads(text[tag_end + 1 : script_end])
     except json.JSONDecodeError:
         return {}
-    return data.get("__DEFAULT_SCOPE__") or {}
+    scope = data.get("__DEFAULT_SCOPE__") if isinstance(data, dict) else None
+    return scope if isinstance(scope, dict) else {}
 
 
 def video_count(payload: Any) -> int | None:
