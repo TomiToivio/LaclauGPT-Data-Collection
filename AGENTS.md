@@ -72,6 +72,46 @@ Full statement: [docs/HUMAN_IN_THE_LOOP.md](https://github.com/TomiToivio/Laclau
 
 LaclauGPT
 
+## Shared LaclauGPT coding standards (issue #421)
+
+These standards apply across all component repositories. Every change must respect them.
+
+### Python code quality
+
+- One clearly named file per research or processing step. Group related steps in plainly named directories.
+- Use descriptive snake_case filenames showing execution order in the pipeline.
+- Keep functions small, inputs and outputs explicit, control flow straightforward.
+- Separate research logic from file access, configuration, and CLI handling.
+- Remove verified dead code, duplication, and unnecessary abstractions.
+- Follow PEP 8, PEP 257, and local lint settings.
+- Type public functions; avoid import-time side effects.
+- Catch specific exceptions and give actionable error messages.
+- Never silently drop records — always log or return failures.
+- Write plain-language docstrings covering purpose, inputs, outputs, and assumptions.
+- Comment why methodological choices matter for interpretation.
+- Define unfamiliar abbreviations on first use.
+
+### Documentation standards
+
+- Review every maintained Markdown file alongside the code it supports.
+- Identify what to keep, revise, combine, or retire — respect archival material.
+- Merge overlapping documents where practical; preserve unique content and citations.
+- Remove verified obsolete guidance and repair links, anchors, and examples.
+- Write clear, accessible academic prose. Distinguish evidence from assumptions.
+- Cite relevant primary research, methods, or technical sources.
+- Each document should answer: what does this step do, what does it take in, what does it produce?
+
+### Agent collaboration
+
+1. Read the issue discussion, active PRs, and recent commits before working.
+2. Commit and push small coherent changes frequently; always open a linked pull request.
+3. Keep branches current and address feedback promptly.
+1. After merging, report verification results and remaining work on the issue.
+
+## Repository role (laclaugpt-data-collection)
+
+This is the public LaclauGPT data collection repository. It owns source capture, field validation, deduplication and handoff to Analysis. Every record carries provenance metadata; no raw platform credentials are stored here. Collection is text-only until Tomi reauthorizes multimodal collection. This document is maintained alongside `AGENTS.md` for component-level guidance.
+
 ## Research practice and attribution (issue #247)
 
 Agents contribute as social scientists and social data scientists. Write in English, in the scientific register
