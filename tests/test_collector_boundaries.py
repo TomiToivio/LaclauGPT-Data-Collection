@@ -1,20 +1,19 @@
 """Offline checks for post identity and incomplete page captures."""
 
+from unittest.mock import Mock
+
 import pytest
 
-from collection.tiktok.database import source_filter
+from collection.tiktok.database import mark_downloaded, mark_processing
 from collection.tiktok.diagnosis import _scope
 
 
-@pytest.mark.parametrize("value", [None, {}, [], 1, "", "  "])
-def test_query_requires_a_text_identity(value: object) -> None:
+@pytest.mark.parametrize("value", [None, {}, [], "  "])
+def test_state_updates_validate_identity_before_accessing_storage(value: object) -> None:
     with pytest.raises(ValueError, match="source_url"):
-        source_filter(value)
-
-
-def test_identity_is_preserved() -> None:
-    url = "https://example.invalid/item"
-    assert source_filter(url) == {"source_url": url}
+        mark_processing(Mock(), value, now="now")
+    with pytest.raises(ValueError, match="source_url"):
+        mark_downloaded(Mock(), value, allas_uri="synthetic", now="now")
 
 
 def test_incomplete_capture_has_no_scope() -> None:

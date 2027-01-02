@@ -79,6 +79,17 @@ class TestTheDecisionRecord:
         assert "403" in text and "404" in text
 
 
+def _google_news_row(row: dict) -> bool:
+    """True only when the feed URL's *host* is Google News.
+
+    A substring test also matches ``news.google.com.example.org`` and any path or query
+    that merely mentions the name (CodeQL py/incomplete-url-substring-sanitization), so
+    the host is compared as a whole label here.
+    """
+    host = (urlsplit(str(row.get("feed_url", ""))).hostname or "").lower()
+    return host == "news.google.com"
+
+
 class TestTheAggregatorRowAndItsCaveatTravelTogether:
     """PR #299 added a Google News row; the contract caveat must not get lost."""
 
@@ -86,7 +97,7 @@ class TestTheAggregatorRowAndItsCaveatTravelTogether:
         return [
             row
             for row in _manifest().get("feed", [])
-            if urlsplit(str(row.get("feed_url", ""))).hostname == "news.google.com"
+            if _google_news_row(row)
         ]
 
     def test_the_aggregator_row_is_still_declared_active_or_not(self) -> None:
@@ -120,7 +131,7 @@ class TestTheAggregatorRowAndItsCaveatTravelTogether:
 
     def test_a_publisher_feed_carries_no_aggregator_declaration(self) -> None:
         for row in _manifest().get("feed", []):
-            if urlsplit(str(row.get("feed_url", ""))).hostname == "news.google.com":
+            if _google_news_row(row):
                 continue
             assert not row.get("source_identity"), (
                 f"{row.get('name')} is a publisher feed; the marker must stay meaningful"

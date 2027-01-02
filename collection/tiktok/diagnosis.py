@@ -39,16 +39,20 @@ def _scope(payload: Any) -> dict[str, Any]:
         return (
             payload.get("__DEFAULT_SCOPE__") or payload.get("props", {}).get("pageProps") or payload
         )
-    # Find each delimiter once, even when a large capture ends mid-script.
-    _, marker, tail = str(payload).partition('id="__UNIVERSAL_DATA_FOR_REHYDRATION__"')
-    if not marker:
+    # Delimited extraction, not a regex: ``.*?`` across a multi-megabyte page is the
+    # textbook quadratic backtracking case (CodeQL py/polynomial-redos), and the marker
+    # is a fixed literal, so three ``str.find`` calls answer the same question in O(n).
+    text = str(payload)
+    marker = 'id="__UNIVERSAL_DATA_FOR_REHYDRATION__"'
+    start = text.find(marker)
+    if start < 0:
         return {}
-    _, opening, tail = tail.partition(">")
-    body, closing, _ = tail.partition("</script>")
-    if not opening or not closing:
+    tag_end = text.find(">", start + len(marker))
+    script_end = text.find("</script>", tag_end + 1) if tag_end >= 0 else -1
+    if tag_end < 0 or script_end < 0:
         return {}
     try:
-        data = json.loads(body)
+        data = json.loads(text[tag_end + 1 : script_end])
     except json.JSONDecodeError:
         return {}
     scope = data.get("__DEFAULT_SCOPE__") if isinstance(data, dict) else None

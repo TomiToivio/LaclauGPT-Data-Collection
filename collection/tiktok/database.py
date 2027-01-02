@@ -47,11 +47,21 @@ def ensure_indexes(collection: Any) -> list[str]:
     return sorted(collection.index_information())
 
 
-def source_filter(value: object) -> dict[str, str]:
-    """Only a nonempty string can identify a post in a database query."""
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError("source_url must be a nonempty string")
-    return {"source_url": str(value)}
+def source_identity(value: Any) -> str:
+    """Return a record's ``source_url`` as a plain, non-empty string.
+
+    MongoDB treats a document *value* as data, but a ``dict`` or ``list`` placed where a
+    scalar belongs is read as a nested query and can carry operators such as ``$ne``
+    (CodeQL ``py/nosql-injection``). The collector's identity is always a string, so
+    refuse containers here rather than handing the driver something it will interpret.
+    Every query in this module goes through this function.
+    """
+    if isinstance(value, (Mapping, list, tuple, set, frozenset)):
+        raise ValueError("source_url must be a string, not a document or sequence")
+    identity = str(value or "").strip()
+    if not identity:
+        raise ValueError("source_url must not be empty")
+    return identity
 
 
 def upsert(collection: Any, record: Mapping[str, Any]) -> str:
@@ -74,9 +84,9 @@ def upsert(collection: Any, record: Mapping[str, Any]) -> str:
         },
         "$addToSet": {"source_project": {"$each": clean["source_project"]}},
     }
-    query = source_filter(clean["source_url"])
-    existing = collection.find_one(query, {"_id": 1})
-    collection.update_one(query, update, upsert=True)
+    identity = source_identity(clean["source_url"])
+    existing = collection.find_one({"source_url": identity}, {"_id": 1})
+    collection.update_one({"source_url": identity}, update, upsert=True)
     return "updated" if existing else "inserted"
 
 
@@ -85,7 +95,7 @@ def mark_downloaded(collection: Any, source_url: str, *, allas_uri: str, now: st
     if not allas_uri:
         raise ValueError("mark_downloaded requires a verified Allas reference")
     collection.update_one(
-        source_filter(source_url),
+        {"source_url": source_identity(source_url)},
         {"$set": {"source_downloaded": True, "source_allas": allas_uri, "source_update": now}},
     )
 
@@ -93,7 +103,7 @@ def mark_downloaded(collection: Any, source_url: str, *, allas_uri: str, now: st
 def mark_processing(collection: Any, source_url: str, *, now: str) -> None:
     """The only place ``source_processing`` becomes true, and only after the copy was acknowledged."""
     collection.update_one(
-        source_filter(source_url), {"$set": {"source_processing": True, "source_update": now}}
+        {"source_url": source_identity(source_url)}, {"$set": {"source_processing": True, "source_update": now}}
     )
 
 

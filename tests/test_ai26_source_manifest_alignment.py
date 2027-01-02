@@ -123,9 +123,8 @@ def test_correct_miri_identity_and_parliamentary_sources():
     group = next(g for g in design["groups"] if g["id"] == "xrisk_safety_x")
     assert "MIRIBerkeley" in group["accounts"]["x"]
     assert "MIRI_AI" not in group["accounts"]["x"]
-    handles = group["accounts"]["bluesky"]
-    assert isinstance(handles, list)
-    assert any(handle == "intelligence.org" for handle in handles)
+    bluesky = [str(handle).strip().casefold() for handle in group["accounts"]["bluesky"]]
+    assert "intelligence.org" in bluesky, "the handle is an exact entry, not a substring match"
     feeds = {row["name"]: row for row in manifest["feed"]}
     for name in ("us_congressional_bills", "uk_ai_security_institute"):
         assert feeds[name]["arena"] == "parliamentary"

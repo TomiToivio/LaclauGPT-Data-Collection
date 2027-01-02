@@ -139,9 +139,9 @@ def store(
     uploader = _uploader_for(settings, uploader)
 
     for record in records:
-        query = database.source_filter(record["source_url"])
+        identity = database.source_identity(record["source_url"])
         if (
-            not collection.find_one(query)
+            not collection.find_one({"source_url": identity})
             and collection.count_documents({}) >= settings.max_videos
         ):
             continue
@@ -150,7 +150,7 @@ def store(
         updated += action == "updated"
 
         stored = collection.find_one(
-            query,
+            {"source_url": identity},
             {"source_downloaded": 1, "source_allas": 1, "source_file": 1},
         )
         if not stored or not stored.get("source_file") or stored.get("source_downloaded"):
@@ -172,7 +172,7 @@ def store(
             failed += 1
             reasons[record["source_url"]] = result.error
             collection.update_one(
-                query,
+                {"source_url": identity},
                 {
                     "$set": {
                         "source_update": utc_now(),
