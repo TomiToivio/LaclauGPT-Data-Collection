@@ -349,6 +349,26 @@ The marker is intentionally grep-friendly:
 grep -R "TOMI-LOCKED" .
 ```
 
+## Language policy (LaclauGPT #412, 2027-01-02)
+
+Canonical policy: https://github.com/TomiToivio/LaclauGPT/blob/main/docs/LANGUAGE_POLICY.md
+
+This repository follows the project-wide three-tier language hierarchy. The project remains
+**Python-first**; existing Python/R/JavaScript workflows remain supported and unchanged.
+
+- **Tier 1 — Primary:** **Python** — default implementation language, pipeline orchestration, scientific methods, AI, data processing and integration.
+- **Tier 2 — Secondary:** **JavaScript** (visualization and interfaces) and **R** (statistical analysis and computational social science).
+- **Tier 3 — Tertiary:** **Rust, Julia, Hy (Lisp), SWI-Prolog, Datalog, ProbLog, SPARQL** — specialized, justified, modular components only.
+- **Tier 3 — Experimental only:** **MeTTa / OpenCog Hyperon** — isolated research prototypes, never a mandatory production dependency.
+
+Python remains the primary integration layer and the default for new core code. A tertiary
+component requires a documented scientific or engineering justification, with profiling and
+reproducible benchmarks for performance-driven changes, a stable Python-facing interface or
+documented data contract, tests, pinned environments and reproducible installation instructions.
+Keep experimental dependencies optional, and do not rewrite existing working implementations
+solely to introduce a new language. Enforcement checks, where present, accept tier-1/tier-2
+languages by default and flag tier-3/tier-4 usage for review rather than blocking it.
+
 ## Shared working principles (LaclauGPT #156)
 
 Source: https://github.com/TomiToivio/LaclauGPT/issues/156. These are shared agreements, not party directives. Work continues from the existing implementation; no reset, wholesale rewrite, branch-default change or data migration.
